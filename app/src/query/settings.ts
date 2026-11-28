@@ -1,17 +1,28 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
-import { eq } from "drizzle-orm";
+import { eq, sql, type SQLWrapper } from "drizzle-orm";
 
-import { getDatabaseDriver, db } from "@/db";
+import { db, dbCached, getDatabaseDriver, type Database } from "@/db";
 import { plan } from "@/db/plan-schema";
 import { appSetting } from "@/db/settings-schema";
 import { fromInput } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
 import { getAuth, getEnabledSocialProviders } from "@/lib/auth";
+import {
+  getDatabaseRequest,
+  getFreshHyperdriveConnectionString,
+  getHyperdriveConnectionString,
+} from "@/lib/database-connection";
 import { getConfiguredEmailProvider, isEmailEnabled } from "@/lib/email";
 import { ensureAdmin } from "@/lib/ensure-admin";
 import { getServerEnv } from "@/lib/env";
-import { detectRuntime } from "@/lib/runtime-info";
+import {
+  detectRuntime,
+  readRuntimeMetrics,
+  type DeployRuntime,
+  type RuntimeMetrics,
+  type RuntimeMetricsRequestCf,
+} from "@/lib/runtime-info";
 import {
   defaultSettings,
   type PublicSettings,
@@ -30,6 +41,14 @@ export const PUBLIC_SETTINGS_QUERY_KEY = ["settings", "public"] as const;
  * Read-only facts about the deployment for the settings page. Booleans and
  * names only: no keys, secrets, tokens or connection strings.
  */
+function detectDeployRuntime(): DeployRuntime {
+  return detectRuntime({
+    userAgent: typeof navigator === "undefined" ? null : navigator.userAgent,
+    env: typeof process === "undefined" ? undefined : process.env,
+    hasNodeProcess: typeof process !== "undefined",
+  });
+}
+
 function readSystemStatus() {
   const env = getServerEnv();
   return {
@@ -38,16 +57,129 @@ function readSystemStatus() {
     emailConfigured: isEmailEnabled(),
     emailProvider: getConfiguredEmailProvider(),
     socialProviders: getEnabledSocialProviders(),
-    runtime: detectRuntime({
-      userAgent: typeof navigator === "undefined" ? null : navigator.userAgent,
-      env: typeof process === "undefined" ? undefined : process.env,
-      hasNodeProcess: typeof process !== "undefined",
-    }),
+    runtime: detectDeployRuntime(),
     databaseDriver: getDatabaseDriver(),
   };
 }
 
 export type SystemStatus = ReturnType<typeof readSystemStatus>;
+
+/** TanStack Query key for the admin settings system performance probe. */
+export const SYSTEM_PERFORMANCE_QUERY_KEY = [
+  "admin",
+  "settings",
+  "performance",
+] as const;
+
+export interface DatabasePingResult {
+  ok: boolean;
+  latencyMs: number | null;
+}
+
+export interface SystemPerformance {
+  runtime: DeployRuntime;
+  database: DatabasePingResult;
+  databaseCached: DatabasePingResult & { configured: boolean };
+  eventLoopLagMs: number | null;
+  metrics: RuntimeMetrics;
+  measuredAt: string;
+}
+
+interface SqlExecutor {
+  execute(query: SQLWrapper | string): Promise<unknown>;
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/**
+ * Times a `SELECT 1` round-trip. A failed ping is reported as `ok: false` with
+ * no latency rather than thrown, so a database hiccup cannot break the page.
+ */
+async function measureDatabasePing(
+  database: Database,
+): Promise<DatabasePingResult> {
+  const executor = database as unknown as SqlExecutor;
+  const start = performance.now();
+  try {
+    await executor.execute(sql`SELECT 1`);
+    return { ok: true, latencyMs: round1(performance.now() - start) };
+  } catch {
+    return { ok: false, latencyMs: null };
+  }
+}
+
+/**
+ * Approximates event-loop lag by timing a zero-delay timer on runtimes that
+ * have a real event loop. Workers runs differently, so it is skipped there.
+ */
+async function measureEventLoopLag(
+  runtime: DeployRuntime,
+): Promise<number | null> {
+  if (runtime === "cloudflare") return null;
+  if (typeof setTimeout !== "function") return null;
+  const start = performance.now();
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  return Math.max(0, round1(performance.now() - start));
+}
+
+/**
+ * Live performance and runtime telemetry for the settings page. Admin-only,
+ * and never returns connection strings, URLs, secrets or raw errors.
+ */
+export const getSystemPerformance = createServerFn({ method: "GET" }).handler(
+  async (): Promise<SystemPerformance> => {
+    await ensureAdmin();
+
+    const runtime = detectDeployRuntime();
+    const cachedConnection = getHyperdriveConnectionString();
+    const freshConnection = getFreshHyperdriveConnectionString();
+    const cachedConfigured =
+      runtime === "cloudflare"
+        ? Boolean(cachedConnection)
+        : Boolean(cachedConnection && cachedConnection !== freshConnection);
+
+    let requestCf: RuntimeMetricsRequestCf | undefined;
+    try {
+      const request = getDatabaseRequest() as
+        | { cf?: RuntimeMetricsRequestCf }
+        | undefined;
+      requestCf = request?.cf;
+    } catch {
+      requestCf = undefined;
+    }
+
+    const metricsEnv: Record<string, unknown> = {
+      ...(typeof process === "undefined" ? {} : process.env),
+      ...(cachedConfigured ? { HYPERDRIVE: true } : {}),
+      ...(freshConnection ? { HYPERDRIVE_FRESH: true } : {}),
+    };
+
+    const [database, databaseCached] = await Promise.all([
+      measureDatabasePing(db),
+      cachedConfigured
+        ? measureDatabasePing(dbCached)
+        : Promise.resolve<DatabasePingResult>({ ok: false, latencyMs: null }),
+    ]);
+
+    const eventLoopLagMs = await measureEventLoopLag(runtime);
+
+    return {
+      runtime,
+      database,
+      databaseCached: { configured: cachedConfigured, ...databaseCached },
+      eventLoopLagMs,
+      metrics: readRuntimeMetrics({
+        runtime,
+        env: metricsEnv,
+        process: typeof process === "undefined" ? undefined : process,
+        requestCf,
+      }),
+      measuredAt: new Date().toISOString(),
+    };
+  },
+);
 
 export const getAdminSettings = createServerFn({ method: "GET" }).handler(
   async () => {

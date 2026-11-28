@@ -46,6 +46,20 @@ export function formatDateTime(value: Date | string | number): string {
   return new Date(value).toLocaleString();
 }
 
+/** 运行时长(秒)→ "3d 4h" / "12m 30s" 等人可读形式。 */
+export function formatUptimeSeconds(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "—";
+  const total = Math.floor(seconds);
+  const days = Math.floor(total / 86_400);
+  const hours = Math.floor((total % 86_400) / 3_600);
+  const minutes = Math.floor((total % 3_600) / 60);
+  const secs = total % 60;
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${secs}s`;
+  return `${secs}s`;
+}
+
 /** <input type="datetime-local"> 的本地墙钟值。 */
 export function toDatetimeLocalValue(date: Date): string {
   return formatDateFns(date, "yyyy-MM-dd'T'HH:mm");
