@@ -94,70 +94,72 @@ function RouteComponent() {
   }
 
   return (
-    <div className="flex flex-col gap-6 p-4">
+    <>
       <PageHeader>
-        <PageHeaderTitle className="text-2xl">
-          {m.user_dashboard_title()}
-        </PageHeaderTitle>
+        <PageHeaderTitle>{m.user_dashboard_title()}</PageHeaderTitle>
       </PageHeader>
 
-      <UserAnnouncements userId={user.id} />
+      <div className="flex flex-col gap-6 p-4">
+        <UserAnnouncements userId={user.id} />
 
-      {activeSubscriptions.length === 0 && (
-        <Alert>
-          <AlertTriangleIcon className="h-4 w-4" />
-          <AlertTitle>
-            {m.user_dashboard_subscriptions_no_active_title()}
-          </AlertTitle>
-          <AlertDescription className="flex flex-col gap-3">
-            {m.user_dashboard_subscriptions_no_active_description()}
-            <Button
-              variant="outline"
-              className="w-fit"
-              render={<Link to="/dashboard/subscriptions" />}
-            >
-              {m.user_dashboard_subscriptions_no_active_action()}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
+        {activeSubscriptions.length === 0 && (
+          <Alert>
+            <AlertTriangleIcon className="h-4 w-4" />
+            <AlertTitle>
+              {m.user_dashboard_subscriptions_no_active_title()}
+            </AlertTitle>
+            <AlertDescription className="flex flex-col gap-3">
+              {m.user_dashboard_subscriptions_no_active_description()}
+              <Button
+                variant="outline"
+                className="w-fit"
+                render={<Link to="/dashboard/subscriptions" />}
+              >
+                {m.user_dashboard_subscriptions_no_active_action()}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
 
-      {activeSubscriptions.length === 0 && <RedeemCodeCard userId={user.id} />}
+        {activeSubscriptions.length === 0 && (
+          <RedeemCodeCard userId={user.id} />
+        )}
 
-      {activeSubscriptions.length > 0 && (
+        {activeSubscriptions.length > 0 && (
+          <div className="flex flex-col gap-3">
+            <h2 className="font-heading text-base font-semibold">
+              {m.user_dashboard_subscriptions_title()}
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {activeSubscriptions.map((sub) => (
+                <Card key={sub.id}>
+                  <CardHeader>
+                    <CardTitle>{sub.planName}</CardTitle>
+                    <CardDescription>
+                      {m.user_dashboard_expires_label()}:{" "}
+                      {formatDate(sub.expiresAt)}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <SubscriptionQuotaUsage
+                      trafficQuotaBytes={sub.trafficQuotaBytes}
+                      trafficUsedBytes={sub.trafficUsedBytes}
+                      size="sm"
+                    />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-col gap-3">
           <h2 className="font-heading text-base font-semibold">
-            {m.user_dashboard_subscriptions_title()}
+            {m.user_dashboard_traffic_title()}
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {activeSubscriptions.map((sub) => (
-              <Card key={sub.id}>
-                <CardHeader>
-                  <CardTitle>{sub.planName}</CardTitle>
-                  <CardDescription>
-                    {m.user_dashboard_expires_label()}:{" "}
-                    {formatDate(sub.expiresAt)}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <SubscriptionQuotaUsage
-                    trafficQuotaBytes={sub.trafficQuotaBytes}
-                    trafficUsedBytes={sub.trafficUsedBytes}
-                    size="sm"
-                  />
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          <SubscriptionTrafficTable records={trafficRecords} />
         </div>
-      )}
-
-      <div className="flex flex-col gap-3">
-        <h2 className="font-heading text-base font-semibold">
-          {m.user_dashboard_traffic_title()}
-        </h2>
-        <SubscriptionTrafficTable records={trafficRecords} />
       </div>
-    </div>
+    </>
   );
 }

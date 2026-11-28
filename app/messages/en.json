@@ -54,6 +54,7 @@
   "admin_workspace_access": "Access",
   "admin_workspace_operations": "Operations",
   "admin_mobile_nav_label": "Admin sections",
+  "user_mobile_nav_label": "User portal navigation",
   "user_nav_dashboard": "Dashboard",
   "user_nav_subscriptions": "My Subscriptions",
   "admin_nav_proxies_title": "Proxies",

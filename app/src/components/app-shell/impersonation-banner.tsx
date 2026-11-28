@@ -41,7 +41,7 @@ export function ImpersonationBanner({ user }: ImpersonationBannerProps) {
 
   return (
     <div
-      className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-warning/32 bg-card px-4 py-3 text-sm shadow-lg"
+      className="fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-warning/32 bg-card px-4 py-3 text-sm shadow-lg md:bottom-4"
       role="status"
     >
       <UserRoundCogIcon aria-hidden="true" className="size-4 text-warning" />
