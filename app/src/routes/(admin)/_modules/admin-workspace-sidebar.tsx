@@ -15,7 +15,7 @@ const sectionLinkVariants = cva([
 ]);
 
 export interface AdminWorkspaceSection {
-  href: LinkProps["to"];
+  href: NonNullable<LinkProps["to"]>;
   label: string;
   /** Show this section as current for nested resource routes too. */
   prefix?: string;
