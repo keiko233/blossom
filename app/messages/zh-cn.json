@@ -1503,7 +1503,6 @@
   "admin_proxies_servers_select_title": "选择一台服务器",
   "admin_proxies_servers_select_description": "选择服务器以查看其状态、节点、设置和终端，或添加新服务器。",
   "admin_proxies_servers_mobile_back": "全部服务器",
-  "admin_proxies_servers_mobile_switch": "切换服务器",
   "admin_proxies_servers_sidebar_list_label": "服务器列表",
   "admin_proxies_servers_sidebar_search_label": "搜索服务器",
   "admin_proxies_servers_sidebar_search_placeholder": "按名称、地址或备注搜索",

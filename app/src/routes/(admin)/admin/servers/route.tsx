@@ -5,9 +5,8 @@ import {
   useLocation,
   useParams,
 } from "@tanstack/react-router";
-import { ArrowLeftIcon, ChevronsUpDownIcon } from "lucide-react";
+import { ArrowLeftIcon } from "lucide-react";
 import type React from "react";
-import { useState } from "react";
 
 import { Workspace, WorkspacePane } from "@/components/app-shell/workspace";
 import { Button } from "@/components/ui/button";
@@ -36,10 +35,9 @@ export const Route = createFileRoute("/(admin)/admin/servers")({
 /**
  * Server workspace: a searchable server list beside the routed workspace. On
  * the index, narrow screens show the list directly. A selected server gets the
- * full width with an inline switcher for changing servers.
+ * full width with a back link to return to the list.
  */
 function RouteComponent(): React.ReactElement {
-  const [listOpen, setListOpen] = useState(false);
   const { data: servers, isPending, isError } = useServerList();
   const { serverId } = useParams({ strict: false });
   const { pathname } = useLocation();
@@ -54,70 +52,46 @@ function RouteComponent(): React.ReactElement {
       {serverId ? (
         <div
           data-slot="server-mobile-context-bar"
-          className="flex items-center gap-1 border-b bg-background p-2 md:hidden"
+          className="flex items-center justify-between gap-3 border-b bg-background px-2 py-1.5 md:hidden"
         >
           <Button
             variant="ghost"
             size="sm"
-            className="min-w-0"
+            className="shrink-0"
             aria-label={m.admin_proxies_servers_mobile_back()}
-            render={
-              <Link to="/admin/servers" onClick={() => setListOpen(false)} />
-            }
+            render={<Link to="/admin/servers" />}
           >
             <ArrowLeftIcon aria-hidden="true" />
-            <span className="truncate">
-              {m.admin_proxies_servers_mobile_back()}
-            </span>
+            <span>{m.admin_proxies_servers_mobile_back()}</span>
           </Button>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ms-auto max-w-[58%] min-w-0 justify-end"
-            aria-expanded={listOpen}
-            aria-controls={SIDEBAR_ID}
-            aria-label={m.admin_proxies_servers_mobile_switch()}
-            onClick={() => setListOpen((open) => !open)}
-          >
-            {selected ? (
-              <>
-                {selectedStatus ? (
-                  <StatusDot
-                    label={m.admin_server_ws_mobile_status()}
-                    tone={statusDotTone[selectedStatus]}
-                  />
-                ) : null}
-                <span className="min-w-0 truncate">{selected.name}</span>
-              </>
-            ) : isPending ? (
-              <>
-                <Skeleton className="size-2 rounded-full" />
-                <Skeleton className="h-3.5 w-24" />
-              </>
-            ) : (
-              <span className="truncate">
-                {m.admin_proxies_servers_mobile_switch()}
+          {selected ? (
+            <div className="flex min-w-0 items-center gap-1.5 pe-2">
+              {selectedStatus ? (
+                <StatusDot
+                  label={m.admin_server_ws_mobile_status()}
+                  tone={statusDotTone[selectedStatus]}
+                />
+              ) : null}
+              <span className="min-w-0 truncate text-sm font-medium">
+                {selected.name}
               </span>
-            )}
-            <ChevronsUpDownIcon
-              aria-hidden="true"
-              className={cn(
-                "size-4 shrink-0 transition-transform motion-reduce:transition-none",
-                listOpen && "rotate-180",
-              )}
-            />
-          </Button>
+            </div>
+          ) : isPending ? (
+            <div className="flex items-center gap-1.5 pe-2">
+              <Skeleton className="size-2 rounded-full" />
+              <Skeleton className="h-3.5 w-24" />
+            </div>
+          ) : null}
         </div>
       ) : null}
 
       <ServerSidebar
         id={SIDEBAR_ID}
-        className={cn(onIndex || listOpen ? "flex" : "hidden", "md:flex")}
+        className={cn(onIndex ? "flex" : "hidden", "md:flex")}
         servers={servers}
         isPending={isPending}
         isError={isError}
-        onNavigate={() => setListOpen(false)}
       />
 
       <WorkspacePane className={onIndex ? "hidden md:flex" : undefined}>
