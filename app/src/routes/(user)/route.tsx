@@ -5,8 +5,10 @@ import { AppShellHeader } from "@/components/app-shell/header";
 import { ImpersonationBanner } from "@/components/app-shell/impersonation-banner";
 import { SiteNotices } from "@/components/app-shell/site-notices";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { UserProfileMenu } from "@/components/user-profile-menu";
 import { getSession } from "@/lib/auth";
 
+import { UserMobileNav } from "./_modules/user-mobile-nav";
 import { UserSidebar } from "./_modules/user-sidebar";
 
 export const Route = createFileRoute("/(user)")({
@@ -36,14 +38,20 @@ function RouteComponent() {
       <UserSidebar user={user} />
 
       <SidebarInset>
-        <AppShellHeader>
+        <AppShellHeader
+          showSidebarTrigger="desktop"
+          rightContent={<UserProfileMenu user={user} variant="compact" />}
+          rightContentClassName="md:hidden"
+        >
           <AutoBreadcrumb />
         </AppShellHeader>
 
-        <main className="">
+        <main className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
           <SiteNotices />
           <Outlet />
         </main>
+
+        <UserMobileNav />
       </SidebarInset>
 
       {impersonatedBy ? <ImpersonationBanner user={user} /> : null}

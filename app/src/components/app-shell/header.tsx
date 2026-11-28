@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 export interface AppShellHeaderProps extends PropsWithChildren {
   rightContent?: ReactNode;
   rightContentClassName?: string;
-  showSidebarTrigger?: boolean;
+  /** `"desktop"` hides the trigger and separator below the `md` breakpoint. */
+  showSidebarTrigger?: boolean | "desktop";
 }
 
 export function AppShellHeader({
@@ -16,6 +17,9 @@ export function AppShellHeader({
   rightContentClassName,
   showSidebarTrigger = true,
 }: AppShellHeaderProps) {
+  const triggerClassName =
+    showSidebarTrigger === "desktop" ? "max-md:hidden" : undefined;
+
   return (
     <header
       className={cn(
@@ -29,9 +33,12 @@ export function AppShellHeader({
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
         {showSidebarTrigger && (
           <>
-            <SidebarTrigger className="-ml-1" />
+            <SidebarTrigger className={cn("-ml-1", triggerClassName)} />
 
-            <Separator orientation="vertical" className="h-4" />
+            <Separator
+              orientation="vertical"
+              className={cn("h-4", triggerClassName)}
+            />
           </>
         )}
         {children}

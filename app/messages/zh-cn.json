@@ -54,6 +54,7 @@
   "admin_workspace_access": "访问",
   "admin_workspace_operations": "运维",
   "admin_mobile_nav_label": "管理分区",
+  "user_mobile_nav_label": "用户门户导航",
   "user_nav_dashboard": "仪表盘",
   "user_nav_subscriptions": "我的订阅",
   "admin_nav_proxies_title": "代理",

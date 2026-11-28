@@ -73,7 +73,7 @@ export function UserSidebar({ user, ...props }: UserSidebarProps) {
   const { pathname } = useLocation();
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar collapsible="icon" mobile="hidden" {...props}>
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>
