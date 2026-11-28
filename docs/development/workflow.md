@@ -5,7 +5,7 @@ Statements are **Established** unless marked **Recommended**.
 ## Prerequisites and setup
 
 - Node.js 26 or newer and pnpm 12.16.1 (`engines` and `packageManager` in the root `package.json`). Docker images and CI use Node 26.
-- Rust (stable; CI uses `dtolnay/rust-toolchain@stable`) for `server-agent/`. The agent crate uses edition 2024.
+- Rust (stable; CI uses `dtolnay/rust-toolchain@stable`) for the Cargo workspace under `crates/` (edition 2024).
 - PostgreSQL for running the app. Docker Compose at the repo root can provide it along with migrations; see the [README](../../README.md#self-hosting-quickstart).
 - `pnpm install` from the repo root installs the workspace and, through the `prepare` script, the Husky git hooks.
 - Copy `app/.env.example` to `app/.env.local` and fill it in. See [Environment](api-data-auth.md#environment). It is git-ignored (`*.local`); keep it out of commits and its values out of logs and documentation.
@@ -27,7 +27,7 @@ From the repo root:
 | Apply migrations              | `pnpm --filter @blossom/app db:migrate`                        |
 | Regenerate the agent spec     | `pnpm --filter @blossom/app agent:spec` (dev server running)   |
 | Preview email templates       | `pnpm --filter @blossom/app email:dev`                         |
-| Agent checks                  | `cd server-agent && cargo test --locked`                       |
+| Agent checks                  | `cargo test --workspace --locked`                              |
 
 Currently, the deploy-target build scripts are `build:cloudflare`, `build:vercel`, and `build:node`; plain `pnpm build` uses the default `cloudflare` target (`@cloudflare/vite-plugin`), while the other two are built by Nitro with pinned presets. `db:migrate` acts on the database `DATABASE_URL` points at, and `agent:spec` needs the dev server running; see [API, data and auth](api-data-auth.md#migrations) and [Generated files](generated-files.md#agent-openapi-spec-and-client).
 
@@ -48,7 +48,7 @@ Husky runs two hooks (`.husky/`):
 - `pre-commit` → `pnpm lint-staged` (`lint-staged.config.js`):
   - `{app,packages}/**/*.{js,jsx,ts,tsx,json,css,md}` → `oxfmt`
   - `{app,packages}/**/*.{js,jsx,ts,tsx}` → `oxlint --fix --deny-warnings`
-  - `server-agent/**/*.rs` → `cargo fmt --all` and `cargo clippy --all-targets --all-features --fix --allow-dirty --allow-staged -- -D warnings` (whole crate, not per file)
+  - `crates/**/*.rs` → `cargo fmt --manifest-path Cargo.toml --all` and `cargo clippy --manifest-path Cargo.toml --all-targets --all-features --fix --allow-dirty --allow-staged -- -D warnings` (whole workspace, not per file)
 - `commit-msg` → `commitlint` with `@commitlint/config-conventional`.
 
 Markdown outside `app/` and `packages/` (including these guides) is not formatted by the hook. Fix hook failures rather than bypassing them with `--no-verify`. `HUSKY=0` makes Husky a no-op for environments without `.git`, such as Docker builds.
@@ -74,9 +74,9 @@ For multi-PR feature or refactoring work, run changes in isolated git worktrees 
 - **Naming & placement:** Use typed branch names (`feat/<name>`, `fix/<name>`, `docs/<name>`, `refactor/<name>`, `chore/<name>`). Place worktrees outside the main repository as siblings named `../blossom-<branch-suffix>` (or a developer-specified path), e.g., branch `feat/agent-ws-client` in `/home/keiko/Code/blossom` uses `/home/keiko/Code/blossom-agent-ws-client`. Preserve pre-existing worktrees belonging to other threads (e.g., `t3/*`) untouched.
 - **Independent dependencies & outputs:** Each worktree runs its own `pnpm install --frozen-lockfile --prefer-offline` (reusing the global pnpm store safely while keeping `node_modules/` isolated), owns its own generated `app/src/paraglide/` and `app/src/route-tree.gen.ts`, and uses its own disposable PostgreSQL database, `--state-dir`, and dev server ports.
 - **Exclusive `agent:spec` port:** `pnpm --filter @blossom/app agent:spec` currently reads `http://localhost:3000/api/spec.json`. Coordinate port `3000` so a worker regenerating `server-agent/openapi/spec*.json` connects only to its own worktree's dev server, and run non-spec dev servers on distinct ports (`--port 3001`, etc.).
-- **Cargo `server-agent/target/` reuse policy:** Never share a writable `server-agent/target/` directory across worktrees via symlinks, hardlinks, junctions, or a shared `CARGO_TARGET_DIR`. Inspect the host filesystem (`df -T`) before seeding a new worktree's absent `server-agent/target/`:
-  - **Linux Btrfs / XFS (with reflinks enabled):** When the source target is on the same volume and no `cargo`, `rustc`, or `rust-analyzer` process is writing to it, you may seed an independent CoW clone via `cp -a --reflink=always <source>/server-agent/target server-agent/target` (never use a full-copy fallback as default; verify block sharing or omit seeding if unsupported). Validate with `cargo check` / `cargo test --locked` inside the new worktree.
-  - **Linux ext4 / unsupported / cross-volume:** Skip seeding and let Cargo build an independent `server-agent/target/` inside the worktree.
+- **Cargo `target/` reuse policy:** Never share a writable `target/` directory across worktrees via symlinks, hardlinks, junctions, or a shared `CARGO_TARGET_DIR`. Inspect the host filesystem (`df -T`) before seeding a new worktree's absent `target/`:
+  - **Linux Btrfs / XFS (with reflinks enabled):** When the source target is on the same volume and no `cargo`, `rustc`, or `rust-analyzer` process is writing to it, you may seed an independent CoW clone via `cp -a --reflink=always <source>/target target` (never use a full-copy fallback as default; verify block sharing or omit seeding if unsupported). Validate with `cargo check --workspace` / `cargo test --workspace --locked` inside the new worktree.
+  - **Linux ext4 / unsupported / cross-volume:** Skip seeding and let Cargo build an independent `target/` inside the worktree.
 
 ## CI and GitHub workflows
 

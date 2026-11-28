@@ -1,37 +1,41 @@
-# Rust code guide (`server-agent`)
+# Rust code guide (`crates/`)
 
-This guide defines the Rust coding standards for `server-agent/` (Rust edition 2024, standalone crate outside the pnpm workspace). Architectural context, module ownership, safety invariants, and release packaging live in [Server agent](server-agent.md); verification commands live in [Testing and verification](testing.md).
+This guide defines the Rust coding standards for the root Cargo workspace (`Cargo.toml`, members under `crates/*`, Rust edition 2024), aligned with the [Google Rust Style Guide](https://google.github.io/styleguide/rustguide.html) and `.agents/skills/google-rust-style/SKILL.md`. Architectural context, crate ownership, safety invariants, and release packaging live in [Server agent](server-agent.md); verification commands live in [Testing and verification](testing.md).
 
-Statements are **Established** unless marked **Recommended**. **Recommended** conventions are mandatory for new modules and features (such as WebSocket multiplexing, telemetry, PTY sessions, and agent ACME issuance), while existing legacy code is updated only within the scope of the active task.
+Statements are **Established** unless marked **Recommended**.
 
 ## 1. Toolchain, Formatting, and Lints
 
-- `server-agent/Cargo.toml` targets Rust **edition 2024**; CI checks run on `dtolnay/rust-toolchain@stable`.
-- Run all Cargo commands inside `server-agent/`:
-  - `cargo test --locked`
+- Root `Cargo.toml` (`[workspace.package]`) targets Rust **edition 2024**; CI checks run on `dtolnay/rust-toolchain@stable`.
+- Run all Cargo commands from the repo root:
+  - `cargo test --workspace --locked`
   - `cargo fmt --all -- --check`
-  - `cargo clippy --locked --all-targets --all-features -- -D warnings`
-- The Husky `pre-commit` hook runs `cargo fmt --all` and `cargo clippy --all-targets --all-features --fix --allow-dirty --allow-staged -- -D warnings` across the whole crate whenever `.rs` files are staged ([Workflow](workflow.md#git-hooks)).
-- Do not add `#![feature(...)]` or unstable nightly attributes; keep the crate compiling on stable Rust.
+  - `cargo clippy --workspace --locked --all-targets --all-features -- -D warnings`
+- The Husky `pre-commit` hook runs `cargo fmt --all` and `cargo clippy --manifest-path Cargo.toml --all-targets --all-features --fix --allow-dirty --allow-staged -- -D warnings` across the workspace whenever `crates/**/*.rs` files are staged ([Workflow](workflow.md#git-hooks)).
+- Do not add `#![feature(...)]` or unstable nightly attributes; keep all workspace crates compiling on stable Rust.
 - **Recommended**: Keep lint suppressions as narrow as possible (`#[expect(lint, reason = "...")]` preferred over `#[allow(...)]`) with a concrete reason. Never add crate-wide allows to bypass warnings.
 
-## 2. Module Layout and Visibility
+## 2. Crate Splitting, Flat Layout, and Visibility
 
-- **Recommended**: Keep leaf modules single-responsibility and named after their primary concept or capability role (`ports.rs`, `adapters.rs`, `error.rs`, `tests.rs` inside a capability folder such as `telemetry/`, `ws/`, `pty/`, or `acme/`).
-- **Recommended**: Non-leaf `mod.rs` files hold submodule declarations, re-exports, and concise wiring only; split large implementations into focused child modules.
-- **Recommended**: Use the narrowest visibility that serves real consumers: private by default, then `pub(super)`, then `pub(crate)`.
-- **Recommended**: Avoid glob imports (`use foo::*`) in production modules. The permitted exceptions are `use super::*` inside inline `#[cfg(test)] mod tests` and `use Enum::*` inside functions/blocks that match extensively on one enum.
-- **Recommended**: Import traits as `Trait as _` when only their methods are required (`use std::io::Write as _;`). Group `use` imports in standard order (`std`, external crates, `crate`/`super`/`self`) and let `cargo fmt` sort within groups.
-- Generated OpenAPI code (`OUT_DIR/codegen.rs`, included in `src/client.rs`) is generated at build time by `build.rs` from `server-agent/openapi/spec.json`; never check generated client code into `src/`.
+- **Established**: Decide crate boundaries before adding nested submodules; all Rust crates live under `crates/` (`crates/blossom-*` library crates and the `crates/server-agent` binary composition root) in an acyclic dependency graph.
+- **Established**: Keep each crate's `src/` directory **flat** (a single directory of `.rs` files alongside `lib.rs` or `main.rs` — no nested `src/a/b/c.rs` trees). If a subsystem grows complex enough to need subdirectories, split it into a separate crate.
+- **Recommended**: Name leaf modules after their primary concept or item (`ports.rs`, `journal.rs`, `certificate.rs`, `tests.rs`).
+- **Established**: Crate root `lib.rs` files hold crate docs, private `mod` declarations, and intentional `pub use` re-exports so internal file organization stays encapsulated behind the crate boundary.
+- **Recommended**: Use the narrowest visibility that serves real consumers: private by default, `pub(crate)` for cross-module helpers within a crate, and `pub` re-exported in `lib.rs` only for intentional crate APIs.
+- **Established**: Avoid glob imports (`use foo::*`) in production modules. The only permitted exceptions are `use super::*` inside inline `#[cfg(test)] mod tests` and `use Enum::*` inside functions/blocks matching extensively on one enum. Do not define custom preludes.
+- **Recommended**: Follow `imports_granularity = "Module"` (one module per `use` statement; avoid nested `::` inside `{}`). Import traits inside function bodies (`use std::io::Write as _;`) unless used pervasively in the file. Qualify free functions with their module (`fs::read`), while using types and traits unqualified. Group `use` imports in standard order (`std`, external/workspace crates, `crate`/`super`/`self`) and let `cargo fmt` sort within groups.
+- Generated OpenAPI code (`OUT_DIR/codegen.rs`, included in `crates/blossom-api-client/src/lib.rs`) is generated at build time by `crates/blossom-api-client/build.rs` from `server-agent/openapi/spec.json`; never check generated client code into `src/`.
 
 ## 3. API Design, Types, and Traits
 
-- **Recommended**: Accept flexible borrows in function parameters (`&str`, `&[T]`, `&Path`, `Option<&T>`) rather than `&String`, `&Vec<T>`, or `&PathBuf`. Take ownership (`String`, `Vec<u8>`, `PathBuf`) when storing into structs, spawning tasks, or sending over channels.
-- **Recommended**: Replace opaque `bool` flags in non-obvious signatures with small domain enums (e.g., `TlsMode::Staging` vs `TlsMode::Production`), while keeping clear binary configuration flags (`enabled: bool`) as booleans.
-- **Recommended**: Use typed enums and tagged structs for wire protocols, session state machines, and finite capabilities rather than raw strings or magic integers.
-- **Recommended**: Define consumer-owned port traits (`Arc<dyn Port>`) at I/O, OS, network, and `sing-box` process boundaries so new subsystems (WebSocket transport, host/container probes, PTY allocation, ACME DNS/HTTP solvers) can be unit-tested with in-memory fakes without live Docker, network, or root privileges.
-- **Recommended**: Implement standard traits (`Display`, `FromStr`, `From`, `TryFrom`) instead of ad hoc conversion helpers. Do not derive `Clone`, `Copy`, or `Default` for handles owning sockets, child processes, or file locks.
-- **Recommended**: Use `#[must_use]` on pure builders, guards, and constructors whose return values must not be silently dropped. Use `#[non_exhaustive]` only when modeling externally evolving protocols (e.g., upstream `sing-box` API payloads or negotiated capabilities), keeping internal state machine enums exhaustive so missing arms fail to compile.
+- **Recommended**:
+  - Prefer unique ownership and borrowing (`Box`, `&`, `&mut`) over `Arc`/`Rc` unless shared ownership across tasks or threads is genuinely needed.
+  - Accept flexible borrows in function parameters (`&str`, `&[T]`, `&Path`, `Option<&T>`) rather than `&String`, `&Vec<T>`, `&PathBuf`, or `&Option<T>`. Take ownership (`String`, `Vec<u8>`, `PathBuf`) when storing into structs, spawning tasks, or sending over channels.
+  - Replace opaque `bool` flags in non-obvious signatures with small domain enums (e.g., `TlsMode::Staging` vs `TlsMode::Production`), while keeping clear binary configuration flags (`enabled: bool`) as booleans.
+  - Use typed enums and tagged structs for wire protocols, session state machines, and finite capabilities rather than raw strings or magic integers.
+  - Define consumer-owned port traits (`impl Trait` / `dyn Port`) at I/O, OS, network, and `sing-box` process boundaries so subsystems can be unit-tested with in-memory fakes without live Docker, network, or root privileges; never use traits solely as namespaces for static helpers.
+  - Implement standard traits (`Display`, `FromStr`, `From`, `TryFrom`) instead of ad hoc conversion helpers. Do not derive `Clone`, `Copy`, or `Default` for handles owning sockets, child processes, or file locks.
+  - Use `#[must_use]` on pure builders, guards, and constructors whose return values must not be silently dropped. Use `#[non_exhaustive]` only when modeling externally evolving protocols, keeping internal state machine enums exhaustive so missing arms fail to compile.
 
 ## 4. Serialization and Persistence Compatibility
 
@@ -45,8 +49,8 @@ Statements are **Established** unless marked **Recommended**. **Recommended** co
 - **Recommended**:
   - Use `Option` when absence is normal and needs no cause; use `Result` for all fallible I/O, network, process, certificate, and protocol operations.
   - Prefer typed domain error enums (`thiserror`) in capability modules where callers match, report phase-specific diagnostics (`errorPhase`), or choose retry/fallback behavior. Avoid catch-all `Other(String)` variants when a typed variant applies.
-  - Keep `anyhow::Result` at the binary composition root (`main.rs`), CLI setup, and tests, adding `.context(...)` when crossing layers.
-  - Never use bare `.unwrap()` in production code. Prefer `?`, `let ... else`, or `.expect("explicit invariant reason")` only for provably unreachable invariants. Inline `#[cfg(test)]` tests may use `.unwrap()` / `.expect(...)`.
+  - Keep `anyhow::Result` at the binary composition root (`crates/server-agent`), CLI setup, and tests, adding `.context(...)` when crossing layers.
+  - Prefer pattern matching (`let ... else`, `if let`) over check-then-unwrap. Never use bare `.unwrap()` in production code or `std::panic::catch_unwind`. Prefer `?` or `.expect("explicit invariant reason")` only for provably unreachable invariants. Inline `#[cfg(test)]` tests may use `.unwrap()` / `.expect(...)`.
   - Never recover a poisoned `std::sync::Mutex` / `RwLock` via `into_inner()`. Keep shared lock scopes tiny and never hold a blocking `std::sync` lock guard across an `.await`.
 
 ## 6. Concurrency, Async, and Process Boundaries
@@ -69,6 +73,6 @@ Statements are **Established** unless marked **Recommended**. **Recommended** co
 
 - **Established**: Inline unit tests (`#[cfg(test)] mod tests`) sit next to the implementation and must run cleanly offline (`cargo test --locked`) without a live `sing-box` binary or network.
 - **Recommended**:
-  - Test protocol framing, telemetry parsing (including `/proc` / cgroup fixtures), backoff/reconnect state machines, and ACME state transitions against deterministic fakes and `tokio::time::pause()` rather than real `sleep` delays. The WebSocket loop (`src/ws/tests.rs`) follows this: fake transport/connection, injected jitter, and `#[tokio::test(start_paused = true)]`.
+  - Test protocol framing, telemetry parsing (including `/proc` / cgroup fixtures), backoff/reconnect state machines, and ACME state transitions against deterministic fakes and `tokio::time::pause()` rather than real `sleep` delays. The WebSocket loops (`crates/blossom-ws-core/src/tests.rs`, `crates/blossom-ws-v2/src/link_tests.rs`, `crates/blossom-ws-v2/src/session_tests.rs`) follow this: fake transport/connection, injected jitter, and `#[tokio::test(start_paused = true)]`.
   - Assert specific error variants or structured phase payloads instead of `assert!(res.is_err())`.
   - Keep existing Docker end-to-end tests (`scripts/test-managed-tls-docker.sh`) green whenever config, TLS, or agent-control-plane transport contracts change.
