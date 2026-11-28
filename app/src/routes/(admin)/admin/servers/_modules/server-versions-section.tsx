@@ -1,12 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
 import type React from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardPanel, CardTitle } from "@/components/ui/card";
 import { m } from "@/paraglide/messages";
 import { checkServerUpdate, type ServerDTO } from "@/query/servers";
 
@@ -41,47 +38,47 @@ export function ServerVersionsSection({
       : null;
 
   return (
-    <section
-      data-slot="server-versions"
-      className="flex flex-col gap-3 border-t pt-6"
-      aria-labelledby="server-versions-title"
+    <Card
+      className="min-w-0"
+      render={<section aria-labelledby="server-versions-title" />}
     >
-      <SectionHeader>
-        <SectionTitle id="server-versions-title">
+      <CardHeader className="border-b py-4">
+        <CardTitle id="server-versions-title" className="text-sm font-semibold">
           {m.admin_proxies_servers_col_version()}
-        </SectionTitle>
-      </SectionHeader>
-
-      <div className="flex flex-col gap-3 text-sm">
-        <VersionRow
-          label={m.admin_proxies_servers_versions_agent()}
-          version={server.agentVersion}
-          desired={server.desiredAgentVersion}
-          state={server.agentUpdateState}
-          error={server.agentUpdateError}
-          busy={update.isPending}
-          disabled={!server.enabled}
-          onCheck={() => update.mutate("agent")}
-          checkLabel={m.server_live_update_agent()}
-        />
-        <VersionRow
-          label={m.admin_proxies_servers_versions_sing_box()}
-          version={server.singBoxVersion}
-          desired={server.desiredSingBoxVersion}
-          state={server.singBoxUpdateState}
-          error={server.singBoxUpdateError}
-          busy={update.isPending}
-          disabled={!server.enabled}
-          onCheck={() => update.mutate("sing-box")}
-          checkLabel={m.server_live_update_singbox()}
-        />
-      </div>
-      {result ? (
-        <p role="status" className="text-xs text-muted-foreground">
-          {result}
-        </p>
-      ) : null}
-    </section>
+        </CardTitle>
+      </CardHeader>
+      <CardPanel className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 text-sm">
+          <VersionRow
+            label={m.admin_proxies_servers_versions_agent()}
+            version={server.agentVersion}
+            desired={server.desiredAgentVersion}
+            state={server.agentUpdateState}
+            error={server.agentUpdateError}
+            busy={update.isPending}
+            disabled={!server.enabled}
+            onCheck={() => update.mutate("agent")}
+            checkLabel={m.server_live_update_agent()}
+          />
+          <VersionRow
+            label={m.admin_proxies_servers_versions_sing_box()}
+            version={server.singBoxVersion}
+            desired={server.desiredSingBoxVersion}
+            state={server.singBoxUpdateState}
+            error={server.singBoxUpdateError}
+            busy={update.isPending}
+            disabled={!server.enabled}
+            onCheck={() => update.mutate("sing-box")}
+            checkLabel={m.server_live_update_singbox()}
+          />
+        </div>
+        {result ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            {result}
+          </p>
+        ) : null}
+      </CardPanel>
+    </Card>
   );
 }
 

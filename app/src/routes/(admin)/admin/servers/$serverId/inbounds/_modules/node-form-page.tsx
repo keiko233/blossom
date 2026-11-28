@@ -18,6 +18,7 @@ import { objectShape, unwrap } from "@/components/schema-form/introspect";
 import { SchemaField } from "@/components/schema-form/schema-field";
 import { schemaSections } from "@/components/schema-form/schema-form";
 import { Button } from "@/components/ui/button";
+import { Card, CardPanel } from "@/components/ui/card";
 import {
   Empty,
   EmptyDescription,
@@ -346,406 +347,416 @@ export function NodeFormPage({
 
                   {/* Node metadata (hand-written; not part of the sing-box inbound). */}
                   <TabsPanel value="meta" keepMounted>
-                    <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs">
-                      <form.Field name="name">
-                        {(field) => (
-                          <Field>
-                            <FieldLabel>
-                              {m.admin_proxies_nodes_field_name()}
-                            </FieldLabel>
-                            <Input
-                              value={field.state.value}
-                              onValueChange={(v) => field.handleChange(v)}
-                              onBlur={field.handleBlur}
-                              placeholder="us-west-01"
-                            />
-                          </Field>
-                        )}
-                      </form.Field>
-
-                      <form.Field name="remark">
-                        {(field) => (
-                          <Field>
-                            <FieldLabel>
-                              {m.admin_proxies_nodes_field_remark()}
-                            </FieldLabel>
-                            <Input
-                              value={field.state.value}
-                              onValueChange={(v) => field.handleChange(v)}
-                              onBlur={field.handleBlur}
-                            />
-                          </Field>
-                        )}
-                      </form.Field>
-
-                      <form.Field name="serverId">
-                        {(field) => (
-                          <Field>
-                            <FieldLabel>
-                              {m.admin_proxies_nodes_field_server()}
-                            </FieldLabel>
-                            <Select
-                              items={serverOptions.map((s) => ({
-                                label: s.name,
-                                value: s.id,
-                              }))}
-                              value={field.state.value || null}
-                              onValueChange={(v) => {
-                                const nextServerId = v ?? "";
-                                if (nextServerId !== field.state.value) {
-                                  form.setFieldValue("certificateId", "");
-                                  form.setFieldValue("tlsServerName", "");
-                                }
-                                field.handleChange(nextServerId);
-                              }}
-                            >
-                              <SelectTrigger>
-                                <SelectValue
-                                  placeholder={m.admin_proxies_nodes_field_server_placeholder()}
-                                />
-                              </SelectTrigger>
-                              <SelectPopup>
-                                {serverOptions.length === 0 ? (
-                                  <div className="px-3 py-2 text-xs text-muted-foreground">
-                                    {m.admin_proxies_nodes_field_server_empty()}
-                                  </div>
-                                ) : (
-                                  serverOptions.map((s) => (
-                                    <SelectItem key={s.id} value={s.id}>
-                                      <div className="flex flex-col">
-                                        <span>{s.name}</span>
-                                        <span className="font-mono text-xs text-muted-foreground">
-                                          {s.address}
-                                        </span>
-                                      </div>
-                                    </SelectItem>
-                                  ))
-                                )}
-                              </SelectPopup>
-                            </Select>
-                            {!isEdit &&
-                            resolveCreateServerId({
-                              requestedServerId,
-                              currentServerId: field.state.value,
-                              servers: serverOptions,
-                            }).notice === "requested_missing" ? (
-                              <p className="text-xs text-destructive">
-                                {m.admin_proxies_nodes_form_server_missing()}
-                              </p>
-                            ) : null}
-                          </Field>
-                        )}
-                      </form.Field>
-
-                      <div className="grid grid-cols-[2fr_1fr] gap-3">
-                        <form.Field name="address">
+                    <Card>
+                      <CardPanel className="flex flex-col gap-4">
+                        <form.Field name="name">
                           {(field) => (
                             <Field>
                               <FieldLabel>
-                                {m.admin_proxies_nodes_field_address()}
+                                {m.admin_proxies_nodes_field_name()}
                               </FieldLabel>
                               <Input
                                 value={field.state.value}
-                                onValueChange={(v) =>
-                                  field.handleChange(v ?? "")
-                                }
+                                onValueChange={(v) => field.handleChange(v)}
                                 onBlur={field.handleBlur}
-                                placeholder={m.admin_proxies_nodes_field_address_placeholder()}
+                                placeholder="us-west-01"
                               />
-                              <p className="text-xs text-muted-foreground">
-                                {m.admin_proxies_nodes_field_address_helper()}
-                              </p>
                             </Field>
                           )}
                         </form.Field>
 
-                        <form.Field name="listenPort">
+                        <form.Field name="remark">
                           {(field) => (
                             <Field>
                               <FieldLabel>
-                                {m.admin_proxies_nodes_field_port()}
+                                {m.admin_proxies_nodes_field_remark()}
                               </FieldLabel>
-                              <NumberField
-                                min={1}
-                                max={65535}
-                                value={field.state.value || null}
-                                onValueChange={(v) =>
-                                  field.handleChange(v ?? 0)
-                                }
-                              >
-                                <NumberFieldGroup>
-                                  <NumberFieldDecrement />
-                                  <NumberFieldInput onBlur={field.handleBlur} />
-                                  <NumberFieldIncrement />
-                                </NumberFieldGroup>
-                              </NumberField>
+                              <Input
+                                value={field.state.value}
+                                onValueChange={(v) => field.handleChange(v)}
+                                onBlur={field.handleBlur}
+                              />
                             </Field>
                           )}
                         </form.Field>
-                      </div>
 
-                      <form.Field name="tags">
-                        {(field) => (
-                          <Field>
-                            <FieldLabel>
-                              {m.admin_proxies_nodes_field_tags()}
-                            </FieldLabel>
-                            <Input
-                              value={field.state.value}
-                              onValueChange={(v) => field.handleChange(v)}
-                              onBlur={field.handleBlur}
-                              placeholder="premium, us"
-                            />
-                          </Field>
-                        )}
-                      </form.Field>
+                        <form.Field name="serverId">
+                          {(field) => (
+                            <Field>
+                              <FieldLabel>
+                                {m.admin_proxies_nodes_field_server()}
+                              </FieldLabel>
+                              <Select
+                                items={serverOptions.map((s) => ({
+                                  label: s.name,
+                                  value: s.id,
+                                }))}
+                                value={field.state.value || null}
+                                onValueChange={(v) => {
+                                  const nextServerId = v ?? "";
+                                  if (nextServerId !== field.state.value) {
+                                    form.setFieldValue("certificateId", "");
+                                    form.setFieldValue("tlsServerName", "");
+                                  }
+                                  field.handleChange(nextServerId);
+                                }}
+                              >
+                                <SelectTrigger>
+                                  <SelectValue
+                                    placeholder={m.admin_proxies_nodes_field_server_placeholder()}
+                                  />
+                                </SelectTrigger>
+                                <SelectPopup>
+                                  {serverOptions.length === 0 ? (
+                                    <div className="px-3 py-2 text-xs text-muted-foreground">
+                                      {m.admin_proxies_nodes_field_server_empty()}
+                                    </div>
+                                  ) : (
+                                    serverOptions.map((s) => (
+                                      <SelectItem key={s.id} value={s.id}>
+                                        <div className="flex flex-col">
+                                          <span>{s.name}</span>
+                                          <span className="font-mono text-xs text-muted-foreground">
+                                            {s.address}
+                                          </span>
+                                        </div>
+                                      </SelectItem>
+                                    ))
+                                  )}
+                                </SelectPopup>
+                              </Select>
+                              {!isEdit &&
+                              resolveCreateServerId({
+                                requestedServerId,
+                                currentServerId: field.state.value,
+                                servers: serverOptions,
+                              }).notice === "requested_missing" ? (
+                                <p className="text-xs text-destructive">
+                                  {m.admin_proxies_nodes_form_server_missing()}
+                                </p>
+                              ) : null}
+                            </Field>
+                          )}
+                        </form.Field>
 
-                      {/* Protocol select — switching resets settings to that protocol's defaults. */}
-                      <form.Field name="protocol">
-                        {(field) => (
-                          <Field>
-                            <FieldLabel>
-                              {m.admin_proxies_nodes_field_protocol()}
-                            </FieldLabel>
-                            <Select
-                              items={NODE_PROTOCOLS.map((p) => ({
-                                label: p,
-                                value: p,
-                              }))}
-                              value={field.state.value}
-                              onValueChange={(v) => {
-                                if (!v) {
-                                  return;
-                                }
-                                const next = v as NodeProtocol;
-                                field.handleChange(next);
-                                form.setFieldValue(
-                                  "settings",
-                                  settingsDefaults(next),
-                                );
-                                form.setFieldValue("certificateId", "");
-                                form.setFieldValue("tlsServerName", "");
-                              }}
-                            >
-                              <SelectTrigger>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectPopup>
-                                {NODE_PROTOCOLS.map((p) => (
-                                  <SelectItem key={p} value={p}>
-                                    {p}
-                                  </SelectItem>
-                                ))}
-                              </SelectPopup>
-                            </Select>
-                            {!protocolSupportsTls(field.state.value) ? (
-                              <p className="text-xs text-muted-foreground">
-                                {m.admin_proxies_nodes_tls_protocol_help()}
-                              </p>
-                            ) : null}
-                          </Field>
-                        )}
-                      </form.Field>
+                        <div className="grid grid-cols-[2fr_1fr] gap-3">
+                          <form.Field name="address">
+                            {(field) => (
+                              <Field>
+                                <FieldLabel>
+                                  {m.admin_proxies_nodes_field_address()}
+                                </FieldLabel>
+                                <Input
+                                  value={field.state.value}
+                                  onValueChange={(v) =>
+                                    field.handleChange(v ?? "")
+                                  }
+                                  onBlur={field.handleBlur}
+                                  placeholder={m.admin_proxies_nodes_field_address_placeholder()}
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                  {m.admin_proxies_nodes_field_address_helper()}
+                                </p>
+                              </Field>
+                            )}
+                          </form.Field>
 
-                      <form.Field name="enabled">
-                        {(field) => (
-                          <div className="flex items-center gap-3">
-                            <Switch
-                              checked={field.state.value}
-                              onCheckedChange={(v) => field.handleChange(v)}
-                            />
-                            <Label>
-                              {m.admin_proxies_nodes_field_enabled()}
-                            </Label>
-                          </div>
-                        )}
-                      </form.Field>
-                    </div>
+                          <form.Field name="listenPort">
+                            {(field) => (
+                              <Field>
+                                <FieldLabel>
+                                  {m.admin_proxies_nodes_field_port()}
+                                </FieldLabel>
+                                <NumberField
+                                  min={1}
+                                  max={65535}
+                                  value={field.state.value || null}
+                                  onValueChange={(v) =>
+                                    field.handleChange(v ?? 0)
+                                  }
+                                >
+                                  <NumberFieldGroup>
+                                    <NumberFieldDecrement />
+                                    <NumberFieldInput
+                                      onBlur={field.handleBlur}
+                                    />
+                                    <NumberFieldIncrement />
+                                  </NumberFieldGroup>
+                                </NumberField>
+                              </Field>
+                            )}
+                          </form.Field>
+                        </div>
+
+                        <form.Field name="tags">
+                          {(field) => (
+                            <Field>
+                              <FieldLabel>
+                                {m.admin_proxies_nodes_field_tags()}
+                              </FieldLabel>
+                              <Input
+                                value={field.state.value}
+                                onValueChange={(v) => field.handleChange(v)}
+                                onBlur={field.handleBlur}
+                                placeholder="premium, us"
+                              />
+                            </Field>
+                          )}
+                        </form.Field>
+
+                        {/* Protocol select — switching resets settings to that protocol's defaults. */}
+                        <form.Field name="protocol">
+                          {(field) => (
+                            <Field>
+                              <FieldLabel>
+                                {m.admin_proxies_nodes_field_protocol()}
+                              </FieldLabel>
+                              <Select
+                                items={NODE_PROTOCOLS.map((p) => ({
+                                  label: p,
+                                  value: p,
+                                }))}
+                                value={field.state.value}
+                                onValueChange={(v) => {
+                                  if (!v) {
+                                    return;
+                                  }
+                                  const next = v as NodeProtocol;
+                                  field.handleChange(next);
+                                  form.setFieldValue(
+                                    "settings",
+                                    settingsDefaults(next),
+                                  );
+                                  form.setFieldValue("certificateId", "");
+                                  form.setFieldValue("tlsServerName", "");
+                                }}
+                              >
+                                <SelectTrigger>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectPopup>
+                                  {NODE_PROTOCOLS.map((p) => (
+                                    <SelectItem key={p} value={p}>
+                                      {p}
+                                    </SelectItem>
+                                  ))}
+                                </SelectPopup>
+                              </Select>
+                              {!protocolSupportsTls(field.state.value) ? (
+                                <p className="text-xs text-muted-foreground">
+                                  {m.admin_proxies_nodes_tls_protocol_help()}
+                                </p>
+                              ) : null}
+                            </Field>
+                          )}
+                        </form.Field>
+
+                        <form.Field name="enabled">
+                          {(field) => (
+                            <div className="flex items-center gap-3">
+                              <Switch
+                                checked={field.state.value}
+                                onCheckedChange={(v) => field.handleChange(v)}
+                              />
+                              <Label>
+                                {m.admin_proxies_nodes_field_enabled()}
+                              </Label>
+                            </div>
+                          )}
+                        </form.Field>
+                      </CardPanel>
+                    </Card>
                   </TabsPanel>
 
                   {/* Protocol settings — one tab per section of the sing-box schema. */}
                   {sections.map((s) => (
                     <TabsPanel key={s.id} value={s.id} keepMounted>
-                      <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs">
-                        {s.id === "settings.tls" ? (
-                          <form.Subscribe
-                            selector={(state) => ({
-                              settings: state.values.settings,
-                              certificateId: state.values.certificateId,
-                              serverId: state.values.serverId,
-                            })}
-                          >
-                            {({ settings, certificateId, serverId }) => {
-                              const tlsEnabled = isNodeTlsEnabled(settings);
-                              const realityEnabled =
-                                isNodeRealityEnabled(settings);
-                              const usage = classifyNodeCertificateUsage({
-                                protocolSupportsTls:
-                                  protocolSupportsTls(protocol),
-                                tlsEnabled,
-                                realityEnabled,
-                                certificateId,
-                              });
-                              const deployment =
-                                describeNodeCertificateDeployment({
-                                  selectedCertificateId: certificateId,
-                                  selectedServerId: serverId,
-                                  saved: node,
-                                  binding: certificates
-                                    ?.find((item) => item.id === certificateId)
-                                    ?.servers.find(
-                                      (binding) =>
-                                        binding.serverId === serverId,
-                                    )?.deploymentStatus,
-                                  agentReachable: agentReachableFor(serverId),
+                      <Card>
+                        <CardPanel className="flex flex-col gap-4">
+                          {s.id === "settings.tls" ? (
+                            <form.Subscribe
+                              selector={(state) => ({
+                                settings: state.values.settings,
+                                certificateId: state.values.certificateId,
+                                serverId: state.values.serverId,
+                              })}
+                            >
+                              {({ settings, certificateId, serverId }) => {
+                                const tlsEnabled = isNodeTlsEnabled(settings);
+                                const realityEnabled =
+                                  isNodeRealityEnabled(settings);
+                                const usage = classifyNodeCertificateUsage({
+                                  protocolSupportsTls:
+                                    protocolSupportsTls(protocol),
+                                  tlsEnabled,
+                                  realityEnabled,
+                                  certificateId,
                                 });
-                              const advancedNode = advancedSections.find(
-                                (section) => section.id === s.id,
-                              )?.node;
-                              return (
-                                <div className="space-y-4">
-                                  {/* Step 1: enable TLS first. */}
-                                  {tlsShape.enabled ? (
-                                    <SchemaField
-                                      form={form}
-                                      name="settings.tls.enabled"
-                                      schema={tlsShape.enabled}
-                                      labelKey="enabled"
-                                    />
-                                  ) : null}
-                                  {/* Step 2: optionally select a managed
+                                const deployment =
+                                  describeNodeCertificateDeployment({
+                                    selectedCertificateId: certificateId,
+                                    selectedServerId: serverId,
+                                    saved: node,
+                                    binding: certificates
+                                      ?.find(
+                                        (item) => item.id === certificateId,
+                                      )
+                                      ?.servers.find(
+                                        (binding) =>
+                                          binding.serverId === serverId,
+                                      )?.deploymentStatus,
+                                    agentReachable: agentReachableFor(serverId),
+                                  });
+                                const advancedNode = advancedSections.find(
+                                  (section) => section.id === s.id,
+                                )?.node;
+                                return (
+                                  <div className="space-y-4">
+                                    {/* Step 1: enable TLS first. */}
+                                    {tlsShape.enabled ? (
+                                      <SchemaField
+                                        form={form}
+                                        name="settings.tls.enabled"
+                                        schema={tlsShape.enabled}
+                                        labelKey="enabled"
+                                      />
+                                    ) : null}
+                                    {/* Step 2: optionally select a managed
                                     certificate and its SNI. Selecting one is the
                                     one-time bind-and-use operation; Reality is
                                     mutually exclusive with X.509. */}
-                                  {tlsEnabled && !realityEnabled ? (
-                                    <div className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-2">
-                                      <form.Field name="certificateId">
-                                        {(field) => (
-                                          <Field>
-                                            <FieldLabel>
-                                              {m.admin_proxies_nodes_field_certificate()}
-                                            </FieldLabel>
-                                            <Select
-                                              items={[
-                                                {
-                                                  label:
-                                                    m.admin_proxies_nodes_field_certificate_none(),
-                                                  value: "",
-                                                },
-                                                ...usableCertificates.map(
-                                                  (certificate) => ({
-                                                    label: `${certificate.name} · ${certificate.domains.join(", ")}`,
-                                                    value: certificate.id,
-                                                  }),
-                                                ),
-                                              ]}
-                                              value={field.state.value}
-                                              onValueChange={(id) => {
-                                                field.handleChange(id ?? "");
-                                                if (!id) {
+                                    {tlsEnabled && !realityEnabled ? (
+                                      <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
+                                        <form.Field name="certificateId">
+                                          {(field) => (
+                                            <Field>
+                                              <FieldLabel>
+                                                {m.admin_proxies_nodes_field_certificate()}
+                                              </FieldLabel>
+                                              <Select
+                                                items={[
+                                                  {
+                                                    label:
+                                                      m.admin_proxies_nodes_field_certificate_none(),
+                                                    value: "",
+                                                  },
+                                                  ...usableCertificates.map(
+                                                    (certificate) => ({
+                                                      label: `${certificate.name} · ${certificate.domains.join(", ")}`,
+                                                      value: certificate.id,
+                                                    }),
+                                                  ),
+                                                ]}
+                                                value={field.state.value}
+                                                onValueChange={(id) => {
+                                                  field.handleChange(id ?? "");
+                                                  if (!id) {
+                                                    form.setFieldValue(
+                                                      "tlsServerName",
+                                                      "",
+                                                    );
+                                                    return;
+                                                  }
+                                                  const selected =
+                                                    usableCertificates.find(
+                                                      (item) => item.id === id,
+                                                    );
                                                   form.setFieldValue(
                                                     "tlsServerName",
-                                                    "",
+                                                    selected?.domains[0] ?? "",
                                                   );
-                                                  return;
+                                                }}
+                                              >
+                                                <SelectTrigger>
+                                                  <SelectValue
+                                                    placeholder={m.admin_proxies_nodes_field_certificate_placeholder()}
+                                                  />
+                                                </SelectTrigger>
+                                                <SelectPopup>
+                                                  <SelectItem value="">
+                                                    {m.admin_proxies_nodes_field_certificate_none()}
+                                                  </SelectItem>
+                                                  {usableCertificates.length ===
+                                                  0 ? (
+                                                    <div className="px-3 py-2 text-xs text-muted-foreground">
+                                                      {m.admin_proxies_nodes_field_certificate_empty()}
+                                                    </div>
+                                                  ) : (
+                                                    usableCertificates.map(
+                                                      (certificate) => (
+                                                        <SelectItem
+                                                          key={certificate.id}
+                                                          value={certificate.id}
+                                                        >
+                                                          {certificate.name} ·{" "}
+                                                          {certificate.domains.join(
+                                                            ", ",
+                                                          )}
+                                                        </SelectItem>
+                                                      ),
+                                                    )
+                                                  )}
+                                                </SelectPopup>
+                                              </Select>
+                                              <p className="text-xs text-muted-foreground">
+                                                {m.admin_proxies_nodes_field_certificate_managed_help()}
+                                              </p>
+                                            </Field>
+                                          )}
+                                        </form.Field>
+                                        <form.Field name="tlsServerName">
+                                          {(field) => (
+                                            <Field>
+                                              <FieldLabel>
+                                                {m.admin_proxies_nodes_field_tls_server_name()}
+                                              </FieldLabel>
+                                              <Input
+                                                value={field.state.value}
+                                                disabled={
+                                                  !form.store.state.values
+                                                    .certificateId
                                                 }
-                                                const selected =
-                                                  usableCertificates.find(
-                                                    (item) => item.id === id,
-                                                  );
-                                                form.setFieldValue(
-                                                  "tlsServerName",
-                                                  selected?.domains[0] ?? "",
-                                                );
-                                              }}
-                                            >
-                                              <SelectTrigger>
-                                                <SelectValue
-                                                  placeholder={m.admin_proxies_nodes_field_certificate_placeholder()}
-                                                />
-                                              </SelectTrigger>
-                                              <SelectPopup>
-                                                <SelectItem value="">
-                                                  {m.admin_proxies_nodes_field_certificate_none()}
-                                                </SelectItem>
-                                                {usableCertificates.length ===
-                                                0 ? (
-                                                  <div className="px-3 py-2 text-xs text-muted-foreground">
-                                                    {m.admin_proxies_nodes_field_certificate_empty()}
-                                                  </div>
-                                                ) : (
-                                                  usableCertificates.map(
-                                                    (certificate) => (
-                                                      <SelectItem
-                                                        key={certificate.id}
-                                                        value={certificate.id}
-                                                      >
-                                                        {certificate.name} ·{" "}
-                                                        {certificate.domains.join(
-                                                          ", ",
-                                                        )}
-                                                      </SelectItem>
-                                                    ),
-                                                  )
-                                                )}
-                                              </SelectPopup>
-                                            </Select>
-                                            <p className="text-xs text-muted-foreground">
-                                              {m.admin_proxies_nodes_field_certificate_managed_help()}
-                                            </p>
-                                          </Field>
-                                        )}
-                                      </form.Field>
-                                      <form.Field name="tlsServerName">
-                                        {(field) => (
-                                          <Field>
-                                            <FieldLabel>
-                                              {m.admin_proxies_nodes_field_tls_server_name()}
-                                            </FieldLabel>
-                                            <Input
-                                              value={field.state.value}
-                                              disabled={
-                                                !form.store.state.values
-                                                  .certificateId
-                                              }
-                                              onValueChange={(value) =>
-                                                field.handleChange(value)
-                                              }
-                                            />
-                                          </Field>
-                                        )}
-                                      </form.Field>
-                                    </div>
-                                  ) : null}
-                                  {tlsEnabled && realityEnabled ? (
-                                    <p className="text-xs text-muted-foreground">
-                                      {m.admin_proxies_nodes_tls_reality_help()}
-                                    </p>
-                                  ) : null}
-                                  <NodeCertificateGuidance
-                                    usage={usage}
-                                    deployment={deployment}
-                                    unusableCount={unusableCount}
-                                    isReloading={isCertificatesFetching}
-                                    onReload={() => void refetchCertificates()}
-                                  />
-                                  {/* Step 3: non-material TLS advanced options. */}
-                                  {tlsEnabled && advancedNode ? (
-                                    <div className="flex flex-col gap-4">
-                                      <p className="text-sm font-medium">
-                                        {m.admin_proxies_nodes_tls_advanced()}
+                                                onValueChange={(value) =>
+                                                  field.handleChange(value)
+                                                }
+                                              />
+                                            </Field>
+                                          )}
+                                        </form.Field>
+                                      </div>
+                                    ) : null}
+                                    {tlsEnabled && realityEnabled ? (
+                                      <p className="text-xs text-muted-foreground">
+                                        {m.admin_proxies_nodes_tls_reality_help()}
                                       </p>
-                                      {advancedNode}
-                                    </div>
-                                  ) : null}
-                                </div>
-                              );
-                            }}
-                          </form.Subscribe>
-                        ) : (
-                          s.node
-                        )}
-                      </div>
+                                    ) : null}
+                                    <NodeCertificateGuidance
+                                      usage={usage}
+                                      deployment={deployment}
+                                      unusableCount={unusableCount}
+                                      isReloading={isCertificatesFetching}
+                                      onReload={() =>
+                                        void refetchCertificates()
+                                      }
+                                    />
+                                    {/* Step 3: non-material TLS advanced options. */}
+                                    {tlsEnabled && advancedNode ? (
+                                      <div className="flex flex-col gap-4">
+                                        <p className="text-sm font-medium">
+                                          {m.admin_proxies_nodes_tls_advanced()}
+                                        </p>
+                                        {advancedNode}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                );
+                              }}
+                            </form.Subscribe>
+                          ) : (
+                            s.node
+                          )}
+                        </CardPanel>
+                      </Card>
                     </TabsPanel>
                   ))}
                 </Tabs>

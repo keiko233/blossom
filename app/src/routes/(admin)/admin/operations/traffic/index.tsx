@@ -11,14 +11,19 @@ import {
   PageHeaderDescription,
   PageHeaderTitle,
   PageToolbar,
-  SectionHeader,
-  SectionTitle,
 } from "@/components/app-shell/page-header";
 import { ChartSkeleton } from "@/components/app-shell/skeletons";
 import { StatStrip, StatStripItem } from "@/components/app-shell/stat-strip";
 import { TrafficChart } from "@/components/charts/traffic-chart";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTab } from "@/components/ui/tabs";
@@ -282,70 +287,76 @@ function RouteComponent(): React.ReactElement {
               )}
             </div>
 
-            <section className="flex min-w-0 flex-col gap-3">
-              <SectionHeader>
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <SectionTitle>{m.admin_traffic_chart_title()}</SectionTitle>
-                  <span className="text-xs text-muted-foreground">
-                    {m.admin_traffic_chart_description()}
-                  </span>
+            <Card render={<section className="min-w-0" />}>
+              <CardHeader className="border-b py-4">
+                <CardTitle className="text-sm font-semibold">
+                  {m.admin_traffic_chart_title()}
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  {m.admin_traffic_chart_description()}
+                </CardDescription>
+              </CardHeader>
+              <CardPanel>
+                <div
+                  className={
+                    seriesQuery.isPlaceholderData
+                      ? "opacity-60 transition-opacity"
+                      : undefined
+                  }
+                >
+                  {series ? (
+                    <TrafficChart
+                      buckets={series.buckets}
+                      granularity={series.granularity}
+                    />
+                  ) : (
+                    <ChartSkeleton className="h-60" />
+                  )}
                 </div>
-              </SectionHeader>
-              <div
-                className={
-                  seriesQuery.isPlaceholderData
-                    ? "opacity-60 transition-opacity"
-                    : undefined
-                }
-              >
-                {series ? (
-                  <TrafficChart
-                    buckets={series.buckets}
-                    granularity={series.granularity}
-                  />
-                ) : (
-                  <ChartSkeleton className="h-60" />
-                )}
-              </div>
-            </section>
+              </CardPanel>
+            </Card>
 
-            <section className="flex min-w-0 flex-col gap-3">
-              <SectionHeader>
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <SectionTitle>
-                    {m.admin_traffic_breakdown_title()}
-                  </SectionTitle>
-                  <span className="text-xs text-muted-foreground">
-                    {m.admin_traffic_breakdown_description()}
-                  </span>
+            <Card className="min-w-0 overflow-hidden" render={<section />}>
+              <CardHeader className="border-b py-4">
+                <CardTitle className="text-sm font-semibold">
+                  {m.admin_traffic_breakdown_title()}
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  {m.admin_traffic_breakdown_description()}
+                </CardDescription>
+              </CardHeader>
+              <CardPanel className="p-0">
+                <div className="border-b px-6 py-2.5">
+                  <Tabs
+                    value={dimension}
+                    onValueChange={(next) =>
+                      updateSearch({
+                        by:
+                          next === "user"
+                            ? undefined
+                            : (next as TrafficDimension),
+                        sort: undefined,
+                        dir: undefined,
+                      })
+                    }
+                  >
+                    <TabsList>
+                      {TRAFFIC_DIMENSIONS.map((item) => (
+                        <TabsTab key={item} value={item}>
+                          {dimensionTabLabel(item)}
+                        </TabsTab>
+                      ))}
+                    </TabsList>
+                  </Tabs>
                 </div>
-              </SectionHeader>
-              <Tabs
-                value={dimension}
-                onValueChange={(next) =>
-                  updateSearch({
-                    by:
-                      next === "user" ? undefined : (next as TrafficDimension),
-                    sort: undefined,
-                    dir: undefined,
-                  })
-                }
-              >
-                <TabsList>
-                  {TRAFFIC_DIMENSIONS.map((item) => (
-                    <TabsTab key={item} value={item}>
-                      {dimensionTabLabel(item)}
-                    </TabsTab>
-                  ))}
-                </TabsList>
-              </Tabs>
-              <TrafficBreakdown
-                dimension={dimension}
-                filter={filter}
-                search={search}
-                onChange={updateSearch}
-              />
-            </section>
+                <TrafficBreakdown
+                  dimension={dimension}
+                  filter={filter}
+                  search={search}
+                  onChange={updateSearch}
+                />
+              </CardPanel>
+            </Card>
           </>
         )}
       </PageContent>
@@ -364,7 +375,7 @@ function changeSummary(change: number | null): string {
 function SummarySkeleton() {
   return (
     <div
-      className="grid divide-y border-y sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4"
+      className="grid divide-y overflow-hidden rounded-2xl border bg-card shadow-xs/5 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4"
       aria-busy="true"
     >
       {Array.from({ length: 4 }, (_, item) => (

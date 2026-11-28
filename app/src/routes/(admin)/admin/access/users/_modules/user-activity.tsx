@@ -2,13 +2,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type React from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { TableSkeleton } from "@/components/app-shell/skeletons";
 import { AuditActivityList } from "@/components/audit-activity-list";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import { m } from "@/paraglide/messages";
 import { ADMIN_AUDIT_QUERY_KEY, listAdminAudit } from "@/query/admin-audit";
 
@@ -36,33 +39,41 @@ export function UserActivity({
   });
 
   return (
-    <section className="flex flex-col gap-3">
-      <SectionHeader>
-        <SectionTitle>{m.admin_audit_user_activity_title()}</SectionTitle>
-        <Button
-          size="sm"
-          variant="outline"
-          render={
-            <Link
-              search={{ targetType: "user", targetId: userId }}
-              to="/admin/operations/audit"
-            />
-          }
-        >
-          {m.admin_audit_user_activity_view_all()}
-        </Button>
-      </SectionHeader>
+    <Card className="min-w-0 overflow-hidden" render={<section />}>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.admin_audit_user_activity_title()}
+        </CardTitle>
+        <CardAction className="self-center">
+          <Button
+            size="sm"
+            variant="outline"
+            render={
+              <Link
+                search={{ targetType: "user", targetId: userId }}
+                to="/admin/operations/audit"
+              />
+            }
+          >
+            {m.admin_audit_user_activity_view_all()}
+          </Button>
+        </CardAction>
+      </CardHeader>
       {isPending ? (
-        <TableSkeleton columns={3} rows={5} />
+        <CardPanel className="p-0">
+          <TableSkeleton columns={3} rows={5} />
+        </CardPanel>
       ) : data && data.rows.length > 0 ? (
-        <div>
+        <CardPanel className="py-2">
           <AuditActivityList entries={data.rows} />
-        </div>
+        </CardPanel>
       ) : (
-        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {m.admin_audit_user_activity_empty()}
-        </div>
+        <CardPanel>
+          <p className="py-4 text-center text-sm text-muted-foreground">
+            {m.admin_audit_user_activity_empty()}
+          </p>
+        </CardPanel>
       )}
-    </section>
+    </Card>
   );
 }

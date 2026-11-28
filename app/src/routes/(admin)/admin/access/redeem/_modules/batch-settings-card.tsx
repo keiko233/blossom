@@ -2,11 +2,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type React from "react";
 import { useState } from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardFooter,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -126,180 +129,189 @@ export function BatchSettingsCard({
   };
 
   return (
-    <section className="flex min-w-0 flex-col gap-4">
-      <SectionHeader>
-        <SectionTitle>{m.admin_redeem_settings_title()}</SectionTitle>
-      </SectionHeader>
-      <p className="text-xs text-muted-foreground xl:hidden">
-        {locked
-          ? m.admin_redeem_settings_locked()
-          : m.admin_redeem_settings_description()}
-      </p>
-      <form
-        className="grid gap-4"
-        id="redeem-settings-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
-      >
-        <Field>
-          <FieldLabel>{m.admin_redeem_field_name()}</FieldLabel>
-          <Input value={name} onValueChange={setName} />
-          {errors.name ? (
-            <p className="text-xs text-destructive">{errors.name}</p>
-          ) : null}
-        </Field>
+    <Card render={<section />}>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.admin_redeem_settings_title()}
+        </CardTitle>
+      </CardHeader>
+      <CardPanel className="flex flex-col gap-3">
+        <p className="text-xs text-muted-foreground xl:hidden">
+          {locked
+            ? m.admin_redeem_settings_locked()
+            : m.admin_redeem_settings_description()}
+        </p>
+        <form
+          className="grid gap-4"
+          id="redeem-settings-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+        >
+          <Field>
+            <FieldLabel>{m.admin_redeem_field_name()}</FieldLabel>
+            <Input value={name} onValueChange={setName} />
+            {errors.name ? (
+              <p className="text-xs text-destructive">{errors.name}</p>
+            ) : null}
+          </Field>
 
-        <Field>
-          <FieldLabel>{m.admin_redeem_field_plan()}</FieldLabel>
-          {locked ? (
-            <Input readOnly value={batch.planName} />
-          ) : (
-            <Select
-              items={(plans ?? []).map((p) => ({
-                label: p.name,
-                value: p.id,
-              }))}
-              value={planId}
-              onValueChange={(v) => v && setPlanId(v)}
-            >
-              <SelectTrigger>
-                <SelectValue>
-                  {(v: string) =>
-                    plans?.find((p) => p.id === v)?.name ?? batch.planName
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup>
-                {(plans ?? []).map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          )}
-        </Field>
+          <Field>
+            <FieldLabel>{m.admin_redeem_field_plan()}</FieldLabel>
+            {locked ? (
+              <Input readOnly value={batch.planName} />
+            ) : (
+              <Select
+                items={(plans ?? []).map((p) => ({
+                  label: p.name,
+                  value: p.id,
+                }))}
+                value={planId}
+                onValueChange={(v) => v && setPlanId(v)}
+              >
+                <SelectTrigger>
+                  <SelectValue>
+                    {(v: string) =>
+                      plans?.find((p) => p.id === v)?.name ?? batch.planName
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup>
+                  {(plans ?? []).map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            )}
+          </Field>
 
-        <Field>
-          <FieldLabel>{m.admin_redeem_field_mode()}</FieldLabel>
-          {locked ? (
-            <Input readOnly value={MODE_LABELS[batch.mode]()} />
-          ) : (
-            <Select
-              items={REDEEM_MODES.map((value) => ({
-                label: MODE_LABELS[value](),
-                value,
-              }))}
-              value={mode}
-              onValueChange={(v) => v && setMode(v as RedeemMode)}
-            >
-              <SelectTrigger>
-                <SelectValue>{(v: RedeemMode) => MODE_LABELS[v]()}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup>
-                {REDEEM_MODES.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {MODE_LABELS[value]()}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          )}
-        </Field>
+          <Field>
+            <FieldLabel>{m.admin_redeem_field_mode()}</FieldLabel>
+            {locked ? (
+              <Input readOnly value={MODE_LABELS[batch.mode]()} />
+            ) : (
+              <Select
+                items={REDEEM_MODES.map((value) => ({
+                  label: MODE_LABELS[value](),
+                  value,
+                }))}
+                value={mode}
+                onValueChange={(v) => v && setMode(v as RedeemMode)}
+              >
+                <SelectTrigger>
+                  <SelectValue>
+                    {(v: RedeemMode) => MODE_LABELS[v]()}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup>
+                  {REDEEM_MODES.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {MODE_LABELS[value]()}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            )}
+          </Field>
 
-        <Field>
-          <FieldLabel>{m.admin_redeem_field_duration()}</FieldLabel>
-          {locked ? (
-            <Input
-              readOnly
-              value={durationLabel(batch.durationDays, batch.planDurationDays)}
-            />
-          ) : (
-            <>
+          <Field>
+            <FieldLabel>{m.admin_redeem_field_duration()}</FieldLabel>
+            {locked ? (
               <Input
-                inputMode="numeric"
-                placeholder={m.admin_redeem_duration_plan({
-                  days:
-                    plans?.find((p) => p.id === planId)?.durationDays ??
-                    batch.planDurationDays,
-                })}
-                value={durationDays}
-                onValueChange={setDurationDays}
+                readOnly
+                value={durationLabel(
+                  batch.durationDays,
+                  batch.planDurationDays,
+                )}
               />
-              <FieldDescription>
-                {m.admin_redeem_field_duration_hint()}
-              </FieldDescription>
-              {errors.durationDays ? (
-                <p className="text-xs text-destructive">
-                  {errors.durationDays}
-                </p>
-              ) : null}
-            </>
-          )}
-        </Field>
+            ) : (
+              <>
+                <Input
+                  inputMode="numeric"
+                  placeholder={m.admin_redeem_duration_plan({
+                    days:
+                      plans?.find((p) => p.id === planId)?.durationDays ??
+                      batch.planDurationDays,
+                  })}
+                  value={durationDays}
+                  onValueChange={setDurationDays}
+                />
+                <FieldDescription>
+                  {m.admin_redeem_field_duration_hint()}
+                </FieldDescription>
+                {errors.durationDays ? (
+                  <p className="text-xs text-destructive">
+                    {errors.durationDays}
+                  </p>
+                ) : null}
+              </>
+            )}
+          </Field>
 
-        <Field>
-          <FieldLabel>{m.admin_redeem_field_max_uses()}</FieldLabel>
-          <Input readOnly value={String(batch.maxRedemptionsPerCode)} />
-          <FieldDescription>
-            {m.admin_redeem_field_max_uses_fixed({
-              total: totalRedeemUses(
-                batch.codeCount,
-                batch.maxRedemptionsPerCode,
-              ),
-            })}
-          </FieldDescription>
-        </Field>
+          <Field>
+            <FieldLabel>{m.admin_redeem_field_max_uses()}</FieldLabel>
+            <Input readOnly value={String(batch.maxRedemptionsPerCode)} />
+            <FieldDescription>
+              {m.admin_redeem_field_max_uses_fixed({
+                total: totalRedeemUses(
+                  batch.codeCount,
+                  batch.maxRedemptionsPerCode,
+                ),
+              })}
+            </FieldDescription>
+          </Field>
 
-        <Field>
-          <FieldLabel>{m.admin_redeem_field_per_user()}</FieldLabel>
-          <Input
-            inputMode="numeric"
-            value={perUserLimit}
-            onValueChange={setPerUserLimit}
-          />
-          <FieldDescription>
-            {m.admin_redeem_field_per_user_hint()}
-          </FieldDescription>
-          {errors.perUserLimit ? (
-            <p className="text-xs text-destructive">{errors.perUserLimit}</p>
-          ) : null}
-        </Field>
+          <Field>
+            <FieldLabel>{m.admin_redeem_field_per_user()}</FieldLabel>
+            <Input
+              inputMode="numeric"
+              value={perUserLimit}
+              onValueChange={setPerUserLimit}
+            />
+            <FieldDescription>
+              {m.admin_redeem_field_per_user_hint()}
+            </FieldDescription>
+            {errors.perUserLimit ? (
+              <p className="text-xs text-destructive">{errors.perUserLimit}</p>
+            ) : null}
+          </Field>
 
-        <Field>
-          <FieldLabel>{m.admin_redeem_field_expires()}</FieldLabel>
-          <Input
-            type="datetime-local"
-            value={expiresAt}
-            onValueChange={setExpiresAt}
-          />
-          <FieldDescription>
-            {m.admin_redeem_field_expires_hint()}
-          </FieldDescription>
-        </Field>
+          <Field>
+            <FieldLabel>{m.admin_redeem_field_expires()}</FieldLabel>
+            <Input
+              type="datetime-local"
+              value={expiresAt}
+              onValueChange={setExpiresAt}
+            />
+            <FieldDescription>
+              {m.admin_redeem_field_expires_hint()}
+            </FieldDescription>
+          </Field>
 
-        <Field>
-          <FieldLabel>{m.admin_redeem_field_note()}</FieldLabel>
-          <Textarea
-            rows={3}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </Field>
+          <Field>
+            <FieldLabel>{m.admin_redeem_field_note()}</FieldLabel>
+            <Textarea
+              rows={3}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Field>
 
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-3">
-            <Switch checked={disabled} onCheckedChange={setDisabled} />
-            <Label>{m.admin_redeem_field_disabled()}</Label>
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-3">
+              <Switch checked={disabled} onCheckedChange={setDisabled} />
+              <Label>{m.admin_redeem_field_disabled()}</Label>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {m.admin_redeem_field_disabled_hint()}
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground">
-            {m.admin_redeem_field_disabled_hint()}
-          </p>
-        </div>
-      </form>
-      <div className="flex justify-end">
+        </form>
+      </CardPanel>
+      <CardFooter className="justify-end border-t py-4">
         <Button
           form="redeem-settings-form"
           loading={mutation.isPending}
@@ -307,7 +319,7 @@ export function BatchSettingsCard({
         >
           {m.admin_redeem_save()}
         </Button>
-      </div>
-    </section>
+      </CardFooter>
+    </Card>
   );
 }

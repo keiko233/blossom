@@ -1,10 +1,14 @@
 import type React from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import { StatusDot } from "@/components/ui/status-dot";
 import { linkHealthTone, linkPhaseTone } from "@/lib/networking-topology";
 import type {
@@ -208,28 +212,28 @@ export function NetworkingSection({
   actions,
   children,
   className,
+  flush,
 }: {
   title: string;
   description?: string;
   actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  flush?: boolean;
 }): React.ReactElement {
   return (
-    <section
-      data-slot="networking-section"
-      className={cn("flex min-w-0 flex-col gap-3", className)}
+    <Card
+      className={cn("min-w-0 overflow-hidden", className)}
+      render={<section />}
     >
-      <SectionHeader className="border-b pb-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <SectionTitle>{title}</SectionTitle>
-          {description ? (
-            <p className="text-xs text-muted-foreground">{description}</p>
-          ) : null}
-        </div>
-        {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
-      </SectionHeader>
-      {children}
-    </section>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">{title}</CardTitle>
+        {description ? <CardDescription>{description}</CardDescription> : null}
+        {actions ? (
+          <CardAction className="self-center">{actions}</CardAction>
+        ) : null}
+      </CardHeader>
+      <CardPanel className={flush ? "p-0" : undefined}>{children}</CardPanel>
+    </Card>
   );
 }

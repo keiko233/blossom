@@ -13,6 +13,7 @@ import {
 import { TableSkeleton } from "@/components/app-shell/skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardPanel } from "@/components/ui/card";
 import { Confirm } from "@/components/ui/confirm";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toastManager } from "@/components/ui/toast";
@@ -83,8 +84,16 @@ function RouteComponent(): React.ReactElement {
         <PageContent>
           <Skeleton className="h-4 w-72" />
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <TableSkeleton columns={5} rows={8} />
-            <TableSkeleton columns={3} rows={6} />
+            <Card className="min-w-0 overflow-hidden">
+              <CardPanel className="p-0">
+                <TableSkeleton columns={5} rows={8} />
+              </CardPanel>
+            </Card>
+            <Card className="min-w-0 overflow-hidden">
+              <CardPanel className="p-0">
+                <TableSkeleton columns={3} rows={6} />
+              </CardPanel>
+            </Card>
           </div>
         </PageContent>
       </div>

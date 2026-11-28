@@ -2,12 +2,15 @@ import { CheckIcon, CopyIcon, SparklesIcon, XIcon } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
@@ -105,13 +108,13 @@ function CommandCard({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-muted/32 p-3">
+    <div className="flex flex-col gap-3 border-t pt-3">
       <div>
         <h3 className="font-medium">{title}</h3>
         <p className="text-xs text-muted-foreground">{description}</p>
       </div>
       <div className="flex items-start gap-2">
-        <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg border bg-card p-3 font-mono text-xs">
+        <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-muted/40 p-3 font-mono text-xs">
           {command}
         </pre>
         <Button
@@ -182,160 +185,165 @@ export function ServerConnectionInstaller({
   };
 
   return (
-    <section
-      data-slot="server-connection-installer"
-      className="flex flex-col gap-4"
-      aria-labelledby="connection-installer-title"
+    <Card
+      className="min-w-0"
+      render={<section aria-labelledby="connection-installer-title" />}
     >
-      <SectionHeader>
-        <SectionTitle id="connection-installer-title">
-          {m.admin_proxies_servers_connection_installer_title()}
-        </SectionTitle>
-      </SectionHeader>
-      <p className="text-xs text-muted-foreground">
-        {m.admin_proxies_servers_connection_installer_description()}
-      </p>
-
-      {versionsPending ? (
-        <div className="flex flex-col gap-2" role="status" aria-busy="true">
-          <span className="sr-only">
-            {m.admin_proxies_servers_connection_installer_version_loading()}
-          </span>
-          <Skeleton className="h-3 w-20" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-      ) : versionsError ? (
-        <Alert variant="error">
-          <AlertTitle>
-            {m.admin_proxies_servers_connection_installer_versions_error_title()}
-          </AlertTitle>
-          <AlertDescription>
-            {m.admin_proxies_servers_connection_installer_versions_error_description()}
-          </AlertDescription>
-        </Alert>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">
-            {m.admin_proxies_servers_connection_installer_version_label()}
-          </span>
-          <Select
-            items={(versions ?? []).map((version) => ({
-              label: versionLabel(version),
-              value: version.value,
-            }))}
-            value={selectedVersion?.value ?? "latest"}
-            onValueChange={(next) => setRequestedVersion(String(next))}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectPopup>
-              {(versions ?? []).map((version) => (
-                <SelectItem key={version.value} value={version.value}>
-                  {versionLabel(version)}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        </div>
-      )}
-
-      {block ? (
-        <Alert variant="warning">
-          <AlertTitle>{blockTitle[block]()}</AlertTitle>
-          <AlertDescription>{blockDescription[block]()}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {backupTokenEnabled ? (
-        <label className="flex items-start gap-2 text-sm">
-          <Checkbox
-            checked={migrateFromStaticToken}
-            onCheckedChange={(checked) =>
-              setMigrateFromStaticToken(checked === true)
-            }
-          />
-          <span className="text-xs text-muted-foreground">
-            {m.admin_proxies_servers_connection_installer_migrate_static_token()}
-          </span>
-        </label>
-      ) : null}
-
-      {phase === "pending_activation" ? (
-        <p className="text-xs text-muted-foreground">
-          {m.admin_proxies_servers_connection_installer_pending_phase_note()}
-        </p>
-      ) : null}
-
-      {mode === "replace" && activeGeneration !== null ? (
-        <Alert variant="info">
-          <AlertTitle>
-            {m.admin_proxies_servers_connection_installer_replace_title()}
-          </AlertTitle>
-          <AlertDescription>
-            {m.admin_proxies_servers_connection_installer_replace_description({
-              generation: activeGeneration,
-            })}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          disabled={block !== null || creating || !versions}
-          loading={creating}
-          onClick={create}
+      <CardHeader className="border-b py-4">
+        <CardTitle
+          id="connection-installer-title"
+          className="text-sm font-semibold"
         >
-          <SparklesIcon />
-          {command
-            ? m.admin_proxies_servers_connection_installer_regenerate()
-            : mode === "replace"
-              ? m.admin_proxies_servers_connection_installer_generate_replace()
-              : m.admin_proxies_servers_connection_installer_generate()}
-        </Button>
-        {command ? (
-          <Button variant="outline" disabled={creating} onClick={onClear}>
-            <XIcon />
-            {m.admin_proxies_servers_connection_installer_command_clear()}
-          </Button>
-        ) : null}
-      </div>
-
-      <p className="text-xs text-muted-foreground">
-        {m.admin_proxies_servers_connection_installer_expiry_note({
-          minutes: lifetimeMinutes,
-        })}
-      </p>
-
-      {command ? (
-        <>
-          <Alert variant="warning">
+          {m.admin_proxies_servers_connection_installer_title()}
+        </CardTitle>
+        <CardDescription>
+          {m.admin_proxies_servers_connection_installer_description()}
+        </CardDescription>
+      </CardHeader>
+      <CardPanel className="flex flex-col gap-4">
+        {versionsPending ? (
+          <div className="flex flex-col gap-2" role="status" aria-busy="true">
+            <span className="sr-only">
+              {m.admin_proxies_servers_connection_installer_version_loading()}
+            </span>
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-9 w-full" />
+          </div>
+        ) : versionsError ? (
+          <Alert variant="error">
             <AlertTitle>
-              {m.admin_proxies_servers_connection_installer_command_warning_title()}
+              {m.admin_proxies_servers_connection_installer_versions_error_title()}
             </AlertTitle>
             <AlertDescription>
-              {m.admin_proxies_servers_connection_installer_command_warning_description()}
+              {m.admin_proxies_servers_connection_installer_versions_error_description()}
             </AlertDescription>
           </Alert>
-          {expires ? (
-            <p className="text-xs text-muted-foreground">
-              {m.admin_proxies_servers_connection_installer_command_expires({
-                date: expires,
-              })}
-            </p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium">
+              {m.admin_proxies_servers_connection_installer_version_label()}
+            </span>
+            <Select
+              items={(versions ?? []).map((version) => ({
+                label: versionLabel(version),
+                value: version.value,
+              }))}
+              value={selectedVersion?.value ?? "latest"}
+              onValueChange={(next) => setRequestedVersion(String(next))}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectPopup>
+                {(versions ?? []).map((version) => (
+                  <SelectItem key={version.value} value={version.value}>
+                    {versionLabel(version)}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </div>
+        )}
+
+        {block ? (
+          <Alert variant="warning">
+            <AlertTitle>{blockTitle[block]()}</AlertTitle>
+            <AlertDescription>{blockDescription[block]()}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {backupTokenEnabled ? (
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox
+              checked={migrateFromStaticToken}
+              onCheckedChange={(checked) =>
+                setMigrateFromStaticToken(checked === true)
+              }
+            />
+            <span className="text-xs text-muted-foreground">
+              {m.admin_proxies_servers_connection_installer_migrate_static_token()}
+            </span>
+          </label>
+        ) : null}
+
+        {phase === "pending_activation" ? (
+          <p className="text-xs text-muted-foreground">
+            {m.admin_proxies_servers_connection_installer_pending_phase_note()}
+          </p>
+        ) : null}
+
+        {mode === "replace" && activeGeneration !== null ? (
+          <Alert variant="info">
+            <AlertTitle>
+              {m.admin_proxies_servers_connection_installer_replace_title()}
+            </AlertTitle>
+            <AlertDescription>
+              {m.admin_proxies_servers_connection_installer_replace_description(
+                {
+                  generation: activeGeneration,
+                },
+              )}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            disabled={block !== null || creating || !versions}
+            loading={creating}
+            onClick={create}
+          >
+            <SparklesIcon />
+            {command
+              ? m.admin_proxies_servers_connection_installer_regenerate()
+              : mode === "replace"
+                ? m.admin_proxies_servers_connection_installer_generate_replace()
+                : m.admin_proxies_servers_connection_installer_generate()}
+          </Button>
+          {command ? (
+            <Button variant="outline" disabled={creating} onClick={onClear}>
+              <XIcon />
+              {m.admin_proxies_servers_connection_installer_command_clear()}
+            </Button>
           ) : null}
-          <CommandCard
-            title={m.admin_proxies_servers_onboarding_docker_title()}
-            description={m.admin_proxies_servers_onboarding_docker_description()}
-            command={command.dockerCommand}
-          />
-          <CommandCard
-            title={m.admin_proxies_servers_onboarding_host_title()}
-            description={m.admin_proxies_servers_onboarding_host_description()}
-            command={command.hostCommand}
-          />
-        </>
-      ) : null}
-    </section>
+        </div>
+
+        <p className="text-xs text-muted-foreground">
+          {m.admin_proxies_servers_connection_installer_expiry_note({
+            minutes: lifetimeMinutes,
+          })}
+        </p>
+
+        {command ? (
+          <>
+            <Alert variant="warning">
+              <AlertTitle>
+                {m.admin_proxies_servers_connection_installer_command_warning_title()}
+              </AlertTitle>
+              <AlertDescription>
+                {m.admin_proxies_servers_connection_installer_command_warning_description()}
+              </AlertDescription>
+            </Alert>
+            {expires ? (
+              <p className="text-xs text-muted-foreground">
+                {m.admin_proxies_servers_connection_installer_command_expires({
+                  date: expires,
+                })}
+              </p>
+            ) : null}
+            <CommandCard
+              title={m.admin_proxies_servers_onboarding_docker_title()}
+              description={m.admin_proxies_servers_onboarding_docker_description()}
+              command={command.dockerCommand}
+            />
+            <CommandCard
+              title={m.admin_proxies_servers_onboarding_host_title()}
+              description={m.admin_proxies_servers_onboarding_host_description()}
+              command={command.hostCommand}
+            />
+          </>
+        ) : null}
+      </CardPanel>
+    </Card>
   );
 }

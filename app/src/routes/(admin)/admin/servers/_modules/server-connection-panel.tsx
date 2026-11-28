@@ -9,6 +9,7 @@ import {
 } from "@/components/app-shell/skeletons";
 import { WorkspaceViewport } from "@/components/app-shell/workspace";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card, CardPanel } from "@/components/ui/card";
 import { Confirm } from "@/components/ui/confirm";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toastManager } from "@/components/ui/toast";
@@ -363,13 +364,17 @@ export function ServerConnectionPanel({
 
       <PageContent>
         {identityQuery.isPending ? (
-          <div className="flex flex-col gap-6">
-            <KeyValueGridSkeleton items={6} columns={2} />
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-4 w-40" />
-              <FormSkeleton fields={3} />
-            </div>
-          </div>
+          <Card>
+            <CardPanel>
+              <div className="flex flex-col gap-6">
+                <KeyValueGridSkeleton items={6} columns={2} />
+                <div className="flex flex-col gap-3">
+                  <Skeleton className="h-4 w-40" />
+                  <FormSkeleton fields={3} />
+                </div>
+              </div>
+            </CardPanel>
+          </Card>
         ) : identityQuery.isError && !connection ? (
           <Alert variant="error">
             <AlertTitle>
@@ -386,25 +391,21 @@ export function ServerConnectionPanel({
           >
             <div className="flex min-w-0 flex-col gap-6">
               <ServerConnectionSummary server={liveServer} phase={phase} />
-              <div className="border-t pt-6">
-                <ServerConnectionInstaller
-                  versions={versionsQuery.data?.versions}
-                  versionsPending={versionsQuery.isPending}
-                  versionsError={versionsQuery.isError && !versionsQuery.data}
-                  block={block}
-                  phase={phase}
-                  mode={replacementMode}
-                  activeGeneration={activeIdentity?.generation ?? null}
-                  backupTokenEnabled={liveServer.backupTokenEnabled}
-                  lifetimeMinutes={
-                    versionsQuery.data?.grantLifetimeMinutes ?? 15
-                  }
-                  creating={creating}
-                  command={command}
-                  onCreate={(request) => void requestCreate(request)}
-                  onClear={() => setCommand(null)}
-                />
-              </div>
+              <ServerConnectionInstaller
+                versions={versionsQuery.data?.versions}
+                versionsPending={versionsQuery.isPending}
+                versionsError={versionsQuery.isError && !versionsQuery.data}
+                block={block}
+                phase={phase}
+                mode={replacementMode}
+                activeGeneration={activeIdentity?.generation ?? null}
+                backupTokenEnabled={liveServer.backupTokenEnabled}
+                lifetimeMinutes={versionsQuery.data?.grantLifetimeMinutes ?? 15}
+                creating={creating}
+                command={command}
+                onCreate={(request) => void requestCreate(request)}
+                onClear={() => setCommand(null)}
+              />
             </div>
             <div className="flex min-w-0 flex-col gap-6">
               <ServerConnectionIdentities
@@ -412,14 +413,12 @@ export function ServerConnectionPanel({
                 revoking={revokeIdentity.isPending}
                 onRevoke={(identity) => void requestRevokeIdentity(identity)}
               />
-              <div className="border-t pt-6">
-                <ServerConnectionGrants
-                  grants={connection.grants}
-                  activeGeneration={activeIdentity?.generation ?? null}
-                  revoking={revokeGrant.isPending}
-                  onRevoke={(grant) => void requestRevokeGrant(grant)}
-                />
-              </div>
+              <ServerConnectionGrants
+                grants={connection.grants}
+                activeGeneration={activeIdentity?.generation ?? null}
+                revoking={revokeGrant.isPending}
+                onRevoke={(grant) => void requestRevokeGrant(grant)}
+              />
               <ServerConnectionBackup
                 backupTokenEnabled={liveServer.backupTokenEnabled}
                 oauthActive={activeIdentity !== null}

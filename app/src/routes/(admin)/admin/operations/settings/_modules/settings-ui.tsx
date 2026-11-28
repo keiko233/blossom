@@ -1,11 +1,15 @@
 import type React from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { m } from "@/paraglide/messages";
@@ -82,18 +86,17 @@ export function SettingsCard({
   children,
 }: SettingsCardProps): React.ReactElement {
   return (
-    <section
+    <Card
       id={sectionId}
-      className="flex scroll-mt-(--page-header-h) flex-col gap-4 border-b pb-6"
+      className="scroll-mt-(--page-header-h)"
+      render={<section />}
     >
-      <SectionHeader>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <SectionTitle>{title}</SectionTitle>
-          <span className="text-xs text-muted-foreground">{description}</span>
-        </div>
-      </SectionHeader>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">{title}</CardTitle>
+        <CardDescription className="text-xs">{description}</CardDescription>
+      </CardHeader>
 
-      <div>
+      <CardPanel>
         <form
           id={formId}
           className="flex flex-col gap-4"
@@ -106,9 +109,9 @@ export function SettingsCard({
         >
           {children}
         </form>
-      </div>
+      </CardPanel>
 
-      <div className="flex justify-between gap-2 border-t pt-3">
+      <CardFooter className="justify-between border-t py-4">
         <Button
           type="button"
           variant="ghost"
@@ -130,7 +133,7 @@ export function SettingsCard({
             {m.admin_settings_save()}
           </Button>
         </div>
-      </div>
-    </section>
+      </CardFooter>
+    </Card>
   );
 }
