@@ -46,8 +46,10 @@ export function SubscriptionTrafficTable({
         <TableRow>
           <TableHead>{m.component_subscription_traffic_col_time()}</TableHead>
           <TableHead>{m.component_subscription_traffic_col_source()}</TableHead>
-          <TableHead>{m.component_subscription_traffic_col_uplink()}</TableHead>
-          <TableHead>
+          <TableHead className="hidden md:table-cell">
+            {m.component_subscription_traffic_col_uplink()}
+          </TableHead>
+          <TableHead className="hidden md:table-cell">
             {m.component_subscription_traffic_col_downlink()}
           </TableHead>
         </TableRow>
@@ -60,30 +62,46 @@ export function SubscriptionTrafficTable({
                 {formatDateTime(record.createdAt)}
               </span>
             </TableCell>
-            <TableCell>
+            <TableCell className="max-md:whitespace-normal">
               {record.sourceName ? (
-                record.isServer ? (
-                  <span>
-                    {record.sourceName}
-                    <span className="text-muted-foreground">
-                      {m.component_subscription_traffic_server_suffix()}
+                <div className="flex min-w-0 flex-col">
+                  {record.isServer ? (
+                    <span>
+                      {record.sourceName}
+                      <span className="text-muted-foreground">
+                        {m.component_subscription_traffic_server_suffix()}
+                      </span>
+                    </span>
+                  ) : (
+                    <span>{record.sourceName}</span>
+                  )}
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+                    <span>
+                      {m.component_subscription_traffic_col_uplink()}{" "}
+                      <span className="font-mono">
+                        {formatBytes(record.uplinkBytes)}
+                      </span>
+                    </span>
+                    <span>
+                      {m.component_subscription_traffic_col_downlink()}{" "}
+                      <span className="font-mono">
+                        {formatBytes(record.downlinkBytes)}
+                      </span>
                     </span>
                   </span>
-                ) : (
-                  record.sourceName
-                )
+                </div>
               ) : (
                 <span className="text-muted-foreground">
                   {m.component_subscription_traffic_node_deleted()}
                 </span>
               )}
             </TableCell>
-            <TableCell>
+            <TableCell className="hidden md:table-cell">
               <span className="font-mono text-xs">
                 {formatBytes(record.uplinkBytes)}
               </span>
             </TableCell>
-            <TableCell>
+            <TableCell className="hidden md:table-cell">
               <span className="font-mono text-xs">
                 {formatBytes(record.downlinkBytes)}
               </span>

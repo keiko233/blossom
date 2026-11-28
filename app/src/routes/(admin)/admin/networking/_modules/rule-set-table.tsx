@@ -172,17 +172,19 @@ export function RuleSetTable({
       <TableHeader>
         <TableRow>
           <TableHead>{m.admin_networking_rulesets_table_col_id()}</TableHead>
-          <TableHead>
+          <TableHead className="hidden md:table-cell">
             {m.admin_networking_rulesets_table_col_version()}
           </TableHead>
-          <TableHead>
+          <TableHead className="hidden md:table-cell">
             {m.admin_networking_rulesets_table_col_origin()}
           </TableHead>
-          <TableHead className="text-right">
+          <TableHead className="hidden text-right md:table-cell">
             {m.admin_networking_rulesets_table_col_size()}
           </TableHead>
-          <TableHead>{m.admin_networking_rulesets_table_col_sha()}</TableHead>
-          <TableHead>
+          <TableHead className="hidden md:table-cell">
+            {m.admin_networking_rulesets_table_col_sha()}
+          </TableHead>
+          <TableHead className="hidden md:table-cell">
             {m.admin_networking_rulesets_table_col_used_by()}
           </TableHead>
           <TableHead className="hidden lg:table-cell">
@@ -207,26 +209,37 @@ export function RuleSetTable({
               key={key}
               onClick={() => setInspected(row)}
             >
-              <TableCell>
-                <button
-                  className="rounded-sm font-mono text-xs font-medium focus-visible:ring-[3px] focus-visible:ring-ring/24 focus-visible:outline-none"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setInspected(row);
-                  }}
-                  type="button"
-                >
-                  {row.ruleSetId}
-                </button>
+              <TableCell className="max-md:whitespace-normal">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <button
+                    className="w-fit rounded-sm font-mono text-xs font-medium focus-visible:ring-[3px] focus-visible:ring-ring/24 focus-visible:outline-none"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setInspected(row);
+                    }}
+                    type="button"
+                  >
+                    {row.ruleSetId}
+                  </button>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+                    <span className="font-mono">{row.version}</span>
+                    <RuleSetOriginBadge source={row.source} />
+                    <span className="tabular-nums">
+                      {formatBytes(row.sizeBytes)}
+                    </span>
+                  </div>
+                </div>
               </TableCell>
-              <TableCell className="font-mono text-xs">{row.version}</TableCell>
-              <TableCell>
+              <TableCell className="hidden font-mono text-xs md:table-cell">
+                {row.version}
+              </TableCell>
+              <TableCell className="hidden md:table-cell">
                 <RuleSetOriginBadge source={row.source} />
               </TableCell>
-              <TableCell className="text-right text-xs tabular-nums">
+              <TableCell className="hidden text-right text-xs tabular-nums md:table-cell">
                 {formatBytes(row.sizeBytes)}
               </TableCell>
-              <TableCell>
+              <TableCell className="hidden md:table-cell">
                 <span className="inline-flex items-center gap-1">
                   <span className="font-mono text-xs text-muted-foreground">
                     {row.sha256.slice(0, 12)}
@@ -248,7 +261,7 @@ export function RuleSetTable({
                   </Button>
                 </span>
               </TableCell>
-              <TableCell>
+              <TableCell className="hidden md:table-cell">
                 <Tooltip>
                   <TooltipTrigger
                     render={

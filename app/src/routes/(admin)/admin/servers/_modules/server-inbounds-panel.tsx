@@ -88,13 +88,13 @@ export function ServerInboundsPanel({
       className="[--page-header-h:0px]"
     >
       <PageToolbar>
-        <span className="text-xs text-muted-foreground">
+        <span className="min-w-0 truncate text-xs text-muted-foreground">
           {m.admin_servers_inbounds_title()}
           {nodes
             ? ` · ${m.admin_servers_inbounds_count({ count: nodes.length })}`
             : ""}
         </span>
-        <div className="ms-auto flex shrink-0 items-center gap-2">
+        <div className="ms-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
           <Button
             size="sm"
             variant="ghost"
@@ -141,11 +141,19 @@ export function ServerInboundsPanel({
           <TableHeader>
             <TableRow>
               <TableHead>{m.admin_server_ws_name()}</TableHead>
-              <TableHead>{m.admin_server_ws_protocol()}</TableHead>
-              <TableHead>{m.admin_server_ws_endpoint()}</TableHead>
-              <TableHead>{m.admin_servers_inbounds_tls()}</TableHead>
+              <TableHead className="hidden md:table-cell">
+                {m.admin_server_ws_protocol()}
+              </TableHead>
+              <TableHead className="hidden md:table-cell">
+                {m.admin_server_ws_endpoint()}
+              </TableHead>
+              <TableHead className="hidden md:table-cell">
+                {m.admin_servers_inbounds_tls()}
+              </TableHead>
               <TableHead>{m.admin_server_ws_health()}</TableHead>
-              <TableHead>{m.admin_servers_inbounds_tags()}</TableHead>
+              <TableHead className="hidden md:table-cell">
+                {m.admin_servers_inbounds_tags()}
+              </TableHead>
               <TableHead className="w-px">
                 <span className="sr-only">
                   {m.admin_servers_inbounds_edit()}
@@ -162,8 +170,8 @@ export function ServerInboundsPanel({
                   data-slot="server-inbound-row"
                   className="h-10"
                 >
-                  <TableCell>
-                    <div className="flex flex-col">
+                  <TableCell className="max-md:whitespace-normal">
+                    <div className="flex min-w-0 flex-col">
                       <Link
                         to="/admin/servers/$serverId/inbounds/$nodeId"
                         params={{ serverId, nodeId: node.id }}
@@ -176,15 +184,22 @@ export function ServerInboundsPanel({
                           {node.remark}
                         </span>
                       ) : null}
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+                        <span>{node.protocol}</span>
+                        <span className="min-w-0 truncate font-mono">
+                          {node.resolvedAddress}:{node.listenPort}
+                        </span>
+                        <span>{tlsBindingLabel(node, certificateNames)}</span>
+                      </div>
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">
                     <Badge variant="outline">{node.protocol}</Badge>
                   </TableCell>
-                  <TableCell className="font-mono text-xs">
+                  <TableCell className="hidden font-mono text-xs md:table-cell">
                     {node.resolvedAddress}:{node.listenPort}
                   </TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell className="hidden text-xs md:table-cell">
                     {tlsBindingLabel(node, certificateNames)}
                     {node.tlsServerName ? (
                       <span className="font-mono text-muted-foreground">
@@ -201,7 +216,7 @@ export function ServerInboundsPanel({
                       <NodeHealthBadge health={status.health} />
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">
                     {node.tags.length > 0 ? (
                       <span className="flex flex-wrap gap-1">
                         {node.tags.map((tag, index) => (

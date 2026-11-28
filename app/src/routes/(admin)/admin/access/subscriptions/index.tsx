@@ -302,20 +302,32 @@ function RouteComponent(): React.ReactElement {
       cell: (info) => {
         const sub = info.row.original;
         return (
-          <Link
-            className="flex flex-col gap-0.5"
-            params={{ userId: sub.userId }}
-            to="/admin/access/users/$userId"
-          >
-            <span className="font-medium hover:underline">{sub.userName}</span>
-            <span className="text-xs text-muted-foreground">
-              {sub.userEmail}
-            </span>
-          </Link>
+          <div className="flex min-w-0 flex-col">
+            <Link
+              className="flex min-w-0 flex-col gap-0.5"
+              params={{ userId: sub.userId }}
+              to="/admin/access/users/$userId"
+            >
+              <span className="font-medium hover:underline">
+                {sub.userName}
+              </span>
+              <span className="truncate text-xs text-muted-foreground">
+                {sub.userEmail}
+              </span>
+            </Link>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+              <span className="min-w-0 truncate">{sub.planName}</span>
+              <SubscriptionStatusBadge
+                status={getEffectiveSubscriptionStatus(sub)}
+              />
+              <span className="tabular-nums">{formatDate(sub.expiresAt)}</span>
+            </div>
+          </div>
         );
       },
     }),
     columnHelper.accessor("planName", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_subscriptions_col_plan(),
       cell: (info) => (
         <Link
@@ -329,6 +341,7 @@ function RouteComponent(): React.ReactElement {
     }),
     columnHelper.display({
       id: "status",
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_subscriptions_col_status(),
       cell: ({ row }) => (
         <SubscriptionStatusBadge
@@ -337,6 +350,7 @@ function RouteComponent(): React.ReactElement {
       ),
     }),
     columnHelper.accessor("expiresAt", {
+      meta: { className: "hidden md:table-cell" },
       header: () => sortHeader("expiresAt", m.admin_subscriptions_col_period()),
       cell: ({ row }) => (
         <span className="text-xs text-muted-foreground">
@@ -347,6 +361,7 @@ function RouteComponent(): React.ReactElement {
     }),
     columnHelper.display({
       id: "usage",
+      meta: { className: "hidden md:table-cell" },
       header: () => sortHeader("usage", m.admin_subscriptions_col_traffic()),
       cell: ({ row }) => (
         <div className="flex flex-col gap-0.5">
@@ -371,6 +386,7 @@ function RouteComponent(): React.ReactElement {
       ),
     }),
     columnHelper.accessor("deviceLimit", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_subscriptions_col_devices(),
       cell: (info) => {
         const sub = info.row.original;
@@ -402,6 +418,7 @@ function RouteComponent(): React.ReactElement {
       },
     }),
     columnHelper.accessor("createdAt", {
+      meta: { className: "hidden md:table-cell" },
       header: () =>
         sortHeader("createdAt", m.admin_subscriptions_col_created()),
       cell: (info) => (
@@ -594,7 +611,16 @@ function RouteComponent(): React.ReactElement {
                 {table.getHeaderGroups().map((headerGroup) => (
                   <TableRow key={headerGroup.id}>
                     {headerGroup.headers.map((header) => (
-                      <TableHead key={header.id}>
+                      <TableHead
+                        className={
+                          (
+                            header.column.columnDef.meta as
+                              | { className?: string }
+                              | undefined
+                          )?.className
+                        }
+                        key={header.id}
+                      >
                         {header.isPlaceholder
                           ? null
                           : flexRender(
@@ -613,7 +639,16 @@ function RouteComponent(): React.ReactElement {
                     key={row.id}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
+                      <TableCell
+                        className={
+                          (
+                            cell.column.columnDef.meta as
+                              | { className?: string }
+                              | undefined
+                          )?.className
+                        }
+                        key={cell.id}
+                      >
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext(),

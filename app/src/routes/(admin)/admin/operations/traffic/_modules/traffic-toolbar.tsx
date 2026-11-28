@@ -88,7 +88,7 @@ export function TrafficToolbar({
   ];
 
   return (
-    <div className="flex w-full flex-wrap items-center gap-2 overflow-x-auto">
+    <div className="flex w-full max-w-full [scrollbar-width:none] flex-wrap items-center gap-2 overflow-x-auto [&::-webkit-scrollbar]:hidden">
       <div
         aria-label={m.admin_traffic_range_label()}
         className="flex items-center gap-1"

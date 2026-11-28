@@ -241,12 +241,22 @@ function RouteComponent(): React.ReactElement {
             <TableHeader>
               <TableRow>
                 <TableHead>{m.admin_server_ws_name()}</TableHead>
-                <TableHead>{m.admin_server_ws_kind()}</TableHead>
-                <TableHead>{m.admin_server_ws_tag()}</TableHead>
-                <TableHead>{m.admin_server_ws_destination()}</TableHead>
+                <TableHead className="hidden md:table-cell">
+                  {m.admin_server_ws_kind()}
+                </TableHead>
+                <TableHead className="hidden md:table-cell">
+                  {m.admin_server_ws_tag()}
+                </TableHead>
+                <TableHead className="hidden md:table-cell">
+                  {m.admin_server_ws_destination()}
+                </TableHead>
                 <TableHead>{m.admin_server_ws_phase_health()}</TableHead>
-                <TableHead>{m.admin_server_ws_routes()}</TableHead>
-                <TableHead>{m.admin_server_ws_revision()}</TableHead>
+                <TableHead className="hidden md:table-cell">
+                  {m.admin_server_ws_routes()}
+                </TableHead>
+                <TableHead className="hidden md:table-cell">
+                  {m.admin_server_ws_revision()}
+                </TableHead>
                 <TableHead className="w-px">
                   <span className="sr-only">{m.admin_server_ws_actions()}</span>
                 </TableHead>
@@ -270,27 +280,40 @@ function RouteComponent(): React.ReactElement {
                       : link
                         ? "info"
                         : "muted";
+                const kindLabel =
+                  outbound.kind === "builtin_direct"
+                    ? m.admin_servers_outbounds_kind_direct()
+                    : outbound.kind === "direct_profile"
+                      ? m.admin_servers_outbounds_kind_profile()
+                      : outbound.kind === "custom_proxy"
+                        ? m.admin_servers_outbounds_kind_custom()
+                        : outbound.kind === "outbound_group"
+                          ? m.admin_servers_outbounds_kind_group()
+                          : m.admin_servers_outbounds_kind_peer();
                 return (
                   <TableRow
                     key={outbound.id ?? "direct"}
                     data-slot="server-outbound-row"
                   >
-                    <TableCell className="font-medium">
-                      {outbound.name}
+                    <TableCell className="max-md:whitespace-normal">
+                      <div className="flex min-w-0 flex-col">
+                        <span className="font-medium">{outbound.name}</span>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+                          <span>{kindLabel}</span>
+                          {outbound.protocol ? (
+                            <span className="font-mono">
+                              · {outbound.protocol}
+                            </span>
+                          ) : null}
+                          <span>
+                            · {m.admin_server_ws_revision()} {outbound.revision}
+                          </span>
+                        </div>
+                      </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="hidden text-muted-foreground md:table-cell">
                       <span className="flex items-center gap-1.5">
-                        <span>
-                          {outbound.kind === "builtin_direct"
-                            ? m.admin_servers_outbounds_kind_direct()
-                            : outbound.kind === "direct_profile"
-                              ? m.admin_servers_outbounds_kind_profile()
-                              : outbound.kind === "custom_proxy"
-                                ? m.admin_servers_outbounds_kind_custom()
-                                : outbound.kind === "outbound_group"
-                                  ? m.admin_servers_outbounds_kind_group()
-                                  : m.admin_servers_outbounds_kind_peer()}
-                        </span>
+                        <span>{kindLabel}</span>
                         {outbound.protocol ? (
                           <span className="font-mono text-xs text-muted-foreground">
                             · {outbound.protocol}
@@ -298,10 +321,10 @@ function RouteComponent(): React.ReactElement {
                         ) : null}
                       </span>
                     </TableCell>
-                    <TableCell className="font-mono text-xs">
+                    <TableCell className="hidden font-mono text-xs md:table-cell">
                       {outbound.runtimeTag}
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
                       {link ? (
                         m.admin_servers_outbounds_link_to({
                           server: link.destinationServerName,
@@ -357,10 +380,10 @@ function RouteComponent(): React.ReactElement {
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="text-xs tabular-nums">
+                    <TableCell className="hidden text-xs tabular-nums md:table-cell">
                       {outbound.routeRuleIds.length}
                     </TableCell>
-                    <TableCell className="text-xs tabular-nums">
+                    <TableCell className="hidden text-xs tabular-nums md:table-cell">
                       {outbound.revision}
                     </TableCell>
                     <TableCell>

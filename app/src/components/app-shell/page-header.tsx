@@ -13,7 +13,7 @@ export function PageHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "sticky top-0 z-10 flex min-h-12 shrink-0 items-center justify-between gap-3",
+        "sticky top-0 z-10 flex min-h-12 max-w-full min-w-0 shrink-0 items-center justify-between gap-3",
         "border-b bg-background px-4 lg:px-6",
         className,
       )}
@@ -69,7 +69,8 @@ export function PageToolbar({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "sticky top-(--page-header-h) z-10 flex h-11 shrink-0 items-center gap-2",
+        "sticky top-(--page-header-h) z-10 flex min-h-11 max-w-full min-w-0 shrink-0 flex-wrap items-center gap-2 py-1.5",
+        "md:h-11 md:flex-nowrap md:py-0",
         "border-b bg-background px-4 lg:px-6",
         className,
       )}
@@ -80,7 +81,7 @@ export function PageToolbar({ className, ...props }: ComponentProps<"div">) {
 }
 
 const pageContentVariants = cva(
-  "flex min-w-0 flex-1 flex-col gap-4 p-4 lg:p-6",
+  "flex min-w-0 max-w-full flex-1 flex-col gap-4 p-4 lg:p-6",
   {
     defaultVariants: {
       width: "full",

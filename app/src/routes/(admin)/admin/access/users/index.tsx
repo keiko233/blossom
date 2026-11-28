@@ -327,29 +327,46 @@ function RouteComponent(): React.ReactElement {
       cell: (info) => {
         const user = info.row.original;
         return (
-          <Link
-            className="flex items-center gap-2.5"
-            params={{ userId: user.id }}
-            to="/admin/access/users/$userId"
-          >
-            <Avatar className="size-8">
-              {user.image ? <AvatarImage src={user.image} /> : null}
-              <AvatarFallback>
-                {user.name.slice(0, 2).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <span className="font-medium hover:underline">{user.name}</span>
-          </Link>
+          <div className="flex min-w-0 flex-col">
+            <Link
+              className="flex items-center gap-2.5"
+              params={{ userId: user.id }}
+              to="/admin/access/users/$userId"
+            >
+              <Avatar className="size-8">
+                {user.image ? <AvatarImage src={user.image} /> : null}
+                <AvatarFallback>
+                  {user.name.slice(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <span className="font-medium hover:underline">{user.name}</span>
+            </Link>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+              <span className="min-w-0 truncate">{user.email}</span>
+              <span>
+                {user.role === "admin"
+                  ? m.admin_users_role_admin()
+                  : m.admin_users_role_user()}
+              </span>
+              <span>
+                {user.banned
+                  ? m.admin_users_status_banned()
+                  : m.admin_users_status_active()}
+              </span>
+            </div>
+          </div>
         );
       },
     }),
     columnHelper.accessor("email", {
+      meta: { className: "hidden md:table-cell" },
       header: () => sortHeader("email", m.admin_users_col_email()),
       cell: (info) => (
         <span className="text-xs text-muted-foreground">{info.getValue()}</span>
       ),
     }),
     columnHelper.accessor("role", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_users_col_role(),
       cell: (info) =>
         info.getValue() === "admin" ? (
@@ -359,6 +376,7 @@ function RouteComponent(): React.ReactElement {
         ),
     }),
     columnHelper.accessor("banned", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_users_col_status(),
       cell: (info) =>
         info.getValue() ? (
@@ -380,10 +398,12 @@ function RouteComponent(): React.ReactElement {
         ),
     }),
     columnHelper.accessor("subscriptionCount", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_users_col_subscriptions(),
       cell: (info) => <Badge variant="outline">{info.getValue()}</Badge>,
     }),
     columnHelper.accessor("createdAt", {
+      meta: { className: "hidden md:table-cell" },
       header: () => sortHeader("createdAt", m.admin_users_col_created()),
       cell: (info) => (
         <span className="text-xs text-muted-foreground">
@@ -628,7 +648,16 @@ function RouteComponent(): React.ReactElement {
                 {table.getHeaderGroups().map((headerGroup) => (
                   <TableRow key={headerGroup.id}>
                     {headerGroup.headers.map((header) => (
-                      <TableHead key={header.id}>
+                      <TableHead
+                        className={
+                          (
+                            header.column.columnDef.meta as
+                              | { className?: string }
+                              | undefined
+                          )?.className
+                        }
+                        key={header.id}
+                      >
                         {header.isPlaceholder
                           ? null
                           : flexRender(
@@ -647,7 +676,16 @@ function RouteComponent(): React.ReactElement {
                     key={row.id}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
+                      <TableCell
+                        className={
+                          (
+                            cell.column.columnDef.meta as
+                              | { className?: string }
+                              | undefined
+                          )?.className
+                        }
+                        key={cell.id}
+                      >
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext(),
