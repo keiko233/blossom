@@ -98,21 +98,21 @@ function RouteComponent() {
   }
 
   return (
-    <div className="flex flex-col gap-6 p-4">
+    <>
       <PageHeader>
-        <PageHeaderTitle className="text-2xl">
-          {m.user_subscriptions_title()}
-        </PageHeaderTitle>
+        <PageHeaderTitle>{m.user_subscriptions_title()}</PageHeaderTitle>
       </PageHeader>
 
-      <RedeemCodeCard userId={user.id} />
+      <div className="flex flex-col gap-6 p-4">
+        <RedeemCodeCard userId={user.id} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {subscriptions.map((sub) => (
-          <SubscriptionCard key={sub.id} subscription={sub} />
-        ))}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {subscriptions.map((sub) => (
+            <SubscriptionCard key={sub.id} subscription={sub} />
+          ))}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

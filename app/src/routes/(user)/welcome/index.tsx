@@ -159,7 +159,7 @@ function Step({ number, title, children }: StepProps) {
           {title}
         </h2>
       </div>
-      <div className="flex flex-col gap-4 pl-11">{children}</div>
+      <div className="flex flex-col gap-4 sm:pl-11">{children}</div>
     </section>
   );
 }
