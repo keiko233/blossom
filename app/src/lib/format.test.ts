@@ -7,6 +7,7 @@ import {
   formatAmount,
   formatBytes,
   formatTraffic,
+  formatUptimeSeconds,
   gbToBytes,
   parseDuration,
   toDatetimeLocalValue,
@@ -55,6 +56,22 @@ describe("formatTraffic", () => {
 
   it("formats terabytes with two decimals", () => {
     expect(formatTraffic(1024 ** 4)).toBe("1 TB");
+  });
+});
+
+describe("formatUptimeSeconds", () => {
+  it("formats seconds, minutes, hours and days", () => {
+    expect(formatUptimeSeconds(0)).toBe("0s");
+    expect(formatUptimeSeconds(45)).toBe("45s");
+    expect(formatUptimeSeconds(90)).toBe("1m 30s");
+    expect(formatUptimeSeconds(3661)).toBe("1h 1m");
+    expect(formatUptimeSeconds(90_061)).toBe("1d 1h");
+  });
+
+  it("rounds down fractional seconds and rejects invalid input", () => {
+    expect(formatUptimeSeconds(59.9)).toBe("59s");
+    expect(formatUptimeSeconds(-1)).toBe("—");
+    expect(formatUptimeSeconds(Number.NaN)).toBe("—");
   });
 });
 
