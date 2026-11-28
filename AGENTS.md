@@ -69,6 +69,8 @@ Non-negotiable rules restated because violations carry high risk:
 
 Follow [TypeScript and React style](docs/development/typescript.md), [App conventions](docs/development/app.md), [UI design standard](docs/development/ui-design.md) for admin UI work, and [Rust code guide](docs/development/rust.md). Apply these rules during planning as well as review: new code follows the guides even when adjacent legacy code predates them. Passing `oxfmt`/`oxlint` or `rustfmt`/`clippy` alone is not sufficient; logical grouping, narrow visibility, explicit error handling, and UI consistency are mandatory review checks.
 
+Project-level agent skills live in `.agents/skills/` (with external skills tracked in `skills-lock.json` and package-provided skills linked by `pnpm` via `pnpm-workspace.yaml`): consult `modern-web-guidance` and `coss` / `coss-particles` for UI/CSS/DOM work, and the TanStack skills (`tanstack-router-best-practices`, `tanstack-query-best-practices`, `tanstack-integration-best-practices`, `tanstack-start-best-practices`, `tanstack-form`, `tanstack-table`, `tanstack-virtual`, `react-router`, `router-query`, `react-start`) when building routed pages, loaders, queries, forms, or tables. Route pages should leverage TanStack Router features as documented in [App conventions](docs/development/app.md#routes-and-pages).
+
 ## 8. Worktrees
 
 Follow [Worktrees and resource reuse](docs/development/workflow.md#worktrees-and-resource-reuse).
