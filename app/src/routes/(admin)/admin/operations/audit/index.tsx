@@ -37,6 +37,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Card,
+  CardAction,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
+import {
   Empty,
   EmptyHeader,
   EmptyMedia,
@@ -313,7 +320,11 @@ function RouteComponent(): React.ReactElement {
         {active.isPending ? (
           <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
             <TableSkeleton columns={6} rows={12} />
-            <InspectorSkeleton className="hidden xl:flex" />
+            <Card className="hidden xl:flex">
+              <CardPanel className="p-0">
+                <InspectorSkeleton />
+              </CardPanel>
+            </Card>
           </div>
         ) : active.isError ? (
           <div className="flex flex-col items-start gap-4 py-12">
@@ -483,41 +494,78 @@ function AuditInspector({
   onFilterTarget: (targetType: string, targetId: string) => void;
   onClear: () => void;
 }) {
+  if (embedded) {
+    return (
+      <section
+        className="flex min-w-0 flex-col gap-4"
+        data-slot="audit-inspector"
+      >
+        <SectionHeader className="border-b pb-2">
+          <SectionTitle>{m.admin_page_audit_details()}</SectionTitle>
+          {selection ? (
+            <Button
+              aria-label={m.admin_page_audit_clear_selection()}
+              size="icon-xs"
+              variant="ghost"
+              onClick={onClear}
+            >
+              <XIcon />
+            </Button>
+          ) : null}
+        </SectionHeader>
+        {!selection ? (
+          <p className="px-4 py-3 text-sm text-muted-foreground">
+            {m.admin_page_audit_select_prompt()}
+          </p>
+        ) : selection.kind === "admin" ? (
+          <AdminAuditDetail
+            entry={selection.entry}
+            onFilterTarget={onFilterTarget}
+          />
+        ) : (
+          <McpAuditDetail entry={selection.entry} />
+        )}
+      </section>
+    );
+  }
+
   return (
-    <section
-      className={
-        embedded
-          ? "flex min-w-0 flex-col gap-4"
-          : "sticky top-[calc(var(--page-header-h)+var(--page-toolbar-h))] flex min-w-0 flex-col gap-4"
-      }
-      data-slot="audit-inspector"
+    <Card
+      className="sticky top-[calc(var(--page-header-h)+var(--page-toolbar-h))] min-w-0"
+      render={<section />}
     >
-      <SectionHeader className="border-b pb-2">
-        <SectionTitle>{m.admin_page_audit_details()}</SectionTitle>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.admin_page_audit_details()}
+        </CardTitle>
         {selection ? (
-          <Button
-            aria-label={m.admin_page_audit_clear_selection()}
-            size="icon-xs"
-            variant="ghost"
-            onClick={onClear}
-          >
-            <XIcon />
-          </Button>
+          <CardAction className="self-center">
+            <Button
+              aria-label={m.admin_page_audit_clear_selection()}
+              size="icon-xs"
+              variant="ghost"
+              onClick={onClear}
+            >
+              <XIcon />
+            </Button>
+          </CardAction>
         ) : null}
-      </SectionHeader>
-      {!selection ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">
-          {m.admin_page_audit_select_prompt()}
-        </p>
-      ) : selection.kind === "admin" ? (
-        <AdminAuditDetail
-          entry={selection.entry}
-          onFilterTarget={onFilterTarget}
-        />
-      ) : (
-        <McpAuditDetail entry={selection.entry} />
-      )}
-    </section>
+      </CardHeader>
+      <CardPanel>
+        {!selection ? (
+          <p className="text-sm text-muted-foreground">
+            {m.admin_page_audit_select_prompt()}
+          </p>
+        ) : selection.kind === "admin" ? (
+          <AdminAuditDetail
+            entry={selection.entry}
+            onFilterTarget={onFilterTarget}
+          />
+        ) : (
+          <McpAuditDetail entry={selection.entry} />
+        )}
+      </CardPanel>
+    </Card>
   );
 }
 

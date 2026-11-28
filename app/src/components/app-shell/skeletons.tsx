@@ -177,7 +177,7 @@ export function ChartSkeleton({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "flex h-48 flex-col justify-between rounded-xl border p-4",
+        "flex h-48 flex-col justify-between rounded-lg bg-muted/20 p-4",
         className,
       )}
       data-slot="chart-skeleton"
@@ -217,7 +217,7 @@ export function StatStripSkeleton({
   return (
     <div
       className={cn(
-        "grid divide-y border-y sm:grid-cols-2 sm:divide-x sm:divide-y-0",
+        "grid divide-y overflow-hidden rounded-2xl border bg-card shadow-xs/5 sm:grid-cols-2 sm:divide-x sm:divide-y-0",
         items >= 5 ? "xl:grid-cols-5" : "xl:grid-cols-4",
         className,
       )}

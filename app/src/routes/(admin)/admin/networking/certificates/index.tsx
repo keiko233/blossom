@@ -9,6 +9,7 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
+import type React from "react";
 import { useState } from "react";
 import { z } from "zod";
 
@@ -27,6 +28,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardPanel, CardTitle } from "@/components/ui/card";
 import {
   Empty,
   EmptyHeader,
@@ -862,7 +864,11 @@ function CertificatesPage() {
         {certificatesPending ? (
           <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
             <TableSkeleton columns={5} rows={8} />
-            <InspectorSkeleton className="hidden xl:flex" />
+            <Card className="hidden xl:flex">
+              <CardPanel className="p-0">
+                <InspectorSkeleton />
+              </CardPanel>
+            </Card>
           </div>
         ) : certificates.length === 0 ? (
           <Empty>
@@ -1201,6 +1207,55 @@ function CertificatesPage() {
   );
 }
 
+function CertificateInspectorFrame({
+  embedded,
+  title,
+  meta,
+  children,
+}: {
+  embedded: boolean;
+  title: string;
+  meta?: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  if (embedded) {
+    return (
+      <section
+        className="flex min-w-0 flex-col gap-4"
+        data-slot="certificate-inspector"
+      >
+        <SectionHeader className="border-b pb-2">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <SectionTitle>{title}</SectionTitle>
+            {meta ? (
+              <span className="truncate font-mono text-xs text-muted-foreground">
+                {meta}
+              </span>
+            ) : null}
+          </div>
+        </SectionHeader>
+        {children}
+      </section>
+    );
+  }
+
+  return (
+    <Card className="sticky top-(--page-header-h) min-w-0" render={<section />}>
+      <CardHeader className="border-b py-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <CardTitle className="text-sm font-semibold">{title}</CardTitle>
+          {meta ? (
+            <span className="truncate font-mono text-xs text-muted-foreground">
+              {meta}
+            </span>
+          ) : null}
+        </div>
+      </CardHeader>
+      <CardPanel className="flex flex-col gap-4">{children}</CardPanel>
+    </Card>
+  );
+}
+
 function CertificateInspector({
   certificate,
   nodes,
@@ -1238,42 +1293,23 @@ function CertificateInspector({
 }) {
   if (!certificate) {
     return (
-      <section
-        className={
-          embedded
-            ? "flex min-w-0 flex-col gap-4"
-            : "sticky top-(--page-header-h) flex min-w-0 flex-col gap-4"
-        }
-        data-slot="certificate-inspector"
+      <CertificateInspectorFrame
+        embedded={embedded}
+        title={m.admin_page_certificates_details()}
       >
-        <SectionHeader className="border-b pb-2">
-          <SectionTitle>{m.admin_page_certificates_details()}</SectionTitle>
-        </SectionHeader>
-        <p className="px-4 py-3 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {m.admin_page_certificates_select_prompt()}
         </p>
-      </section>
+      </CertificateInspectorFrame>
     );
   }
 
   return (
-    <section
-      className={
-        embedded
-          ? "flex min-w-0 flex-col gap-4"
-          : "sticky top-(--page-header-h) flex min-w-0 flex-col gap-4"
-      }
-      data-slot="certificate-inspector"
+    <CertificateInspectorFrame
+      embedded={embedded}
+      meta={certificate.domains.join(", ")}
+      title={certificate.name}
     >
-      <SectionHeader className="border-b pb-2">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <SectionTitle>{certificate.name}</SectionTitle>
-          <span className="truncate font-mono text-xs text-muted-foreground">
-            {certificate.domains.join(", ")}
-          </span>
-        </div>
-      </SectionHeader>
-
       <div className="flex flex-wrap gap-1">
         <Badge variant="outline">
           {certificate.kind === "acme"
@@ -1416,7 +1452,7 @@ function CertificateInspector({
       ) : null}
 
       {certificate.challenge?.length ? (
-        <div className="rounded-lg border p-3">
+        <div className="border-t pt-3">
           <p className="mb-2 text-sm font-medium">
             {m.admin_certificates_dns_records_title()}
           </p>
@@ -1514,7 +1550,7 @@ function CertificateInspector({
           })}
         </div>
       ) : null}
-    </section>
+    </CertificateInspectorFrame>
   );
 }
 

@@ -9,14 +9,20 @@ import {
   PageHeader,
   PageHeaderActions,
   PageHeaderTitle,
-  SectionHeader,
-  SectionTitle,
 } from "@/components/app-shell/page-header";
 import { FormSkeleton } from "@/components/app-shell/skeletons";
 import { StatStrip, StatStripItem } from "@/components/app-shell/stat-strip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -97,7 +103,7 @@ function ClientsTable({ clients }: { clients: Client[] }) {
   }
 
   return (
-    <Table variant="pane">
+    <Table className="[&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
       <TableHeader>
         <TableRow>
           <TableHead>{m.admin_mcp_col_client()}</TableHead>
@@ -166,7 +172,7 @@ function ConsentsTable({ consents }: { consents: Consent[] }) {
   }
 
   return (
-    <Table variant="pane">
+    <Table className="[&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
       <TableHeader>
         <TableRow>
           <TableHead>{m.admin_mcp_col_user()}</TableHead>
@@ -221,7 +227,7 @@ function AuditsTable({ audits }: { audits: Audit[] }) {
   }
 
   return (
-    <Table variant="pane">
+    <Table className="[&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
       <TableHeader>
         <TableRow>
           <TableHead>{m.admin_mcp_col_time()}</TableHead>
@@ -287,7 +293,7 @@ function AuditsTable({ audits }: { audits: Audit[] }) {
 
 function EmptyPanel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-40 items-center justify-center border-y text-sm text-muted-foreground">
+    <div className="flex min-h-40 items-center justify-center text-sm text-muted-foreground">
       {children}
     </div>
   );
@@ -324,20 +330,22 @@ function RouteComponent(): React.ReactElement {
         </PageContent>
       ) : (
         <PageContent width="form" className="[--page-toolbar-h:0rem]">
-          <section className="flex min-w-0 flex-col gap-3">
-            <SectionHeader>
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <SectionTitle>{m.admin_mcp_connection_title()}</SectionTitle>
-                <span className="text-xs text-muted-foreground">
-                  {m.admin_mcp_connection_description()}
-                </span>
-              </div>
-              <PlugIcon
-                aria-hidden="true"
-                className="size-4 text-muted-foreground"
-              />
-            </SectionHeader>
-            <div>
+          <Card render={<section />}>
+            <CardHeader className="border-b py-4">
+              <CardTitle className="text-sm font-semibold">
+                {m.admin_mcp_connection_title()}
+              </CardTitle>
+              <CardDescription className="text-xs">
+                {m.admin_mcp_connection_description()}
+              </CardDescription>
+              <CardAction className="self-center">
+                <PlugIcon
+                  aria-hidden="true"
+                  className="size-4 text-muted-foreground"
+                />
+              </CardAction>
+            </CardHeader>
+            <CardPanel>
               <ConnectionRow
                 label={m.admin_mcp_endpoint()}
                 value={data.connection.endpoint}
@@ -350,8 +358,8 @@ function RouteComponent(): React.ReactElement {
                 label={m.admin_mcp_resource_metadata()}
                 value={data.connection.protectedResourceMetadata}
               />
-            </div>
-          </section>
+            </CardPanel>
+          </Card>
 
           <StatStrip columns={3}>
             <StatStripItem
@@ -368,21 +376,27 @@ function RouteComponent(): React.ReactElement {
             />
           </StatStrip>
 
-          <Tabs className="border-t pt-3" defaultValue="clients">
-            <TabsList variant="underline">
-              <TabsTab value="clients">{m.admin_mcp_clients()}</TabsTab>
-              <TabsTab value="consents">{m.admin_mcp_consents()}</TabsTab>
-              <TabsTab value="audits">{m.admin_mcp_audits()}</TabsTab>
-            </TabsList>
-            <TabsPanel value="clients">
-              <ClientsTable clients={data.clients} />
-            </TabsPanel>
-            <TabsPanel value="consents">
-              <ConsentsTable consents={data.consents} />
-            </TabsPanel>
-            <TabsPanel value="audits">
-              <AuditsTable audits={data.audits} />
-            </TabsPanel>
+          <Tabs defaultValue="clients">
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="border-b py-2.5">
+                <TabsList variant="underline">
+                  <TabsTab value="clients">{m.admin_mcp_clients()}</TabsTab>
+                  <TabsTab value="consents">{m.admin_mcp_consents()}</TabsTab>
+                  <TabsTab value="audits">{m.admin_mcp_audits()}</TabsTab>
+                </TabsList>
+              </CardHeader>
+              <CardPanel className="p-0">
+                <TabsPanel value="clients">
+                  <ClientsTable clients={data.clients} />
+                </TabsPanel>
+                <TabsPanel value="consents">
+                  <ConsentsTable consents={data.consents} />
+                </TabsPanel>
+                <TabsPanel value="audits">
+                  <AuditsTable audits={data.audits} />
+                </TabsPanel>
+              </CardPanel>
+            </Card>
           </Tabs>
         </PageContent>
       )}

@@ -1,12 +1,15 @@
 import type React from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import { currentIdentities } from "@/lib/agent-connection";
 import { formatDateTime } from "@/lib/format";
 import { m } from "@/paraglide/messages";
@@ -43,136 +46,143 @@ export function ServerConnectionIdentities({
   const { active, pending } = currentIdentities(identities);
 
   return (
-    <section
-      data-slot="server-connection-identities"
-      className="flex min-w-0 flex-col gap-3"
-      aria-labelledby="connection-identities-title"
+    <Card
+      className="min-w-0"
+      render={<section aria-labelledby="connection-identities-title" />}
     >
-      <SectionHeader>
-        <SectionTitle id="connection-identities-title">
+      <CardHeader className="border-b py-4">
+        <CardTitle
+          id="connection-identities-title"
+          className="text-sm font-semibold"
+        >
           {m.admin_proxies_servers_connection_oauth_title()}
-        </SectionTitle>
-      </SectionHeader>
-      <p className="text-xs text-muted-foreground">
-        {m.admin_proxies_servers_connection_oauth_description()}
-      </p>
+        </CardTitle>
+        <CardDescription>
+          {m.admin_proxies_servers_connection_oauth_description()}
+        </CardDescription>
+      </CardHeader>
+      <CardPanel className="flex flex-col gap-3">
+        {pending && active ? (
+          <Alert variant="warning">
+            <AlertTitle>
+              {m.admin_proxies_servers_connection_identity_replacement_title()}
+            </AlertTitle>
+            <AlertDescription>
+              {m.admin_proxies_servers_connection_identity_replacement_description(
+                {
+                  activeGeneration: active.generation,
+                  pendingGeneration: pending.generation,
+                },
+              )}
+            </AlertDescription>
+          </Alert>
+        ) : pending ? (
+          <Alert variant="warning">
+            <AlertTitle>
+              {m.admin_proxies_servers_connection_identity_pending_note_title()}
+            </AlertTitle>
+            <AlertDescription>
+              {m.admin_proxies_servers_connection_identity_pending_note_description()}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-      {pending && active ? (
-        <Alert variant="warning">
-          <AlertTitle>
-            {m.admin_proxies_servers_connection_identity_replacement_title()}
-          </AlertTitle>
-          <AlertDescription>
-            {m.admin_proxies_servers_connection_identity_replacement_description(
-              {
-                activeGeneration: active.generation,
-                pendingGeneration: pending.generation,
-              },
-            )}
-          </AlertDescription>
-        </Alert>
-      ) : pending ? (
-        <Alert variant="warning">
-          <AlertTitle>
-            {m.admin_proxies_servers_connection_identity_pending_note_title()}
-          </AlertTitle>
-          <AlertDescription>
-            {m.admin_proxies_servers_connection_identity_pending_note_description()}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+        {active && !pending ? (
+          <Alert variant="info">
+            <AlertTitle>
+              {m.admin_proxies_servers_connection_identity_active_only_title()}
+            </AlertTitle>
+            <AlertDescription>
+              {m.admin_proxies_servers_connection_identity_active_only_description()}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-      {active && !pending ? (
-        <Alert variant="info">
-          <AlertTitle>
-            {m.admin_proxies_servers_connection_identity_active_only_title()}
-          </AlertTitle>
-          <AlertDescription>
-            {m.admin_proxies_servers_connection_identity_active_only_description()}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {identities.length === 0 ? (
-        <div className="rounded-lg border border-dashed p-4">
-          <p className="text-sm font-medium">
-            {m.admin_proxies_servers_connection_oauth_empty_title()}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {m.admin_proxies_servers_connection_oauth_empty_description()}
-          </p>
-        </div>
-      ) : (
-        <ul className="divide-y">
-          {identities.map((identity) => {
-            const revocable =
-              identity.status === "pending" || identity.status === "active";
-            return (
-              <li
-                key={identity.id}
-                className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-              >
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant={
-                        statusTone[identity.status] ?? ("outline" as const)
-                      }
+        {identities.length === 0 ? (
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium">
+              {m.admin_proxies_servers_connection_oauth_empty_title()}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {m.admin_proxies_servers_connection_oauth_empty_description()}
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y">
+            {identities.map((identity) => {
+              const revocable =
+                identity.status === "pending" || identity.status === "active";
+              return (
+                <li
+                  key={identity.id}
+                  className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                >
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant={
+                          statusTone[identity.status] ?? ("outline" as const)
+                        }
+                      >
+                        {statusLabel[identity.status]
+                          ? statusLabel[identity.status]()
+                          : identity.status}
+                      </Badge>
+                      <span className="text-sm font-medium">
+                        {m.admin_proxies_servers_connection_identity_generation(
+                          {
+                            generation: identity.generation,
+                          },
+                        )}
+                      </span>
+                    </div>
+                    <p
+                      className="max-w-full truncate font-mono text-xs text-muted-foreground"
+                      title={identity.oauthClientId}
                     >
-                      {statusLabel[identity.status]
-                        ? statusLabel[identity.status]()
-                        : identity.status}
-                    </Badge>
-                    <span className="text-sm font-medium">
-                      {m.admin_proxies_servers_connection_identity_generation({
-                        generation: identity.generation,
-                      })}
-                    </span>
+                      {m.admin_proxies_servers_connection_identity_client_id()}:{" "}
+                      {identity.oauthClientId}
+                    </p>
+                    <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span>
+                        {m.admin_proxies_servers_connection_identity_created({
+                          date: formatDateTime(identity.createdAt),
+                        })}
+                      </span>
+                      {identity.activatedAt ? (
+                        <span>
+                          {m.admin_proxies_servers_connection_identity_activated(
+                            {
+                              date: formatDateTime(identity.activatedAt),
+                            },
+                          )}
+                        </span>
+                      ) : null}
+                      {identity.revokedAt ? (
+                        <span>
+                          {m.admin_proxies_servers_connection_identity_revoked({
+                            date: formatDateTime(identity.revokedAt),
+                          })}
+                        </span>
+                      ) : null}
+                    </p>
                   </div>
-                  <p
-                    className="max-w-full truncate font-mono text-xs text-muted-foreground"
-                    title={identity.oauthClientId}
-                  >
-                    {m.admin_proxies_servers_connection_identity_client_id()}:{" "}
-                    {identity.oauthClientId}
-                  </p>
-                  <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <span>
-                      {m.admin_proxies_servers_connection_identity_created({
-                        date: formatDateTime(identity.createdAt),
-                      })}
-                    </span>
-                    {identity.activatedAt ? (
-                      <span>
-                        {m.admin_proxies_servers_connection_identity_activated({
-                          date: formatDateTime(identity.activatedAt),
-                        })}
-                      </span>
-                    ) : null}
-                    {identity.revokedAt ? (
-                      <span>
-                        {m.admin_proxies_servers_connection_identity_revoked({
-                          date: formatDateTime(identity.revokedAt),
-                        })}
-                      </span>
-                    ) : null}
-                  </p>
-                </div>
-                {revocable ? (
-                  <Button
-                    size="sm"
-                    variant="destructive-outline"
-                    disabled={revoking}
-                    onClick={() => onRevoke(identity)}
-                  >
-                    {m.admin_proxies_servers_connection_identity_revoke()}
-                  </Button>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+                  {revocable ? (
+                    <Button
+                      size="sm"
+                      variant="destructive-outline"
+                      disabled={revoking}
+                      onClick={() => onRevoke(identity)}
+                    >
+                      {m.admin_proxies_servers_connection_identity_revoke()}
+                    </Button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </CardPanel>
+    </Card>
   );
 }

@@ -11,6 +11,7 @@ import {
 import { WorkbenchViewport } from "@/components/app-shell/workspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardPanel } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -169,60 +170,62 @@ export function GroupFormPage({
               </form.Subscribe>
             ) : null}
 
-            <div data-slot="group-details" className="flex flex-col gap-3">
-              <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_9rem]">
-                <form.Field name="name">
-                  {(field) => (
-                    <Field>
-                      <FieldLabel>
-                        {m.admin_proxies_groups_field_name()}
-                      </FieldLabel>
-                      <Input
-                        value={field.state.value}
-                        onValueChange={(v) => field.handleChange(v)}
-                        onBlur={field.handleBlur}
-                        placeholder="Premium"
-                      />
-                    </Field>
-                  )}
-                </form.Field>
+            <Card className="min-w-0">
+              <CardPanel className="flex flex-col gap-3">
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_9rem]">
+                  <form.Field name="name">
+                    {(field) => (
+                      <Field>
+                        <FieldLabel>
+                          {m.admin_proxies_groups_field_name()}
+                        </FieldLabel>
+                        <Input
+                          value={field.state.value}
+                          onValueChange={(v) => field.handleChange(v)}
+                          onBlur={field.handleBlur}
+                          placeholder="Premium"
+                        />
+                      </Field>
+                    )}
+                  </form.Field>
 
-                <form.Field name="remark">
-                  {(field) => (
-                    <Field>
-                      <FieldLabel>
-                        {m.admin_proxies_groups_field_remark()}
-                      </FieldLabel>
-                      <Input
-                        value={field.state.value}
-                        onValueChange={(v) => field.handleChange(v)}
-                        onBlur={field.handleBlur}
-                      />
-                    </Field>
-                  )}
-                </form.Field>
+                  <form.Field name="remark">
+                    {(field) => (
+                      <Field>
+                        <FieldLabel>
+                          {m.admin_proxies_groups_field_remark()}
+                        </FieldLabel>
+                        <Input
+                          value={field.state.value}
+                          onValueChange={(v) => field.handleChange(v)}
+                          onBlur={field.handleBlur}
+                        />
+                      </Field>
+                    )}
+                  </form.Field>
 
-                <form.Field name="sortOrder">
-                  {(field) => (
-                    <Field>
-                      <FieldLabel>
-                        {m.admin_proxies_groups_field_sort_order()}
-                      </FieldLabel>
-                      <NumberField
-                        value={field.state.value}
-                        onValueChange={(v) => field.handleChange(v ?? 0)}
-                      >
-                        <NumberFieldGroup>
-                          <NumberFieldDecrement />
-                          <NumberFieldInput onBlur={field.handleBlur} />
-                          <NumberFieldIncrement />
-                        </NumberFieldGroup>
-                      </NumberField>
-                    </Field>
-                  )}
-                </form.Field>
-              </div>
-            </div>
+                  <form.Field name="sortOrder">
+                    {(field) => (
+                      <Field>
+                        <FieldLabel>
+                          {m.admin_proxies_groups_field_sort_order()}
+                        </FieldLabel>
+                        <NumberField
+                          value={field.state.value}
+                          onValueChange={(v) => field.handleChange(v ?? 0)}
+                        >
+                          <NumberFieldGroup>
+                            <NumberFieldDecrement />
+                            <NumberFieldInput onBlur={field.handleBlur} />
+                            <NumberFieldIncrement />
+                          </NumberFieldGroup>
+                        </NumberField>
+                      </Field>
+                    )}
+                  </form.Field>
+                </div>
+              </CardPanel>
+            </Card>
 
             <form.Field name="nodeIds">
               {(field) => (

@@ -12,6 +12,7 @@ import {
 import { WorkspaceViewport } from "@/components/app-shell/workspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardPanel } from "@/components/ui/card";
 import {
   Empty,
   EmptyContent,
@@ -19,13 +20,14 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusDot } from "@/components/ui/status-dot";
 import { liveStateOf, streamTone } from "@/lib/server-live-state";
 import { m } from "@/paraglide/messages";
 import type { ServerDTO } from "@/query/servers";
 
 import { LiveCharts, LiveChartsEmpty } from "./live-charts";
-import { LiveEnvironment, LiveGauges } from "./live-gauges";
+import { LiveGauges } from "./live-gauges";
 import { type Inspection, NetworkInspection } from "./network-inspection";
 import { useLiveMetrics } from "./use-live-metrics";
 
@@ -187,21 +189,23 @@ export function ServerLiveTab({
         ) : waitingForSamples && !waitingElapsed ? (
           <>
             <StatStripSkeleton items={3} />
-            <div className="grid gap-6 md:grid-cols-2">
-              <ChartSkeleton />
-              <ChartSkeleton />
-              <ChartSkeleton />
-              <ChartSkeleton />
-            </div>
+            <Card>
+              <CardHeader className="border-b py-4">
+                <Skeleton className="h-4 w-32" />
+              </CardHeader>
+              <CardPanel>
+                <div className="grid gap-6 md:grid-cols-2">
+                  <ChartSkeleton />
+                  <ChartSkeleton />
+                  <ChartSkeleton />
+                  <ChartSkeleton />
+                </div>
+              </CardPanel>
+            </Card>
           </>
         ) : (
           <>
-            {latest ? (
-              <>
-                <LiveGauges sample={latest} />
-                <LiveEnvironment sample={latest} />
-              </>
-            ) : null}
+            {latest ? <LiveGauges sample={latest} /> : null}
             {live.samples.length > 0 ? (
               <LiveCharts samples={live.samples} />
             ) : (

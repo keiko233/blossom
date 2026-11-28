@@ -2,14 +2,17 @@ import { Link } from "@tanstack/react-router";
 import { AlertTriangleIcon } from "lucide-react";
 import type React from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { KeyValueGridSkeleton } from "@/components/app-shell/skeletons";
 import { NodeHealthBadge } from "@/components/node-health-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardAction,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import type { EffectiveNodePreview } from "@/lib/access-impact";
 import { m } from "@/paraglide/messages";
 
@@ -41,90 +44,95 @@ export function EffectiveNodePreviewPanel({
   hasSelection,
 }: EffectiveNodePreviewPanelProps): React.ReactElement {
   return (
-    <section
-      aria-label={m.admin_access_preview_title()}
-      className="flex flex-col gap-3"
+    <Card
+      className="min-w-0"
+      render={<section aria-label={m.admin_access_preview_title()} />}
     >
-      <SectionHeader>
-        <SectionTitle>{m.admin_access_preview_title()}</SectionTitle>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.admin_access_preview_title()}
+        </CardTitle>
         {preview ? (
-          <span className="text-xs text-muted-foreground">
-            {m.admin_access_preview_count({ count: preview.nodes.length })}
-          </span>
+          <CardAction className="self-center">
+            <span className="text-xs text-muted-foreground">
+              {m.admin_access_preview_count({ count: preview.nodes.length })}
+            </span>
+          </CardAction>
         ) : null}
-      </SectionHeader>
-
-      {isError ? (
-        <p className="text-sm text-destructive">
-          {m.admin_access_preview_error()}
-        </p>
-      ) : !preview ? (
-        <KeyValueGridSkeleton items={4} />
-      ) : (
-        <>
-          {preview.nodes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {hasSelection ? (noNodesMessage ?? emptyMessage) : emptyMessage}
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {preview.nodes.map(({ node, health, filtered, groupIds }) => (
-                <li
-                  key={node.id}
-                  className="flex flex-col gap-1 rounded-lg border bg-muted/20 p-2"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      className="min-w-0 truncate text-sm font-medium underline-offset-4 hover:underline"
-                      params={{
-                        serverId: node.serverSummary.id,
-                        nodeId: node.id,
-                      }}
-                      to="/admin/servers/$serverId/inbounds/$nodeId"
-                    >
-                      {node.name}
-                    </Link>
-                    <Badge variant="outline">{node.protocol}</Badge>
-                    <NodeHealthBadge health={health} />
-                    {filtered ? (
-                      <span className="text-xs text-muted-foreground">
-                        {m.admin_access_preview_withheld()}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                    <Link
-                      className="underline-offset-4 hover:underline"
-                      params={{ serverId: node.serverSummary.id }}
-                      to="/admin/servers/$serverId/overview"
-                    >
-                      {node.serverSummary.name}
-                    </Link>
-                    <span className="font-mono">
-                      {node.resolvedAddress}:{node.listenPort}
-                    </span>
-                    {groupNames && groupIds.length > 0 ? (
-                      <span>
-                        {m.admin_access_preview_via({
-                          groups: groupIds
-                            .map((id) => groupNames.get(id) ?? id)
-                            .join(", "),
-                        })}
-                      </span>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <PreviewWarnings groupNames={groupNames} preview={preview} />
-          <p className="text-xs text-muted-foreground">
-            {m.admin_access_preview_note()}
+      </CardHeader>
+      <CardPanel className="flex flex-col gap-3">
+        {isError ? (
+          <p className="text-sm text-destructive">
+            {m.admin_access_preview_error()}
           </p>
-        </>
-      )}
-    </section>
+        ) : !preview ? (
+          <KeyValueGridSkeleton items={4} />
+        ) : (
+          <>
+            {preview.nodes.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {hasSelection ? (noNodesMessage ?? emptyMessage) : emptyMessage}
+              </p>
+            ) : (
+              <ul className="flex flex-col divide-y">
+                {preview.nodes.map(({ node, health, filtered, groupIds }) => (
+                  <li
+                    key={node.id}
+                    className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        className="min-w-0 truncate text-sm font-medium underline-offset-4 hover:underline"
+                        params={{
+                          serverId: node.serverSummary.id,
+                          nodeId: node.id,
+                        }}
+                        to="/admin/servers/$serverId/inbounds/$nodeId"
+                      >
+                        {node.name}
+                      </Link>
+                      <Badge variant="outline">{node.protocol}</Badge>
+                      <NodeHealthBadge health={health} />
+                      {filtered ? (
+                        <span className="text-xs text-muted-foreground">
+                          {m.admin_access_preview_withheld()}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                      <Link
+                        className="underline-offset-4 hover:underline"
+                        params={{ serverId: node.serverSummary.id }}
+                        to="/admin/servers/$serverId/overview"
+                      >
+                        {node.serverSummary.name}
+                      </Link>
+                      <span className="font-mono">
+                        {node.resolvedAddress}:{node.listenPort}
+                      </span>
+                      {groupNames && groupIds.length > 0 ? (
+                        <span>
+                          {m.admin_access_preview_via({
+                            groups: groupIds
+                              .map((id) => groupNames.get(id) ?? id)
+                              .join(", "),
+                          })}
+                        </span>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <PreviewWarnings groupNames={groupNames} preview={preview} />
+            <p className="text-xs text-muted-foreground">
+              {m.admin_access_preview_note()}
+            </p>
+          </>
+        )}
+      </CardPanel>
+    </Card>
   );
 }
 

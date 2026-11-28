@@ -14,6 +14,13 @@ import { WorkspaceViewport } from "@/components/app-shell/workspace";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
+import {
   Select,
   SelectItem,
   SelectPopup,
@@ -64,28 +71,27 @@ function CommandCard({
   };
 
   return (
-    <section
-      data-slot="server-onboarding-command"
-      className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
-    >
-      <div>
-        <h2 className="font-medium">{title}</h2>
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </div>
-      <div className="flex items-start gap-2">
-        <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs">
-          {command}
-        </pre>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={m.admin_proxies_servers_onboarding_copy()}
-          onClick={() => void copy()}
-        >
-          {copied ? <CheckIcon /> : <CopyIcon />}
-        </Button>
-      </div>
-    </section>
+    <Card render={<section />}>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardPanel>
+        <div className="flex items-start gap-2">
+          <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs">
+            {command}
+          </pre>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={m.admin_proxies_servers_onboarding_copy()}
+            onClick={() => void copy()}
+          >
+            {copied ? <CheckIcon /> : <CopyIcon />}
+          </Button>
+        </div>
+      </CardPanel>
+    </Card>
   );
 }
 
@@ -184,64 +190,68 @@ export function ServerOnboardingPage(): React.ReactElement {
           {m.admin_proxies_servers_onboarding_description()}
         </p>
 
-        <section
-          data-slot="server-onboarding-generate"
-          className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs"
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">
-                {m.admin_proxies_servers_onboarding_version_label()}
-              </span>
-              <Select
-                items={versions.map((version) => ({
-                  label: versionLabel(version),
-                  value: version.value,
-                }))}
-                value={selectedVersion?.value ?? "latest"}
-                onValueChange={(next) => setRequestedVersion(String(next))}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectPopup>
-                  {versions.map((version) => (
-                    <SelectItem key={version.value} value={version.value}>
-                      {versionLabel(version)}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-              {versionsQuery.isPending ? (
-                <span
-                  className="flex flex-col gap-1.5"
-                  role="status"
-                  aria-busy="true"
-                >
-                  <span className="sr-only">
-                    {m.admin_proxies_servers_onboarding_version_loading()}
-                  </span>
-                  <Skeleton className="h-3 w-32" />
+        <Card render={<section />}>
+          <CardHeader className="border-b py-4">
+            <CardTitle className="text-sm font-semibold">
+              {m.admin_proxies_servers_onboarding_generate()}
+            </CardTitle>
+          </CardHeader>
+          <CardPanel className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium">
+                  {m.admin_proxies_servers_onboarding_version_label()}
                 </span>
-              ) : null}
+                <Select
+                  items={versions.map((version) => ({
+                    label: versionLabel(version),
+                    value: version.value,
+                  }))}
+                  value={selectedVersion?.value ?? "latest"}
+                  onValueChange={(next) => setRequestedVersion(String(next))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {versions.map((version) => (
+                      <SelectItem key={version.value} value={version.value}>
+                        {versionLabel(version)}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+                {versionsQuery.isPending ? (
+                  <span
+                    className="flex flex-col gap-1.5"
+                    role="status"
+                    aria-busy="true"
+                  >
+                    <span className="sr-only">
+                      {m.admin_proxies_servers_onboarding_version_loading()}
+                    </span>
+                    <Skeleton className="h-3 w-32" />
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex flex-col justify-end">
+                <Button
+                  loading={createGrant.isPending}
+                  onClick={() => createGrant.mutate()}
+                >
+                  {grant
+                    ? m.admin_proxies_servers_onboarding_regenerate()
+                    : m.admin_proxies_servers_onboarding_generate()}
+                </Button>
+              </div>
             </div>
-            <div className="flex flex-col justify-end">
-              <Button
-                loading={createGrant.isPending}
-                onClick={() => createGrant.mutate()}
-              >
-                {grant
-                  ? m.admin_proxies_servers_onboarding_regenerate()
-                  : m.admin_proxies_servers_onboarding_generate()}
-              </Button>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {m.admin_proxies_servers_onboarding_grants_note({
-              minutes: versionsQuery.data?.grantLifetimeMinutes ?? 15,
-            })}
-          </p>
-        </section>
+            <p className="text-xs text-muted-foreground">
+              {m.admin_proxies_servers_onboarding_grants_note({
+                minutes: versionsQuery.data?.grantLifetimeMinutes ?? 15,
+              })}
+            </p>
+          </CardPanel>
+        </Card>
 
         {grant ? (
           <>
@@ -267,69 +277,70 @@ export function ServerOnboardingPage(): React.ReactElement {
               command={grant.hostCommand}
             />
 
-            <section
-              data-slot="server-onboarding-status"
-              className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
-            >
-              <h2 className="font-medium">
-                {m.admin_proxies_servers_onboarding_status_title()}
-              </h2>
-              {statusQuery.isPending ? (
-                <div
-                  className="flex flex-col gap-2"
-                  role="status"
-                  aria-busy="true"
-                >
-                  <span className="sr-only">
-                    {m.admin_proxies_servers_onboarding_status_loading()}
-                  </span>
-                  <Skeleton className="h-4 w-56" />
-                  <Skeleton className="h-4 w-40" />
-                </div>
-              ) : status ? (
-                <>
-                  <p className="text-sm">
-                    {status.status === "issued"
-                      ? m.admin_proxies_servers_onboarding_status_waiting()
-                      : status.status === "redeeming"
-                        ? m.admin_proxies_servers_onboarding_status_redeeming()
-                        : status.status === "redeemed"
-                          ? m.admin_proxies_servers_onboarding_status_redeemed()
-                          : status.status === "expired"
-                            ? m.admin_proxies_servers_onboarding_status_expired()
-                            : m.admin_proxies_servers_onboarding_status_revoked()}
+            <Card render={<section />}>
+              <CardHeader className="border-b py-4">
+                <CardTitle className="text-sm font-semibold">
+                  {m.admin_proxies_servers_onboarding_status_title()}
+                </CardTitle>
+              </CardHeader>
+              <CardPanel className="flex flex-col gap-3">
+                {statusQuery.isPending ? (
+                  <div
+                    className="flex flex-col gap-2"
+                    role="status"
+                    aria-busy="true"
+                  >
+                    <span className="sr-only">
+                      {m.admin_proxies_servers_onboarding_status_loading()}
+                    </span>
+                    <Skeleton className="h-4 w-56" />
+                    <Skeleton className="h-4 w-40" />
+                  </div>
+                ) : status ? (
+                  <>
+                    <p className="text-sm">
+                      {status.status === "issued"
+                        ? m.admin_proxies_servers_onboarding_status_waiting()
+                        : status.status === "redeeming"
+                          ? m.admin_proxies_servers_onboarding_status_redeeming()
+                          : status.status === "redeemed"
+                            ? m.admin_proxies_servers_onboarding_status_redeemed()
+                            : status.status === "expired"
+                              ? m.admin_proxies_servers_onboarding_status_expired()
+                              : m.admin_proxies_servers_onboarding_status_revoked()}
+                    </p>
+                    {status.server ? (
+                      <>
+                        <p className="text-sm text-muted-foreground">
+                          {m.admin_proxies_servers_onboarding_server({
+                            name: status.server.name ?? status.server.id,
+                            state: connectionLabel(status.server),
+                          })}
+                        </p>
+                        {createdServerId ? (
+                          <div>
+                            <Button
+                              render={
+                                <Link
+                                  to="/admin/servers/$serverId"
+                                  params={{ serverId: createdServerId }}
+                                />
+                              }
+                            >
+                              {m.admin_proxies_servers_onboarding_open_server()}
+                            </Button>
+                          </div>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {m.admin_proxies_servers_onboarding_status_waiting()}
                   </p>
-                  {status.server ? (
-                    <>
-                      <p className="text-sm text-muted-foreground">
-                        {m.admin_proxies_servers_onboarding_server({
-                          name: status.server.name ?? status.server.id,
-                          state: connectionLabel(status.server),
-                        })}
-                      </p>
-                      {createdServerId ? (
-                        <div>
-                          <Button
-                            render={
-                              <Link
-                                to="/admin/servers/$serverId"
-                                params={{ serverId: createdServerId }}
-                              />
-                            }
-                          >
-                            {m.admin_proxies_servers_onboarding_open_server()}
-                          </Button>
-                        </div>
-                      ) : null}
-                    </>
-                  ) : null}
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {m.admin_proxies_servers_onboarding_status_waiting()}
-                </p>
-              )}
-            </section>
+                )}
+              </CardPanel>
+            </Card>
           </>
         ) : null}
       </PageContent>

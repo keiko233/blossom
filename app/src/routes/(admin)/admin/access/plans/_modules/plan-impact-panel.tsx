@@ -3,12 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { InfoIcon } from "lucide-react";
 import type React from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { KeyValueGridSkeleton } from "@/components/app-shell/skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card, CardHeader, CardPanel, CardTitle } from "@/components/ui/card";
 import {
   changedSnapshotFields,
   diffEffectiveNodes,
@@ -73,97 +70,100 @@ export function PlanImpactPanel({
   const subscriptions = data?.subscriptionCount ?? 0;
 
   return (
-    <section
-      aria-label={m.admin_access_plan_subs_title()}
-      className="flex flex-col gap-3"
+    <Card
+      className="min-w-0"
+      render={<section aria-label={m.admin_access_plan_subs_title()} />}
     >
-      <SectionHeader>
-        <SectionTitle>{m.admin_access_plan_subs_title()}</SectionTitle>
-      </SectionHeader>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.admin_access_plan_subs_title()}
+        </CardTitle>
+      </CardHeader>
+      <CardPanel className="flex flex-col gap-3">
+        {isPending ? (
+          <KeyValueGridSkeleton items={2} />
+        ) : isError ? (
+          <p className="text-sm text-destructive">
+            {m.admin_access_impact_error()}
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span>
+              {subscriptions > 0
+                ? m.admin_access_plan_subs_summary({
+                    total: subscriptions,
+                    active: data.activeSubscriptionCount,
+                  })
+                : m.admin_access_plan_subs_none()}
+            </span>
+            {subscriptions > 0 ? (
+              <Link
+                className="underline underline-offset-4"
+                search={{ plan: plan.id }}
+                to="/admin/access/subscriptions"
+              >
+                {m.admin_access_view_subscriptions()}
+              </Link>
+            ) : null}
+          </div>
+        )}
 
-      {isPending ? (
-        <KeyValueGridSkeleton items={2} />
-      ) : isError ? (
-        <p className="text-sm text-destructive">
-          {m.admin_access_impact_error()}
+        <p className="text-xs text-muted-foreground">
+          {m.admin_access_snapshot_note()}
         </p>
-      ) : (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span>
-            {subscriptions > 0
-              ? m.admin_access_plan_subs_summary({
-                  total: subscriptions,
-                  active: data.activeSubscriptionCount,
-                })
-              : m.admin_access_plan_subs_none()}
-          </span>
-          {subscriptions > 0 ? (
-            <Link
-              className="underline underline-offset-4"
-              search={{ plan: plan.id }}
-              to="/admin/access/subscriptions"
-            >
-              {m.admin_access_view_subscriptions()}
-            </Link>
-          ) : null}
-        </div>
-      )}
 
-      <p className="text-xs text-muted-foreground">
-        {m.admin_access_snapshot_note()}
-      </p>
-
-      {subscriptions > 0 && snapshotChanges.length > 0 ? (
-        <Alert role="status" variant="info">
-          <InfoIcon />
-          <AlertDescription>
-            {m.admin_access_plan_snapshot_changed({
-              fields: snapshotChanges.map((f) => FIELD_LABEL[f]()).join(", "),
-              count: subscriptions,
-            })}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {subscriptions > 0 &&
-      (nodeChange.added.length > 0 || nodeChange.removed.length > 0) ? (
-        <Alert role="status" variant="info">
-          <InfoIcon />
-          <AlertDescription>
-            <p className="font-medium text-foreground">
-              {m.admin_access_plan_groups_change_title({
+        {subscriptions > 0 && snapshotChanges.length > 0 ? (
+          <Alert role="status" variant="info">
+            <InfoIcon />
+            <AlertDescription>
+              {m.admin_access_plan_snapshot_changed({
+                fields: snapshotChanges.map((f) => FIELD_LABEL[f]()).join(", "),
                 count: subscriptions,
               })}
-            </p>
-            {nodeChange.added.length > 0 ? (
-              <p>
-                {m.admin_access_group_added({
-                  count: nodeChange.added.length,
-                  names: nodeLabel(nodeChange.added),
-                })}
-              </p>
-            ) : null}
-            {nodeChange.removed.length > 0 ? (
-              <p>
-                {m.admin_access_group_removed({
-                  count: nodeChange.removed.length,
-                  names: nodeLabel(nodeChange.removed),
-                })}
-              </p>
-            ) : null}
-            <p>{m.admin_access_plan_groups_change_gate()}</p>
-          </AlertDescription>
-        </Alert>
-      ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-      {data ? (
-        <p className="text-xs text-muted-foreground">
-          {m.admin_access_plan_delete_constraints({
-            batches: data.redeemBatchCount,
-          })}
-          {data.isTrialPlan ? ` ${m.admin_access_plan_is_trial()}` : ""}
-        </p>
-      ) : null}
-    </section>
+        {subscriptions > 0 &&
+        (nodeChange.added.length > 0 || nodeChange.removed.length > 0) ? (
+          <Alert role="status" variant="info">
+            <InfoIcon />
+            <AlertDescription>
+              <p className="font-medium text-foreground">
+                {m.admin_access_plan_groups_change_title({
+                  count: subscriptions,
+                })}
+              </p>
+              {nodeChange.added.length > 0 ? (
+                <p>
+                  {m.admin_access_group_added({
+                    count: nodeChange.added.length,
+                    names: nodeLabel(nodeChange.added),
+                  })}
+                </p>
+              ) : null}
+              {nodeChange.removed.length > 0 ? (
+                <p>
+                  {m.admin_access_group_removed({
+                    count: nodeChange.removed.length,
+                    names: nodeLabel(nodeChange.removed),
+                  })}
+                </p>
+              ) : null}
+              <p>{m.admin_access_plan_groups_change_gate()}</p>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {data ? (
+          <p className="text-xs text-muted-foreground">
+            {m.admin_access_plan_delete_constraints({
+              batches: data.redeemBatchCount,
+            })}
+            {data.isTrialPlan ? ` ${m.admin_access_plan_is_trial()}` : ""}
+          </p>
+        ) : null}
+      </CardPanel>
+    </Card>
   );
 }

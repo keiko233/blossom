@@ -5,7 +5,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const statStripVariants = cva(
-  "grid divide-y border-y sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-5",
+  "grid divide-y overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-xs/5 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-5",
   {
     defaultVariants: {
       columns: 5,
