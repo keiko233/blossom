@@ -17,7 +17,7 @@ export const tableVariants = cva("relative w-full", {
     variant: {
       default: "overflow-x-auto",
       card: "overflow-x-auto",
-      pane: "overflow-visible",
+      pane: "max-md:overflow-x-auto md:overflow-visible",
     },
   },
 });
@@ -77,7 +77,7 @@ export function TableHeader({
     <thead
       className={cn(
         "bg-primary-foreground [&_tr]:border-b",
-        "in-data-[variant=pane]:sticky in-data-[variant=pane]:top-[calc(var(--page-header-h,0px)+var(--page-toolbar-h,0px))] in-data-[variant=pane]:z-[1] in-data-[variant=pane]:bg-background",
+        "md:in-data-[variant=pane]:sticky md:in-data-[variant=pane]:top-[calc(var(--page-header-h,0px)+var(--page-toolbar-h,0px))] md:in-data-[variant=pane]:z-[1] md:in-data-[variant=pane]:bg-background",
         className,
       )}
       data-slot="table-header"

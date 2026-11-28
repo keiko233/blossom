@@ -917,6 +917,9 @@ function CertificatesPage() {
                             ? acmeProviderLabels[certificate.acmeProvider]
                             : kindLabels[certificate.kind]}
                         </span>
+                        <span className="truncate text-xs text-muted-foreground lg:hidden">
+                          {certificate.domains.join(", ")}
+                        </span>
                       </button>
                     </TableCell>
                     <TableCell className="hidden lg:table-cell">

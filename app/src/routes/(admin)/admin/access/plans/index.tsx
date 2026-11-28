@@ -163,18 +163,33 @@ function RouteComponent(): React.ReactElement {
       cell: (info) => {
         const plan = info.row.original;
         return (
-          <div className="flex flex-col gap-0.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <span className="font-medium">{plan.name}</span>
             {plan.description ? (
-              <span className="text-xs text-muted-foreground">
+              <span className="truncate text-xs text-muted-foreground">
                 {plan.description}
               </span>
             ) : null}
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+              <span className="font-mono">{formatAmount(plan.priceCents)}</span>
+              <span>
+                {m.admin_plans_duration_days({ days: plan.durationDays })}
+              </span>
+              <span className="font-mono">
+                {formatTraffic(plan.trafficBytes)}
+              </span>
+              <span>
+                {plan.visible
+                  ? m.admin_plans_visible_on()
+                  : m.admin_plans_visible_off()}
+              </span>
+            </div>
           </div>
         );
       },
     }),
     columnHelper.accessor("priceCents", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_plans_col_price(),
       cell: (info) => (
         <span className="font-mono text-xs">
@@ -183,10 +198,12 @@ function RouteComponent(): React.ReactElement {
       ),
     }),
     columnHelper.accessor("durationDays", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_plans_col_duration(),
       cell: (info) => m.admin_plans_duration_days({ days: info.getValue() }),
     }),
     columnHelper.accessor("trafficBytes", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_plans_col_traffic(),
       cell: (info) => (
         <span className="font-mono text-xs">
@@ -195,6 +212,7 @@ function RouteComponent(): React.ReactElement {
       ),
     }),
     columnHelper.accessor("deviceLimit", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_plans_col_devices(),
       cell: (info) =>
         info.getValue() === 0
@@ -202,6 +220,7 @@ function RouteComponent(): React.ReactElement {
           : info.getValue(),
     }),
     columnHelper.accessor("groupCount", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_plans_col_groups(),
       cell: (info) =>
         info.getValue() === 0 ? (
@@ -213,6 +232,7 @@ function RouteComponent(): React.ReactElement {
         ),
     }),
     columnHelper.accessor("subscriptionCount", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_plans_col_subscriptions(),
       cell: (info) =>
         info.getValue() === 0 ? (
@@ -228,6 +248,7 @@ function RouteComponent(): React.ReactElement {
         ),
     }),
     columnHelper.accessor("visible", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_plans_col_visible(),
       cell: (info) =>
         info.getValue() ? (
@@ -317,7 +338,16 @@ function RouteComponent(): React.ReactElement {
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
-                    <TableHead key={header.id}>
+                    <TableHead
+                      className={
+                        (
+                          header.column.columnDef.meta as
+                            | { className?: string }
+                            | undefined
+                        )?.className
+                      }
+                      key={header.id}
+                    >
                       {header.isPlaceholder
                         ? null
                         : flexRender(
@@ -333,7 +363,16 @@ function RouteComponent(): React.ReactElement {
               {table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell
+                      className={
+                        (
+                          cell.column.columnDef.meta as
+                            | { className?: string }
+                            | undefined
+                        )?.className
+                      }
+                      key={cell.id}
+                    >
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext(),

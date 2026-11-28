@@ -120,7 +120,7 @@ export function BatchRedemptionsTable({
               <TableRow>
                 <TableHead>{m.admin_redeem_redemptions_col_user()}</TableHead>
                 <TableHead>{m.admin_redeem_redemptions_col_code()}</TableHead>
-                <TableHead>
+                <TableHead className="hidden md:table-cell">
                   {m.admin_redeem_redemptions_col_subscription()}
                 </TableHead>
                 <TableHead>{m.admin_redeem_redemptions_col_time()}</TableHead>
@@ -146,7 +146,7 @@ export function BatchRedemptionsTable({
                   <TableCell className="font-mono text-xs">
                     {row.codePrefix}-…
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">
                     {row.subscriptionId ? (
                       <Link
                         className="text-xs hover:underline"

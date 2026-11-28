@@ -80,7 +80,7 @@ export function SubscriptionToolbar({
   ];
 
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+    <div className="flex max-w-full min-w-0 flex-1 [scrollbar-width:none] items-center gap-2 overflow-x-auto [&::-webkit-scrollbar]:hidden">
       <DebouncedSearchInput
         key={searchResetToken}
         defaultValue={search.q ?? ""}

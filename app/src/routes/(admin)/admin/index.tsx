@@ -295,7 +295,9 @@ function ServersAttentionSection({
               <TableRow>
                 <TableHead>{m.admin_page_dashboard_col_server()}</TableHead>
                 <TableHead>{m.admin_page_dashboard_col_status()}</TableHead>
-                <TableHead>{m.admin_page_dashboard_col_last_error()}</TableHead>
+                <TableHead className="hidden md:table-cell">
+                  {m.admin_page_dashboard_col_last_error()}
+                </TableHead>
                 <TableHead className="w-12">
                   <span className="sr-only">
                     {m.admin_page_dashboard_open()}
@@ -306,19 +308,29 @@ function ServersAttentionSection({
             <TableBody>
               {items.map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell>
-                    <Link
-                      className="font-medium hover:underline"
-                      params={{ serverId: item.id }}
-                      to="/admin/servers/$serverId/overview"
-                    >
-                      {item.name}
-                    </Link>
+                  <TableCell className="max-md:whitespace-normal">
+                    <div className="flex min-w-0 flex-col">
+                      <Link
+                        className="font-medium hover:underline"
+                        params={{ serverId: item.id }}
+                        to="/admin/servers/$serverId/overview"
+                      >
+                        {item.name}
+                      </Link>
+                      {item.lastErrorMessage ? (
+                        <span
+                          className="mt-0.5 block truncate text-xs text-destructive md:hidden"
+                          title={item.lastErrorMessage}
+                        >
+                          {item.lastErrorMessage}
+                        </span>
+                      ) : null}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <ServerHealth item={item} />
                   </TableCell>
-                  <TableCell className="max-w-72">
+                  <TableCell className="hidden max-w-72 md:table-cell">
                     {item.lastErrorMessage ? (
                       <span
                         className="block truncate text-xs text-destructive"
@@ -421,37 +433,53 @@ function SubscriptionSection({
             <TableHeader className="top-(--page-header-h)!">
               <TableRow>
                 <TableHead>{m.admin_page_dashboard_col_user()}</TableHead>
-                <TableHead>{m.admin_page_dashboard_col_plan()}</TableHead>
-                <TableHead>{m.admin_page_dashboard_col_quota()}</TableHead>
-                <TableHead>{m.admin_page_dashboard_col_expires()}</TableHead>
+                <TableHead className="hidden md:table-cell">
+                  {m.admin_page_dashboard_col_plan()}
+                </TableHead>
+                <TableHead className="hidden md:table-cell">
+                  {m.admin_page_dashboard_col_quota()}
+                </TableHead>
+                <TableHead className="hidden md:table-cell">
+                  {m.admin_page_dashboard_col_expires()}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell>
-                    <Link
-                      className="flex min-w-0 flex-col hover:underline"
-                      params={{ userId: item.userId }}
-                      to="/admin/access/users/$userId"
-                    >
-                      <span className="truncate font-medium">
-                        {item.userName}
-                      </span>
-                      <span className="truncate text-xs text-muted-foreground">
-                        {item.userEmail}
-                      </span>
-                    </Link>
+                  <TableCell className="max-md:whitespace-normal">
+                    <div className="flex min-w-0 flex-col">
+                      <Link
+                        className="flex min-w-0 flex-col hover:underline"
+                        params={{ userId: item.userId }}
+                        to="/admin/access/users/$userId"
+                      >
+                        <span className="truncate font-medium">
+                          {item.userName}
+                        </span>
+                        <span className="truncate text-xs text-muted-foreground">
+                          {item.userEmail}
+                        </span>
+                      </Link>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+                        <span className="truncate">{item.planName}</span>
+                        <span className="tabular-nums">
+                          {formatDate(item.expiresAt)}
+                        </span>
+                      </div>
+                    </div>
                   </TableCell>
-                  <TableCell>{item.planName}</TableCell>
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {item.planName}
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
                     <SubscriptionQuotaUsage
                       trafficQuotaBytes={item.trafficQuotaBytes}
                       trafficUsedBytes={item.trafficUsedBytes}
                       size="sm"
                     />
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground tabular-nums">
+                  <TableCell className="hidden text-xs text-muted-foreground tabular-nums md:table-cell">
                     {formatDate(item.expiresAt)}
                   </TableCell>
                 </TableRow>
