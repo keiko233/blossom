@@ -1,3 +1,4 @@
+import type { AgentWsV2TunnelRequestPayload } from "@blossom/contracts/agent-tunnel";
 import {
   agentWsTelemetrySnapshotPayloadSchema,
   createAgentWsFrame,
@@ -12,6 +13,7 @@ import {
 } from "@blossom/contracts/agent-ws";
 import {
   AGENT_WS_V2_SUBPROTOCOL,
+  AGENT_WS_V2_SSH_TUNNEL_CAPABILITY,
   createAgentWsV2Frame,
   encodeAgentWsV2Frame,
   type AgentWsV2TelemetrySamplePayload,
@@ -708,6 +710,34 @@ export class NitroRealtimeHub implements RealtimeHub {
         }
       })
       .catch(() => undefined);
+  }
+
+  /**
+   * Sends `tunnel.request` to this instance's current, welcomed v2 session
+   * only. Tunnels are never published to the backplane: the agent's
+   * data-plane socket must reach the instance that holds the pending tunnel.
+   */
+  async sendTunnelRequest(
+    serverId: string,
+    payload: AgentWsV2TunnelRequestPayload,
+  ): Promise<boolean> {
+    const connection = this.currentV2Sessions.get(serverId);
+    if (!connection?.sessionId) return false;
+    const session = await connection.session.catch(() => null);
+    if (
+      !session?.welcomed ||
+      !session.capabilities.includes(AGENT_WS_V2_SSH_TUNNEL_CAPABILITY)
+    ) {
+      return false;
+    }
+    try {
+      connection.peer.send(
+        encodeAgentWsV2Frame(createAgentWsV2Frame("tunnel.request", payload)),
+      );
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private publishV2(serverId: string, frame: string): void {

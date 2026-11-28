@@ -1,10 +1,13 @@
-import type { ServerSshProfileDTO } from "@blossom/contracts/ssh";
+import type {
+  GatewayTicketTarget,
+  ServerSshProfileDTO,
+} from "@blossom/contracts/ssh";
 import { createServerFn } from "@tanstack/react-start";
 import { and, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { server } from "@/db/proxy-schema";
-import { serverSshProfile, sshGateway } from "@/db/ssh-schema";
+import { serverSshProfile, sshGateway, sshKey } from "@/db/ssh-schema";
 import { fromInput } from "@/lib/admin-audit";
 import type { AuditJson } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
@@ -208,12 +211,38 @@ export const mintSshSessionTicket = createServerFn({ method: "POST" })
         )
         .limit(1);
       if (!gateway) throw new Error("SSH gateway not found or disabled");
+      // The gateway pins full host keys; fingerprint-only pins cannot be used.
+      const pinnedHostKeys = row.profile.pinnedHostKeys.flatMap((key) =>
+        key.publicKey ? [`${key.algorithm} ${key.publicKey}`] : [],
+      );
+      if (pinnedHostKeys.length === 0) {
+        throw new Error("The gateway requires pinned host public keys");
+      }
+      let auth: GatewayTicketTarget["auth"] = { strategy: "ca" };
+      if (row.profile.authStrategy === "static_key") {
+        const [key] = row.profile.sshKeyId
+          ? await db
+              .select({ publicKey: sshKey.publicKey })
+              .from(sshKey)
+              .where(eq(sshKey.id, row.profile.sshKeyId))
+              .limit(1)
+          : [];
+        if (!key) throw new Error("SSH key not found");
+        auth = { strategy: "static_key", publicKey: key.publicKey };
+      }
       const { ticket, claims } = mintGatewaySessionTicket({
         gatewayId: gateway.id,
         serverId: row.profile.serverId,
-        channel: data.channel,
+        channelKind: data.channel,
         adminUserId: session.user.id,
         authSessionId: session.session.id,
+        target: {
+          host: row.profile.host,
+          port: row.profile.port,
+          username: row.profile.username,
+          pinnedHostKeys,
+          auth,
+        },
       });
       return {
         kind: "gateway" as const,

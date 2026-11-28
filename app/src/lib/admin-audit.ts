@@ -87,6 +87,7 @@ export const ADMIN_AUDIT_ACTIONS = [
   "server.pty_close",
   "server.ssh_pty_open",
   "server.ssh_pty_close",
+  "server.ssh_sftp",
   "server.enrollment_grant_create",
   "server.onboarding_grant_create",
   "server.bootstrap_grant_create",
@@ -136,6 +137,15 @@ export const ADMIN_AUDIT_ACTIONS = [
   "ssh.profile_toggle",
   "ssh.ticket_mint",
   "ssh.offboard",
+  "ssh.security_audit",
+  "ssh.hardening_apply",
+  "ssh.firewall_inspect",
+  "ssh.firewall_apply",
+  "ssh.firewall_sync_node_ports",
+  "ssh.agent_install",
+  "ssh.logs_query",
+  "ssh.sftp_list",
+  "ssh.sftp_mutate",
 ] as const;
 
 export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];

@@ -6,15 +6,18 @@ import {
   localBridgeTargetTicketClaimsSchema,
   type PinnedHostKey,
   pinnedHostKeySchema,
-  remoteSignRequestSchema,
   serverSshProfileDtoSchema,
   type ServerSshProfileDTO,
+  SSH_GATEWAY_API_PATHS,
   SSH_TICKET_MAX_TTL_SECONDS,
   SSH_USER_CERT_MAX_TTL_SECONDS,
-  sshCaSignRequestSchema,
-  sshCaSignResponseSchema,
   sshCertificateKeyId,
   sshFingerprintSha256Schema,
+  sshGatewayAuthorityRequestSchema,
+  sshGatewayAuthorityResponseSchema,
+  sshGatewayCertificateRequestSchema,
+  sshGatewayCertificateResponseSchema,
+  sshGatewaySignRequestSchema,
   sshKeyDtoSchema,
   type SshKeyDTO,
   sshPrincipalForServer,
@@ -183,47 +186,81 @@ describe("admin DTOs", () => {
 });
 
 describe("tickets", () => {
+  // The JSON shape `crates/blossom-ssh-gateway/src/ticket.rs` deserializes.
   const gatewayTicket = {
     iss: "blossom",
     aud: "gw-1",
-    jti: "ticket-1",
+    jti: "ticket-0001",
     iat: 1_800_000_000,
     exp: 1_800_000_030,
     serverId: "srv-1",
-    channel: "pty",
+    channelKind: "pty",
     adminUserId: "user-1",
     authSessionId: "session-1",
+    target: {
+      host: "203.0.113.7",
+      port: 22,
+      username: "blossom-ops",
+      pinnedHostKeys: [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOc2/k3Zcoe35yAuzWq5Tn151YAQABrtVXrA5EXlKBfn",
+      ],
+      auth: { strategy: "ca" },
+    },
   };
 
-  it("accepts a short-lived gateway ticket", () => {
+  it("accepts a short-lived gateway ticket in the gateway's wire shape", () => {
     expect(
       gatewaySessionTicketClaimsSchema.safeParse(gatewayTicket).success,
+    ).toBe(true);
+    expect(
+      gatewaySessionTicketClaimsSchema.safeParse({
+        ...gatewayTicket,
+        target: {
+          ...gatewayTicket.target,
+          auth: { strategy: "static_key", publicKey: PUBLIC_KEY },
+        },
+      }).success,
     ).toBe(true);
   });
 
   it("rejects long-lived, expired-at-issue and unknown-channel tickets", () => {
-    expect(
-      gatewaySessionTicketClaimsSchema.safeParse({
+    for (const invalid of [
+      {
         ...gatewayTicket,
         exp: gatewayTicket.iat + SSH_TICKET_MAX_TTL_SECONDS + 1,
-      }).success,
-    ).toBe(false);
+      },
+      { ...gatewayTicket, exp: gatewayTicket.iat },
+      { ...gatewayTicket, channelKind: "shell" },
+      { ...gatewayTicket, channel: "pty" },
+      { ...gatewayTicket, jti: "short" },
+      {
+        ...gatewayTicket,
+        target: { ...gatewayTicket.target, pinnedHostKeys: [] },
+      },
+      {
+        ...gatewayTicket,
+        target: { ...gatewayTicket.target, auth: { strategy: "password" } },
+      },
+    ]) {
+      expect(gatewaySessionTicketClaimsSchema.safeParse(invalid).success).toBe(
+        false,
+      );
+    }
+  });
+
+  it("binds exec tickets to exactly one command", () => {
+    const exec = { ...gatewayTicket, channelKind: "exec" };
+    expect(gatewaySessionTicketClaimsSchema.safeParse(exec).success).toBe(
+      false,
+    );
+    expect(
+      gatewaySessionTicketClaimsSchema.safeParse({ ...exec, command: "uptime" })
+        .success,
+    ).toBe(true);
     expect(
       gatewaySessionTicketClaimsSchema.safeParse({
         ...gatewayTicket,
-        exp: gatewayTicket.iat,
-      }).success,
-    ).toBe(false);
-    expect(
-      gatewaySessionTicketClaimsSchema.safeParse({
-        ...gatewayTicket,
-        channel: "shell",
-      }).success,
-    ).toBe(false);
-    expect(
-      gatewaySessionTicketClaimsSchema.safeParse({
-        ...gatewayTicket,
-        host: "10.0.0.1",
+        command: "uptime",
       }).success,
     ).toBe(false);
   });
@@ -231,8 +268,8 @@ describe("tickets", () => {
   it("binds local-bridge tickets to an IP literal and port", () => {
     const ticket = {
       iss: "blossom",
-      aud: "local-bridge",
-      jti: "ticket-2",
+      aud: "blossom-local-bridge",
+      jti: "ticket-0002",
       iat: 1_800_000_000,
       exp: 1_800_000_060,
       serverId: "srv-1",
@@ -242,53 +279,75 @@ describe("tickets", () => {
     expect(localBridgeTargetTicketClaimsSchema.safeParse(ticket).success).toBe(
       true,
     );
-    expect(
-      localBridgeTargetTicketClaimsSchema.safeParse({
-        ...ticket,
-        targetIp: "internal.example",
-      }).success,
-    ).toBe(false);
-    expect(
-      localBridgeTargetTicketClaimsSchema.safeParse({
-        ...ticket,
-        targetPort: 0,
-      }).success,
-    ).toBe(false);
+    for (const invalid of [
+      { ...ticket, aud: "local-bridge" },
+      { ...ticket, targetIp: "internal.example" },
+      { ...ticket, targetPort: 0 },
+    ]) {
+      expect(
+        localBridgeTargetTicketClaimsSchema.safeParse(invalid).success,
+      ).toBe(false);
+    }
   });
 });
 
-describe("signing contracts", () => {
-  it("accepts remote signing payloads without key material", () => {
-    const request = {
-      ticketJti: "ticket-1",
-      serverId: "srv-1",
-      sshKeyId: "key-1",
-      algorithm: "ssh-ed25519",
-      sessionIdentifier: "c2Vzc2lvbg==",
-      signedData: "ZGF0YQ==",
-    };
-    expect(remoteSignRequestSchema.safeParse(request).success).toBe(true);
+describe("gateway v1 contracts", () => {
+  const session = {
+    gatewayId: "gw_test",
+    jti: "jti_000001",
+    serverId: "srv_1",
+    authSessionId: "ses_1",
+  };
+
+  it("names the exact endpoints the gateway joins onto its /api base", () => {
+    expect(SSH_GATEWAY_API_PATHS).toEqual({
+      authority: "/api/gateway/v1/authority",
+      certificate: "/api/gateway/v1/certificate",
+      sign: "/api/gateway/v1/sign",
+    });
+  });
+
+  it("accepts the authority body the gateway serializes", () => {
+    // Mirrors `request_bodies_use_the_camel_case_wire_names` in control_plane.rs.
     expect(
-      remoteSignRequestSchema.safeParse({ ...request, sshPrivateKey: "x" })
+      sshGatewayAuthorityRequestSchema.safeParse({
+        ...session,
+        adminUserId: "usr_1",
+        channelKind: "pty",
+      }).success,
+    ).toBe(true);
+    expect(
+      sshGatewayAuthorityResponseSchema.safeParse({ authorized: true }).success,
+    ).toBe(true);
+  });
+
+  it("accepts sign requests without key material and with a null hashAlg", () => {
+    const request = {
+      ...session,
+      publicKey: PUBLIC_KEY,
+      hashAlg: null,
+      payload: "ZGF0YQ==",
+    };
+    expect(sshGatewaySignRequestSchema.safeParse(request).success).toBe(true);
+    expect(
+      sshGatewaySignRequestSchema.safeParse({ ...request, sshPrivateKey: "x" })
         .success,
     ).toBe(false);
     expect(
-      remoteSignRequestSchema.safeParse({
+      sshGatewaySignRequestSchema.safeParse({
         ...request,
-        signedData: "not base64",
+        payload: "not base64",
       }).success,
     ).toBe(false);
   });
 
   it("does not let the caller choose certificate principals", () => {
-    const request = {
-      ticketJti: "ticket-1",
-      serverId: "srv-1",
-      publicKey: PUBLIC_KEY,
-    };
-    expect(sshCaSignRequestSchema.safeParse(request).success).toBe(true);
+    const request = { ...session, publicKey: PUBLIC_KEY };
+    expect(sshGatewayCertificateRequestSchema.safeParse(request).success).toBe(
+      true,
+    );
     expect(
-      sshCaSignRequestSchema.safeParse({
+      sshGatewayCertificateRequestSchema.safeParse({
         ...request,
         principals: ["root"],
       }).success,
@@ -304,15 +363,17 @@ describe("signing contracts", () => {
       validBefore: 1_800_000_000 + SSH_USER_CERT_MAX_TTL_SECONDS,
       caFingerprintSha256: FINGERPRINT,
     };
-    expect(sshCaSignResponseSchema.safeParse(response).success).toBe(true);
     expect(
-      sshCaSignResponseSchema.safeParse({
+      sshGatewayCertificateResponseSchema.safeParse(response).success,
+    ).toBe(true);
+    expect(
+      sshGatewayCertificateResponseSchema.safeParse({
         ...response,
         validBefore: response.validAfter + SSH_USER_CERT_MAX_TTL_SECONDS + 1,
       }).success,
     ).toBe(false);
     expect(
-      sshCaSignResponseSchema.safeParse({
+      sshGatewayCertificateResponseSchema.safeParse({
         ...response,
         principals: ["blossom:srv-1", "root"],
       }).success,

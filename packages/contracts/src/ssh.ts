@@ -107,10 +107,19 @@ export const SSH_USER_CERT_MAX_TTL_SECONDS = 300;
 export const SSH_TICKET_MAX_TTL_SECONDS = 60;
 
 /**
- * Header carrying the signed browser-to-gateway session ticket on gateway ->
- * control-plane calls. The ticket itself never appears in a browser URL.
+ * Control-plane endpoints `crates/blossom-ssh-gateway` calls, relative to its
+ * configured `/api` base (`gateway/v1/<name>`). The gateway authenticates with
+ * its own bearer token and names the session ticket by `jti`; the ticket
+ * itself never travels on these calls or in a browser URL.
  */
-export const SSH_GATEWAY_TICKET_HEADER = "x-blossom-ssh-ticket";
+export const SSH_GATEWAY_API_PATHS = {
+  authority: "/api/gateway/v1/authority",
+  certificate: "/api/gateway/v1/certificate",
+  sign: "/api/gateway/v1/sign",
+} as const;
+
+/** Audience the `local-bridge` requires (`crates/blossom-local-bridge`). */
+export const SSH_LOCAL_BRIDGE_TICKET_AUDIENCE = "blossom-local-bridge";
 
 /** Certificate principal mapped to `blossom-ops` by the bootstrap script. */
 export function sshPrincipalForServer(serverId: string): string {
@@ -287,25 +296,80 @@ function refineTicketLifetime(
   }
 }
 
+/** The gateway and local bridge accept `jti` values of 8 to 128 bytes. */
+const ticketJtiSchema = z
+  .string()
+  .min(8)
+  .max(128)
+  .regex(/^[A-Za-z0-9._-]+$/, "ticket ids must be URL-safe");
+
+/** One-line OpenSSH host key without a comment, as the gateway pins it. */
+const pinnedHostKeyLineSchema = z
+  .string()
+  .max(8192)
+  .regex(
+    /^(?:ssh-ed25519|ecdsa-sha2-nistp(?:256|384|521)|ssh-rsa) [A-Za-z0-9+/]+={0,2}$/,
+    "pinned host keys must be `<algorithm> <base64>` lines",
+  );
+
 /**
- * Claims of a single-use browser-to-gateway ticket, signed by the control
- * plane. The browser sends it in the first WebSocket control frame, never in
- * a URL. The gateway remembers `jti` until `exp`.
+ * How the gateway authenticates to the target, matching the internally
+ * tagged `TargetAuth` enum of `crates/blossom-ssh-gateway` (`strategy`).
+ */
+export const gatewayTicketTargetAuthSchema = z.discriminatedUnion("strategy", [
+  z.object({ strategy: z.literal("ca") }).strict(),
+  z
+    .object({
+      strategy: z.literal("static_key"),
+      publicKey: sshPublicKeySchema,
+    })
+    .strict(),
+]);
+
+/** The SSH endpoint a gateway ticket authorizes (`SessionTarget`). */
+export const gatewayTicketTargetSchema = z
+  .object({
+    host: sshHostSchema,
+    port: portSchema,
+    username: sshUsernameSchema,
+    pinnedHostKeys: z.array(pinnedHostKeyLineSchema).min(1).max(16),
+    auth: gatewayTicketTargetAuthSchema,
+  })
+  .strict();
+export type GatewayTicketTarget = z.infer<typeof gatewayTicketTargetSchema>;
+
+/**
+ * Claims of a single-use browser-to-gateway ticket: a compact EdDSA JWS signed
+ * by the control plane and verified by `crates/blossom-ssh-gateway`
+ * (`SessionTicket`). The browser sends it in the first WebSocket control
+ * frame, never in a URL; the gateway remembers `jti` until `exp`. An `exec`
+ * ticket names the one command it authorizes; other channels carry none.
  */
 export const gatewaySessionTicketClaimsSchema = z
   .object({
     iss: z.literal("blossom"),
     aud: idSchema,
-    jti: idSchema,
+    jti: ticketJtiSchema,
     iat: unixSecondsSchema,
     exp: unixSecondsSchema,
     serverId: idSchema,
-    channel: z.enum(SSH_CHANNEL_KINDS),
+    channelKind: z.enum(SSH_CHANNEL_KINDS),
     adminUserId: idSchema,
     authSessionId: idSchema,
+    target: gatewayTicketTargetSchema,
+    command: z.string().min(1).max(8192).optional(),
   })
   .strict()
-  .superRefine(refineTicketLifetime);
+  .superRefine((value, context) => {
+    refineTicketLifetime(value, context);
+    if ((value.channelKind === "exec") !== (value.command !== undefined)) {
+      context.addIssue({
+        code: "custom",
+        message: "exec tickets must name a command; other channels must not",
+        path: ["command"],
+      });
+    }
+  });
 export type GatewaySessionTicketClaims = z.infer<
   typeof gatewaySessionTicketClaimsSchema
 >;
@@ -317,8 +381,8 @@ export type GatewaySessionTicketClaims = z.infer<
 export const localBridgeTargetTicketClaimsSchema = z
   .object({
     iss: z.literal("blossom"),
-    aud: z.literal("local-bridge"),
-    jti: idSchema,
+    aud: z.literal(SSH_LOCAL_BRIDGE_TICKET_AUDIENCE),
+    jti: ticketJtiSchema,
     iat: unixSecondsSchema,
     exp: unixSecondsSchema,
     serverId: idSchema,
@@ -331,49 +395,59 @@ export type LocalBridgeTargetTicketClaims = z.infer<
   typeof localBridgeTargetTicketClaimsSchema
 >;
 
-// --- Gateway -> control plane signing ---
+// --- Gateway -> control plane (`/api/gateway/v1/*`) ---
 
 /**
- * Remote signing for static-key hosts: the gateway forwards the SSH
- * `userauth` signed data (which starts with the SSH session identifier) and
- * receives only a signature. The static private key never leaves the control
- * plane.
+ * Every gateway call names its session (`SessionRef` in
+ * `crates/blossom-ssh-gateway/src/control_plane.rs`). The control plane signs
+ * or answers only when `jti` is a ticket id it minted for exactly this
+ * gateway, server and live admin session.
  */
-export const remoteSignRequestSchema = z
-  .object({
-    ticketJti: idSchema,
-    serverId: idSchema,
-    sshKeyId: idSchema,
-    algorithm: z.enum(SSH_KEY_ALGORITHMS),
-    sessionIdentifier: base64Schema(128),
-    signedData: base64Schema(8192),
-  })
-  .strict();
-export type RemoteSignRequest = z.infer<typeof remoteSignRequestSchema>;
+const gatewaySessionRefShape = {
+  gatewayId: idSchema,
+  jti: ticketJtiSchema,
+  serverId: idSchema,
+  authSessionId: idSchema,
+};
 
-export const remoteSignResponseSchema = z
+/** `POST gateway/v1/authority`: the 30-second session revalidation. */
+export const sshGatewayAuthorityRequestSchema = z
   .object({
-    algorithm: z.enum(SSH_KEY_ALGORITHMS),
-    signature: base64Schema(512),
+    ...gatewaySessionRefShape,
+    adminUserId: idSchema,
+    channelKind: z.enum(SSH_CHANNEL_KINDS),
   })
   .strict();
-export type RemoteSignResponse = z.infer<typeof remoteSignResponseSchema>;
+export type SshGatewayAuthorityRequest = z.infer<
+  typeof sshGatewayAuthorityRequestSchema
+>;
+
+export const sshGatewayAuthorityResponseSchema = z
+  .object({
+    authorized: z.boolean(),
+    reason: z.literal("authorization_revoked").optional(),
+  })
+  .strict();
+export type SshGatewayAuthorityResponse = z.infer<
+  typeof sshGatewayAuthorityResponseSchema
+>;
 
 /**
- * Request for a short-lived user certificate over an ephemeral public key.
- * Principals, KeyID, extensions and `source-address` are decided by the
- * control plane from the ticket and gateway record, never by the caller.
+ * `POST gateway/v1/certificate`: a short-lived user certificate for the
+ * gateway's ephemeral public key. Principals, KeyID, extensions and
+ * `source-address` are decided by the control plane, never by the caller.
  */
-export const sshCaSignRequestSchema = z
+export const sshGatewayCertificateRequestSchema = z
   .object({
-    ticketJti: idSchema,
-    serverId: idSchema,
+    ...gatewaySessionRefShape,
     publicKey: sshPublicKeySchema,
   })
   .strict();
-export type SshCaSignRequest = z.infer<typeof sshCaSignRequestSchema>;
+export type SshGatewayCertificateRequest = z.infer<
+  typeof sshGatewayCertificateRequestSchema
+>;
 
-export const sshCaSignResponseSchema = z
+export const sshGatewayCertificateResponseSchema = z
   .object({
     certificate: z
       .string()
@@ -399,30 +473,33 @@ export const sshCaSignResponseSchema = z
       });
     }
   });
-export type SshCaSignResponse = z.infer<typeof sshCaSignResponseSchema>;
-
-/**
- * Periodic 30-second authority recheck from the gateway. The route also
- * requires the same ticket header as `sign-cert` / `remote-sign`.
- */
-export const sshGatewayRecheckRequestSchema = z
-  .object({
-    ticketJti: idSchema,
-    serverId: idSchema,
-  })
-  .strict();
-export type SshGatewayRecheckRequest = z.infer<
-  typeof sshGatewayRecheckRequestSchema
+export type SshGatewayCertificateResponse = z.infer<
+  typeof sshGatewayCertificateResponseSchema
 >;
 
-export const sshGatewayRecheckResponseSchema = z
+/**
+ * `POST gateway/v1/sign`: remote signing for static-key hosts. `payload` is
+ * the exact RFC 4252 §7 data (it begins with the SSH session id); the response
+ * carries only the OpenSSH signature blob. Blossom keys are Ed25519, so
+ * `hashAlg` is always null.
+ */
+export const sshGatewaySignRequestSchema = z
   .object({
-    ok: z.boolean(),
-    reason: z.literal("authorization_revoked").optional(),
+    ...gatewaySessionRefShape,
+    publicKey: sshPublicKeySchema,
+    hashAlg: z.enum(["sha256", "sha512"]).nullable(),
+    payload: base64Schema(8192),
   })
   .strict();
-export type SshGatewayRecheckResponse = z.infer<
-  typeof sshGatewayRecheckResponseSchema
+export type SshGatewaySignRequest = z.infer<typeof sshGatewaySignRequestSchema>;
+
+export const sshGatewaySignResponseSchema = z
+  .object({
+    signature: base64Schema(512),
+  })
+  .strict();
+export type SshGatewaySignResponse = z.infer<
+  typeof sshGatewaySignResponseSchema
 >;
 
 // --- Engine primitives ---
@@ -455,6 +532,11 @@ export interface SshOpenSessionOptions {
 
 export interface SshSession {
   exec(command: string, options?: SshExecOptions): Promise<SshExecResult>;
+  /**
+   * Optional streaming exec for long-running readers (the `/proc` sampler,
+   * `journalctl -f`). Callers fall back to repeated `exec` when absent.
+   */
+  execStream?(command: string): Promise<SshExecStream>;
   openPty(cols: number, rows: number): Promise<SshPtyChannel>;
   /** The raw `sftp` subsystem channel, running as the login user. */
   openSftp(): Promise<SshChannel>;
@@ -480,6 +562,10 @@ export interface SshChannel {
   readable: ReadableStream<Uint8Array>;
   writable: WritableStream<Uint8Array>;
   close(): Promise<void>;
+}
+
+export interface SshExecStream extends SshChannel {
+  exited: Promise<{ exitCode: number | null; exitSignal: string | null }>;
 }
 
 export interface SshPtyChannel extends SshChannel {

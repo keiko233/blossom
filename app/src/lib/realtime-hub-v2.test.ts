@@ -1,6 +1,7 @@
 import { parseAgentWsFrame } from "@blossom/contracts/agent-ws";
 import {
   AGENT_WS_V2_SUBPROTOCOL,
+  AGENT_WS_V2_SSH_TUNNEL_CAPABILITY,
   createAgentWsV2Frame,
   encodeAgentWsV2Frame,
   parseAgentWsV2Frame,
@@ -350,6 +351,49 @@ describe("NitroRealtimeHub v2 sessions", () => {
         agentSessionId: "session-old",
       }),
     );
+  });
+
+  it("sends tunnel.request only to a welcomed agent that advertises the capability", async () => {
+    const { hub } = makeHub();
+    const hooks = await acceptV2(hub);
+    const peer = makePeer("tunnel");
+    await hooks.open(peer);
+    await hooks.message(
+      peer,
+      agentFrame("hello", {
+        agentVersion: "0.4.0",
+        agentBuildId: "build-1",
+        capabilities: [],
+        applied: null,
+        certificateDeployments: [],
+      }),
+    );
+
+    const request = {
+      tunnelId: "tun_1",
+      targetHost: "10.0.0.5",
+      targetPort: 22,
+      tunnelToken: "tk_0123456789abcdef",
+    };
+    expect(await hub.sendTunnelRequest("srv-1", request)).toBe(false);
+    expect(sentTypes(peer)).toEqual(["welcome"]);
+
+    const capable = makePeer("tunnel-capable");
+    const capableHooks = await acceptV2(hub);
+    await capableHooks.open(capable);
+    await capableHooks.message(
+      capable,
+      agentFrame("hello", {
+        agentVersion: "0.4.0",
+        agentBuildId: "build-1",
+        capabilities: [AGENT_WS_V2_SSH_TUNNEL_CAPABILITY],
+        applied: null,
+        certificateDeployments: [],
+      }),
+    );
+
+    expect(await hub.sendTunnelRequest("srv-1", request)).toBe(true);
+    expect(sentTypes(capable)).toEqual(["welcome", "tunnel.request"]);
   });
 
   it("keeps v1 frames off v2 sessions", async () => {
