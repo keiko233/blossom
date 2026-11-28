@@ -127,18 +127,27 @@ function RouteComponent(): React.ReactElement {
       cell: (info) => {
         const group = info.row.original;
         return (
-          <div className="flex flex-col gap-0.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <span className="font-medium">{group.name}</span>
             {group.remark ? (
-              <span className="text-xs text-muted-foreground">
+              <span className="truncate text-xs text-muted-foreground">
                 {group.remark}
               </span>
             ) : null}
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+              <span>
+                {m.admin_proxies_groups_col_nodes()} {group.nodeCount}
+              </span>
+              <span>
+                {m.admin_proxies_groups_col_plans()} {group.planCount}
+              </span>
+            </div>
           </div>
         );
       },
     }),
     columnHelper.accessor("nodeCount", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_proxies_groups_col_nodes(),
       cell: (info) => (
         <div className="flex items-center gap-2">
@@ -152,6 +161,7 @@ function RouteComponent(): React.ReactElement {
       ),
     }),
     columnHelper.accessor("planCount", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_proxies_groups_col_plans(),
       cell: (info) => (
         <div className="flex items-center gap-2">
@@ -165,6 +175,7 @@ function RouteComponent(): React.ReactElement {
       ),
     }),
     columnHelper.accessor("createdAt", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_proxies_groups_col_created(),
       cell: (info) => (
         <span className="text-muted-foreground">
@@ -241,7 +252,16 @@ function RouteComponent(): React.ReactElement {
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
-                    <TableHead key={header.id}>
+                    <TableHead
+                      className={
+                        (
+                          header.column.columnDef.meta as
+                            | { className?: string }
+                            | undefined
+                        )?.className
+                      }
+                      key={header.id}
+                    >
                       {header.isPlaceholder
                         ? null
                         : flexRender(
@@ -257,7 +277,16 @@ function RouteComponent(): React.ReactElement {
               {table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell
+                      className={
+                        (
+                          cell.column.columnDef.meta as
+                            | { className?: string }
+                            | undefined
+                        )?.className
+                      }
+                      key={cell.id}
+                    >
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext(),

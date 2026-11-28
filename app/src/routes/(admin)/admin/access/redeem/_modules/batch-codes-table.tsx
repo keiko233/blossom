@@ -116,7 +116,9 @@ export function BatchCodesTable({
                 <TableHead>{m.admin_redeem_codes_col_prefix()}</TableHead>
                 <TableHead>{m.admin_redeem_codes_col_uses()}</TableHead>
                 <TableHead>{m.admin_redeem_codes_col_status()}</TableHead>
-                <TableHead>{m.admin_redeem_codes_col_created()}</TableHead>
+                <TableHead className="hidden md:table-cell">
+                  {m.admin_redeem_codes_col_created()}
+                </TableHead>
                 <TableHead>
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -158,7 +160,7 @@ export function BatchCodesTable({
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
+                  <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
                     {formatDateTime(code.createdAt)}
                   </TableCell>
                   <TableCell className="text-right">

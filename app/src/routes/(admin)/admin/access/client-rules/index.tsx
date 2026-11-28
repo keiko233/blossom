@@ -202,13 +202,26 @@ function RouteComponent(): React.ReactElement {
   const columns = [
     columnHelper.accessor("name", {
       header: () => m.admin_rules_col_name(),
-      cell: (info) => <span className="font-medium">{info.getValue()}</span>,
+      cell: (info) => {
+        const rule = info.row.original;
+        return (
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-medium">{rule.name}</span>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+              <span>{MATCH_TYPE_LABELS[rule.matchType]()}</span>
+              <span>{SCOPE_LABELS[rule.scope]()}</span>
+            </div>
+          </div>
+        );
+      },
     }),
     columnHelper.accessor("matchType", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_rules_col_match(),
       cell: (info) => MATCH_TYPE_LABELS[info.getValue()](),
     }),
     columnHelper.accessor("values", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_rules_col_values(),
       cell: (info) => <ValuesCell values={info.getValue()} />,
     }),
@@ -221,6 +234,7 @@ function RouteComponent(): React.ReactElement {
       ),
     }),
     columnHelper.accessor("scope", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_rules_col_scope(),
       cell: (info) => (
         <Badge variant="outline">{SCOPE_LABELS[info.getValue()]()}</Badge>
@@ -368,7 +382,16 @@ function RouteComponent(): React.ReactElement {
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
-                    <TableHead key={header.id}>
+                    <TableHead
+                      className={
+                        (
+                          header.column.columnDef.meta as
+                            | { className?: string }
+                            | undefined
+                        )?.className
+                      }
+                      key={header.id}
+                    >
                       {header.isPlaceholder
                         ? null
                         : flexRender(
@@ -387,7 +410,16 @@ function RouteComponent(): React.ReactElement {
                   className={row.original.enabled ? undefined : "opacity-60"}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell
+                      className={
+                        (
+                          cell.column.columnDef.meta as
+                            | { className?: string }
+                            | undefined
+                        )?.className
+                      }
+                      key={cell.id}
+                    >
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext(),

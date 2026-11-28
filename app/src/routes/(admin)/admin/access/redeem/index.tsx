@@ -223,21 +223,41 @@ function RouteComponent(): React.ReactElement {
   const columns = [
     columnHelper.accessor("name", {
       header: () => sortHeader("name", m.admin_redeem_col_name()),
-      cell: (info) => (
-        <Link
-          className="font-medium hover:underline"
-          params={{ batchId: info.row.original.id }}
-          to="/admin/access/redeem/$batchId"
-        >
-          {info.getValue()}
-        </Link>
-      ),
+      cell: (info) => {
+        const batch = info.row.original;
+        return (
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <Link
+              className="font-medium hover:underline"
+              params={{ batchId: batch.id }}
+              to="/admin/access/redeem/$batchId"
+            >
+              {batch.name}
+            </Link>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+              <span className="min-w-0 truncate">{batch.planName}</span>
+              <RedeemStatusBadge status={batch.status} />
+              <span className="tabular-nums">
+                {batch.redeemed} /{" "}
+                {totalRedeemUses(batch.codeCount, batch.maxRedemptionsPerCode)}
+              </span>
+              <span className="tabular-nums">
+                {batch.expiresAt
+                  ? formatDateTime(batch.expiresAt)
+                  : m.admin_redeem_never()}
+              </span>
+            </div>
+          </div>
+        );
+      },
     }),
     columnHelper.accessor("planName", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_redeem_col_plan(),
       cell: (info) => info.getValue(),
     }),
     columnHelper.accessor("mode", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_redeem_col_mode(),
       cell: (info) => (
         <Badge variant="outline">{MODE_LABELS[info.getValue()]()}</Badge>
@@ -245,6 +265,7 @@ function RouteComponent(): React.ReactElement {
     }),
     columnHelper.display({
       id: "duration",
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_redeem_col_duration(),
       cell: (info) => (
         <span className="text-xs text-muted-foreground">
@@ -256,11 +277,13 @@ function RouteComponent(): React.ReactElement {
       ),
     }),
     columnHelper.accessor("codeCount", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_redeem_col_codes(),
       cell: (info) => info.getValue(),
     }),
     columnHelper.display({
       id: "uses",
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_redeem_col_uses(),
       cell: (info) => {
         const batch = info.row.original;
@@ -273,6 +296,7 @@ function RouteComponent(): React.ReactElement {
       },
     }),
     columnHelper.accessor("expiresAt", {
+      meta: { className: "hidden md:table-cell" },
       header: () => sortHeader("expiresAt", m.admin_redeem_col_expires()),
       cell: (info) => (
         <span className="text-xs text-muted-foreground">
@@ -283,10 +307,12 @@ function RouteComponent(): React.ReactElement {
       ),
     }),
     columnHelper.accessor("status", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_redeem_col_status(),
       cell: (info) => <RedeemStatusBadge status={info.getValue()} />,
     }),
     columnHelper.accessor("createdByName", {
+      meta: { className: "hidden md:table-cell" },
       header: () => m.admin_redeem_col_created_by(),
       cell: (info) => (
         <span className="text-xs text-muted-foreground">
@@ -295,6 +321,7 @@ function RouteComponent(): React.ReactElement {
       ),
     }),
     columnHelper.accessor("createdAt", {
+      meta: { className: "hidden md:table-cell" },
       header: () => sortHeader("createdAt", m.admin_redeem_col_created()),
       cell: (info) => (
         <span className="text-xs text-muted-foreground">
@@ -392,7 +419,16 @@ function RouteComponent(): React.ReactElement {
                 {table.getHeaderGroups().map((headerGroup) => (
                   <TableRow key={headerGroup.id}>
                     {headerGroup.headers.map((header) => (
-                      <TableHead key={header.id}>
+                      <TableHead
+                        className={
+                          (
+                            header.column.columnDef.meta as
+                              | { className?: string }
+                              | undefined
+                          )?.className
+                        }
+                        key={header.id}
+                      >
                         {header.isPlaceholder
                           ? null
                           : flexRender(
@@ -408,7 +444,16 @@ function RouteComponent(): React.ReactElement {
                 {table.getRowModel().rows.map((row) => (
                   <TableRow key={row.id}>
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
+                      <TableCell
+                        className={
+                          (
+                            cell.column.columnDef.meta as
+                              | { className?: string }
+                              | undefined
+                          )?.className
+                        }
+                        key={cell.id}
+                      >
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext(),

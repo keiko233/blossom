@@ -167,16 +167,16 @@ export function TopologyList({
             <TableHead>
               {m.admin_networking_topology_wb_column_server()}
             </TableHead>
-            <TableHead>
+            <TableHead className="hidden md:table-cell">
               {m.admin_networking_topology_wb_column_state()}
             </TableHead>
-            <TableHead className="text-end">
+            <TableHead className="hidden text-end md:table-cell">
               {m.admin_networking_topology_wb_column_outgoing()}
             </TableHead>
-            <TableHead className="text-end">
+            <TableHead className="hidden text-end md:table-cell">
               {m.admin_networking_topology_wb_column_incoming()}
             </TableHead>
-            <TableHead>
+            <TableHead className="hidden md:table-cell">
               {m.admin_networking_topology_wb_column_phase()}
             </TableHead>
             <TableHead>
@@ -193,21 +193,28 @@ export function TopologyList({
           {list.servers.map((server) => (
             <Fragment key={server.id}>
               <TableRow {...itemProps({ kind: "server", id: server.id })}>
-                <TableCell className="max-w-64 truncate font-medium">
-                  {server.name}
+                <TableCell className="max-w-64">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate font-medium">{server.name}</span>
+                    <span className="text-xs font-normal text-muted-foreground md:hidden">
+                      {server.enabled
+                        ? m.admin_networking_topology_enabled()
+                        : m.admin_networking_topology_server_disabled()}
+                    </span>
+                  </div>
                 </TableCell>
-                <TableCell>
+                <TableCell className="hidden md:table-cell">
                   {server.enabled
                     ? m.admin_networking_topology_enabled()
                     : m.admin_networking_topology_server_disabled()}
                 </TableCell>
-                <TableCell className="text-end tabular-nums">
+                <TableCell className="hidden text-end tabular-nums md:table-cell">
                   {server.outgoing.length}
                 </TableCell>
-                <TableCell className="text-end tabular-nums">
+                <TableCell className="hidden text-end tabular-nums md:table-cell">
                   {server.incoming.length}
                 </TableCell>
-                <TableCell>
+                <TableCell className="hidden md:table-cell">
                   {summarize(
                     [...server.outgoing, ...server.incoming].map(
                       (link) => link.phase,
@@ -230,21 +237,36 @@ export function TopologyList({
                   key={link.id}
                   {...itemProps({ kind: "link", id: link.id })}
                 >
-                  <TableCell className="ps-6">
-                    <span aria-hidden className="me-1.5">
-                      →
-                    </span>
-                    <span className="font-mono text-xs">
-                      {link.peerServerName}
-                    </span>
-                    <span className="ms-1.5 text-xs">· {link.inboundName}</span>
+                  <TableCell className="ps-6 max-md:whitespace-normal">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex min-w-0 items-center">
+                        <span aria-hidden className="me-1.5">
+                          →
+                        </span>
+                        <span className="min-w-0 truncate font-mono text-xs">
+                          {link.peerServerName}
+                        </span>
+                        <span className="ms-1.5 min-w-0 truncate text-xs">
+                          · {link.inboundName}
+                        </span>
+                      </div>
+                      <span className="font-mono text-xs text-muted-foreground md:hidden">
+                        {link.protocol}
+                      </span>
+                    </div>
                   </TableCell>
-                  <TableCell className="font-mono text-xs">
+                  <TableCell className="hidden font-mono text-xs md:table-cell">
                     {link.protocol}
                   </TableCell>
-                  <TableCell className="text-end tabular-nums">—</TableCell>
-                  <TableCell className="text-end tabular-nums">—</TableCell>
-                  <TableCell>{PHASE_LABEL[link.phase]()}</TableCell>
+                  <TableCell className="hidden text-end tabular-nums md:table-cell">
+                    —
+                  </TableCell>
+                  <TableCell className="hidden text-end tabular-nums md:table-cell">
+                    —
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {PHASE_LABEL[link.phase]()}
+                  </TableCell>
                   <TableCell>{HEALTH_LABEL[link.health]()}</TableCell>
                 </TableRow>
               ))}

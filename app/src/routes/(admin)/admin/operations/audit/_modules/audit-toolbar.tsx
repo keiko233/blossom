@@ -63,7 +63,7 @@ export function AuditToolbar({
   ];
 
   return (
-    <div className="flex flex-1 flex-wrap items-center gap-2 overflow-x-auto">
+    <div className="flex max-w-full flex-1 [scrollbar-width:none] flex-wrap items-center gap-2 overflow-x-auto [&::-webkit-scrollbar]:hidden">
       <DebouncedSearchInput
         key={`actor-${searchResetToken}`}
         defaultValue={search.actor ?? ""}

@@ -318,23 +318,34 @@ function RouteComponent(): React.ReactElement {
                   <TableBody>
                     {data.links.map((link) => (
                       <TableRow data-slot="networking-link-row" key={link.id}>
-                        <TableCell>
-                          <span className="inline-flex min-w-0 items-center gap-1.5">
-                            <Link2Icon
-                              aria-hidden
-                              className="size-4 shrink-0 text-muted-foreground"
-                            />
-                            <span className="min-w-0 truncate text-sm font-medium">
-                              {link.sourceServerName}
+                        <TableCell className="max-md:whitespace-normal">
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <span className="inline-flex min-w-0 items-center gap-1.5">
+                              <Link2Icon
+                                aria-hidden
+                                className="size-4 shrink-0 text-muted-foreground"
+                              />
+                              <span className="min-w-0 truncate text-sm font-medium">
+                                {link.sourceServerName}
+                              </span>
+                              <ArrowRightIcon
+                                aria-hidden
+                                className="size-3.5 shrink-0 text-muted-foreground"
+                              />
+                              <span className="min-w-0 truncate text-sm font-medium">
+                                {link.destinationServerName}
+                              </span>
                             </span>
-                            <ArrowRightIcon
-                              aria-hidden
-                              className="size-3.5 shrink-0 text-muted-foreground"
-                            />
-                            <span className="min-w-0 truncate text-sm font-medium">
-                              {link.destinationServerName}
-                            </span>
-                          </span>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+                              <Badge variant="outline">{link.protocol}</Badge>
+                              <LinkPhaseCell phase={link.phase} />
+                              <span className="min-w-0 truncate">
+                                {m.admin_networking_links_inbound({
+                                  inbound: link.destinationInboundName,
+                                })}
+                              </span>
+                            </div>
+                          </div>
                         </TableCell>
                         <TableCell className="hidden md:table-cell">
                           <Badge variant="outline">{link.protocol}</Badge>
@@ -342,10 +353,10 @@ function RouteComponent(): React.ReactElement {
                         <TableCell className="hidden md:table-cell">
                           <LinkPhaseCell phase={link.phase} />
                         </TableCell>
-                        <TableCell className="hidden lg:table-cell">
+                        <TableCell>
                           <LinkHealthCell health={link.health} />
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="hidden lg:table-cell">
                           <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
                             <span className="truncate">
                               {m.admin_networking_links_inbound({
