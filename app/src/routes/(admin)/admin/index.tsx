@@ -7,9 +7,6 @@ import {
   PageHeader,
   PageHeaderActions,
   PageHeaderTitle,
-  SectionActions,
-  SectionHeader,
-  SectionTitle,
 } from "@/components/app-shell/page-header";
 import {
   StatStripSkeleton,
@@ -21,6 +18,14 @@ import { SubscriptionQuotaUsage } from "@/components/subscriptions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardFooter,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Empty,
   EmptyDescription,
@@ -207,25 +212,41 @@ function DashboardSkeleton() {
       <StatStripSkeleton items={5} />
       <div className={dashboardGridClassName}>
         <div className="flex min-w-0 flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-5 w-48" />
-            <TableSkeleton columns={4} rows={5} />
-          </div>
+          <Card className="min-w-0 overflow-hidden">
+            <CardHeader className="border-b py-4">
+              <Skeleton className="h-4 w-40" />
+            </CardHeader>
+            <CardPanel className="p-0">
+              <TableSkeleton columns={4} rows={5} />
+            </CardPanel>
+          </Card>
           <div className="grid gap-6 2xl:grid-cols-2">
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-5 w-40" />
-              <TableSkeleton columns={3} rows={4} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-5 w-40" />
-              <TableSkeleton columns={3} rows={4} />
-            </div>
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="border-b py-4">
+                <Skeleton className="h-4 w-36" />
+              </CardHeader>
+              <CardPanel className="p-0">
+                <TableSkeleton columns={3} rows={4} />
+              </CardPanel>
+            </Card>
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="border-b py-4">
+                <Skeleton className="h-4 w-36" />
+              </CardHeader>
+              <CardPanel className="p-0">
+                <TableSkeleton columns={3} rows={4} />
+              </CardPanel>
+            </Card>
           </div>
         </div>
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-5 w-40" />
-          <SidebarActivitySkeleton />
-        </div>
+        <Card className="min-w-0">
+          <CardHeader className="border-b py-4">
+            <Skeleton className="h-4 w-36" />
+          </CardHeader>
+          <CardPanel className="py-2">
+            <SidebarActivitySkeleton />
+          </CardPanel>
+        </Card>
       </div>
     </PageContent>
   );
@@ -254,10 +275,12 @@ function ServersAttentionSection({
   total: number;
 }) {
   return (
-    <section className="flex min-w-0 flex-col">
-      <SectionHeader className="border-b pb-2">
-        <SectionTitle>{m.admin_overview_servers_title()}</SectionTitle>
-        <SectionActions>
+    <Card className="min-w-0 overflow-hidden" render={<section />}>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.admin_overview_servers_title()}
+        </CardTitle>
+        <CardAction className="self-center">
           <Button
             size="sm"
             variant="ghost"
@@ -265,11 +288,11 @@ function ServersAttentionSection({
           >
             {m.admin_overview_servers_view_all()}
           </Button>
-        </SectionActions>
-      </SectionHeader>
+        </CardAction>
+      </CardHeader>
 
       {items.length === 0 ? (
-        <div className="border-b py-8">
+        <CardPanel className="py-8">
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -287,84 +310,86 @@ function ServersAttentionSection({
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
-        </div>
+        </CardPanel>
       ) : (
         <>
-          <Table variant="pane">
-            <TableHeader className="top-(--page-header-h)!">
-              <TableRow>
-                <TableHead>{m.admin_page_dashboard_col_server()}</TableHead>
-                <TableHead>{m.admin_page_dashboard_col_status()}</TableHead>
-                <TableHead className="hidden md:table-cell">
-                  {m.admin_page_dashboard_col_last_error()}
-                </TableHead>
-                <TableHead className="w-12">
-                  <span className="sr-only">
-                    {m.admin_page_dashboard_open()}
-                  </span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell className="max-md:whitespace-normal">
-                    <div className="flex min-w-0 flex-col">
-                      <Link
-                        className="font-medium hover:underline"
-                        params={{ serverId: item.id }}
-                        to="/admin/servers/$serverId/overview"
-                      >
-                        {item.name}
-                      </Link>
+          <CardPanel className="p-0">
+            <Table className="[&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{m.admin_page_dashboard_col_server()}</TableHead>
+                  <TableHead>{m.admin_page_dashboard_col_status()}</TableHead>
+                  <TableHead className="hidden md:table-cell">
+                    {m.admin_page_dashboard_col_last_error()}
+                  </TableHead>
+                  <TableHead className="w-12">
+                    <span className="sr-only">
+                      {m.admin_page_dashboard_open()}
+                    </span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="max-md:whitespace-normal">
+                      <div className="flex min-w-0 flex-col">
+                        <Link
+                          className="font-medium hover:underline"
+                          params={{ serverId: item.id }}
+                          to="/admin/servers/$serverId/overview"
+                        >
+                          {item.name}
+                        </Link>
+                        {item.lastErrorMessage ? (
+                          <span
+                            className="mt-0.5 block truncate text-xs text-destructive md:hidden"
+                            title={item.lastErrorMessage}
+                          >
+                            {item.lastErrorMessage}
+                          </span>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <ServerHealth item={item} />
+                    </TableCell>
+                    <TableCell className="hidden max-w-72 md:table-cell">
                       {item.lastErrorMessage ? (
                         <span
-                          className="mt-0.5 block truncate text-xs text-destructive md:hidden"
+                          className="block truncate text-xs text-destructive"
                           title={item.lastErrorMessage}
                         >
                           {item.lastErrorMessage}
                         </span>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <ServerHealth item={item} />
-                  </TableCell>
-                  <TableCell className="hidden max-w-72 md:table-cell">
-                    {item.lastErrorMessage ? (
-                      <span
-                        className="block truncate text-xs text-destructive"
-                        title={item.lastErrorMessage}
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-end">
+                      <Button
+                        aria-label={m.admin_page_dashboard_open()}
+                        size="icon-xs"
+                        variant="ghost"
+                        render={
+                          <Link
+                            params={{ serverId: item.id }}
+                            to="/admin/servers/$serverId/overview"
+                          />
+                        }
                       >
-                        {item.lastErrorMessage}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-end">
-                    <Button
-                      aria-label={m.admin_page_dashboard_open()}
-                      size="icon-xs"
-                      variant="ghost"
-                      render={
-                        <Link
-                          params={{ serverId: item.id }}
-                          to="/admin/servers/$serverId/overview"
-                        />
-                      }
-                    >
-                      <span aria-hidden="true">→</span>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                        <span aria-hidden="true">→</span>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardPanel>
           <TruncationNote shown={items.length} total={total} />
         </>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -414,82 +439,84 @@ function SubscriptionSection({
   total: number;
 }) {
   return (
-    <section className="flex min-w-0 flex-col">
-      <SectionHeader className="border-b pb-2">
-        <SectionTitle>{title}</SectionTitle>
-      </SectionHeader>
+    <Card className="min-w-0 overflow-hidden" render={<section />}>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">{title}</CardTitle>
+      </CardHeader>
 
       {items.length === 0 ? (
-        <div className="border-b py-8">
+        <CardPanel className="py-8">
           <Empty>
             <EmptyHeader>
               <EmptyTitle>{emptyLabel}</EmptyTitle>
             </EmptyHeader>
           </Empty>
-        </div>
+        </CardPanel>
       ) : (
         <>
-          <Table variant="pane">
-            <TableHeader className="top-(--page-header-h)!">
-              <TableRow>
-                <TableHead>{m.admin_page_dashboard_col_user()}</TableHead>
-                <TableHead className="hidden md:table-cell">
-                  {m.admin_page_dashboard_col_plan()}
-                </TableHead>
-                <TableHead className="hidden md:table-cell">
-                  {m.admin_page_dashboard_col_quota()}
-                </TableHead>
-                <TableHead className="hidden md:table-cell">
-                  {m.admin_page_dashboard_col_expires()}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell className="max-md:whitespace-normal">
-                    <div className="flex min-w-0 flex-col">
-                      <Link
-                        className="flex min-w-0 flex-col hover:underline"
-                        params={{ userId: item.userId }}
-                        to="/admin/access/users/$userId"
-                      >
-                        <span className="truncate font-medium">
-                          {item.userName}
-                        </span>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {item.userEmail}
-                        </span>
-                      </Link>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
-                        <span className="truncate">{item.planName}</span>
-                        <span className="tabular-nums">
-                          {formatDate(item.expiresAt)}
-                        </span>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    {item.planName}
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    <SubscriptionQuotaUsage
-                      trafficQuotaBytes={item.trafficQuotaBytes}
-                      trafficUsedBytes={item.trafficUsedBytes}
-                      size="sm"
-                    />
-                  </TableCell>
-                  <TableCell className="hidden text-xs text-muted-foreground tabular-nums md:table-cell">
-                    {formatDate(item.expiresAt)}
-                  </TableCell>
+          <CardPanel className="p-0">
+            <Table className="[&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{m.admin_page_dashboard_col_user()}</TableHead>
+                  <TableHead className="hidden md:table-cell">
+                    {m.admin_page_dashboard_col_plan()}
+                  </TableHead>
+                  <TableHead className="hidden md:table-cell">
+                    {m.admin_page_dashboard_col_quota()}
+                  </TableHead>
+                  <TableHead className="hidden md:table-cell">
+                    {m.admin_page_dashboard_col_expires()}
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="max-md:whitespace-normal">
+                      <div className="flex min-w-0 flex-col">
+                        <Link
+                          className="flex min-w-0 flex-col hover:underline"
+                          params={{ userId: item.userId }}
+                          to="/admin/access/users/$userId"
+                        >
+                          <span className="truncate font-medium">
+                            {item.userName}
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {item.userEmail}
+                          </span>
+                        </Link>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+                          <span className="truncate">{item.planName}</span>
+                          <span className="tabular-nums">
+                            {formatDate(item.expiresAt)}
+                          </span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {item.planName}
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      <SubscriptionQuotaUsage
+                        trafficQuotaBytes={item.trafficQuotaBytes}
+                        trafficUsedBytes={item.trafficUsedBytes}
+                        size="sm"
+                      />
+                    </TableCell>
+                    <TableCell className="hidden text-xs text-muted-foreground tabular-nums md:table-cell">
+                      {formatDate(item.expiresAt)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardPanel>
           <TruncationNote shown={items.length} total={total} />
         </>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -503,10 +530,12 @@ function RecentActivityPanel() {
   });
 
   return (
-    <section className="flex min-w-0 flex-col">
-      <SectionHeader className="border-b pb-2">
-        <SectionTitle>{m.admin_audit_recent_title()}</SectionTitle>
-        <SectionActions>
+    <Card className="min-w-0" render={<section />}>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.admin_audit_recent_title()}
+        </CardTitle>
+        <CardAction className="self-center">
           <Button
             size="sm"
             variant="ghost"
@@ -514,15 +543,19 @@ function RecentActivityPanel() {
           >
             {m.admin_audit_recent_view_all()}
           </Button>
-        </SectionActions>
-      </SectionHeader>
+        </CardAction>
+      </CardHeader>
 
       {isPending ? (
-        <SidebarActivitySkeleton />
+        <CardPanel className="py-2">
+          <SidebarActivitySkeleton />
+        </CardPanel>
       ) : data && data.rows.length > 0 ? (
-        <AuditActivityList entries={data.rows} />
+        <CardPanel className="py-2">
+          <AuditActivityList entries={data.rows} />
+        </CardPanel>
       ) : (
-        <div className="border-b py-8">
+        <CardPanel className="py-8">
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -531,9 +564,9 @@ function RecentActivityPanel() {
               <EmptyTitle>{m.admin_audit_recent_empty()}</EmptyTitle>
             </EmptyHeader>
           </Empty>
-        </div>
+        </CardPanel>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -541,8 +574,8 @@ function RecentActivityPanel() {
 function TruncationNote({ shown, total }: { shown: number; total: number }) {
   if (total <= shown || shown < OVERVIEW_LIST_LIMIT) return null;
   return (
-    <p className="border-b px-4 py-2 text-xs text-muted-foreground lg:px-6">
+    <CardFooter className="border-t py-3 text-xs text-muted-foreground">
       {m.admin_overview_list_truncated({ shown, total })}
-    </p>
+    </CardFooter>
   );
 }

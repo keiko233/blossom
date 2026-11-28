@@ -7,6 +7,13 @@ import { useMemo } from "react";
 import { ChartSkeleton } from "@/components/app-shell/skeletons";
 import { TrafficChart } from "@/components/charts/traffic-chart";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import { formatBytes } from "@/lib/format";
 import { presetToRange } from "@/lib/traffic-analytics";
 import { m } from "@/paraglide/messages";
@@ -48,33 +55,35 @@ export function TrafficTrend({
   );
 
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <h2 className="font-heading text-base font-semibold">
+    <Card render={<section data-slot="traffic-trend" />}>
+      <CardHeader className="border-b py-4">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <CardTitle className="text-sm font-semibold">
             {m.admin_traffic_trend_title()}
-          </h2>
+          </CardTitle>
           {total === undefined ? null : (
-            <span className="text-sm text-muted-foreground tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {formatBytes(total)}
             </span>
           )}
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          render={
-            <Link
-              search={{ server: serverId, user: userId }}
-              to="/admin/operations/traffic"
-            />
-          }
-        >
-          <ChartColumnIcon />
-          {m.admin_traffic_view_in_analytics()}
-        </Button>
-      </div>
-      <div>
+        <CardAction className="self-center">
+          <Button
+            size="sm"
+            variant="outline"
+            render={
+              <Link
+                search={{ server: serverId, user: userId }}
+                to="/admin/operations/traffic"
+              />
+            }
+          >
+            <ChartColumnIcon />
+            {m.admin_traffic_view_in_analytics()}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardPanel>
         {isPending ? (
           <ChartSkeleton />
         ) : isError || !data ? (
@@ -88,7 +97,7 @@ export function TrafficTrend({
             height={176}
           />
         )}
-      </div>
-    </section>
+      </CardPanel>
+    </Card>
   );
 }
