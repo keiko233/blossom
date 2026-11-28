@@ -7,6 +7,7 @@ import UserFill from "~icons/mingcute/user-2-fill";
 import UserSecurityFill from "~icons/mingcute/user-security-fill";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import {
   Menu,
   MenuItem,
@@ -148,9 +149,50 @@ const LogoutMenuItem = () => {
 
 export interface UserProfileMenuProps {
   user: SessionUser;
+  variant?: "sidebar" | "compact";
 }
 
-export function UserProfileMenu({ user }: UserProfileMenuProps) {
+export function UserProfileMenu({
+  user,
+  variant = "sidebar",
+}: UserProfileMenuProps) {
+  const popup = (
+    <MenuPopup align="end">
+      {user.role === "admin" && <RoleMenu />}
+
+      <ThemeMenu />
+      <LanguageMenu />
+
+      <MenuSeparator />
+
+      <LogoutMenuItem />
+    </MenuPopup>
+  );
+
+  if (variant === "compact") {
+    return (
+      <Menu>
+        <MenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={m.component_user_profile_menu_label()}
+              className="shrink-0 rounded-full"
+            />
+          }
+        >
+          <Avatar className="size-7">
+            <AvatarImage alt={user.name} src={user?.image || undefined} />
+            <AvatarFallback>{user.name}</AvatarFallback>
+          </Avatar>
+        </MenuTrigger>
+
+        {popup}
+      </Menu>
+    );
+  }
+
   return (
     <Menu>
       <MenuTrigger
@@ -175,16 +217,7 @@ export function UserProfileMenu({ user }: UserProfileMenuProps) {
         <MenuLine className="ml-auto" />
       </MenuTrigger>
 
-      <MenuPopup align="end">
-        {user.role === "admin" && <RoleMenu />}
-
-        <ThemeMenu />
-        <LanguageMenu />
-
-        <MenuSeparator />
-
-        <LogoutMenuItem />
-      </MenuPopup>
+      {popup}
     </Menu>
   );
 }

@@ -1,11 +1,4 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import {
-  ActivityIcon,
-  LayoutDashboardIcon,
-  NetworkIcon,
-  ServerIcon,
-  UsersIcon,
-} from "lucide-react";
 import type { ComponentProps } from "react";
 
 import {
@@ -20,7 +13,8 @@ import {
 import { UserProfileMenu } from "@/components/user-profile-menu";
 import { getAdminWorkspace } from "@/lib/admin-workspace";
 import type { SessionUser } from "@/lib/auth";
-import { m } from "@/paraglide/messages";
+
+import { adminWorkspaceLinks } from "./admin-workspaces";
 
 export interface AdminSidebarProps extends ComponentProps<typeof Sidebar> {
   user: SessionUser;
@@ -35,41 +29,10 @@ export function AdminSidebar({ user, ...props }: AdminSidebarProps) {
   const { pathname } = useLocation();
   const activeWorkspace = getAdminWorkspace(pathname);
 
-  const workspaces = [
-    {
-      id: "overview",
-      label: m.admin_workspace_overview(),
-      href: "/admin",
-      icon: LayoutDashboardIcon,
-    },
-    {
-      id: "servers",
-      label: m.admin_workspace_servers(),
-      href: "/admin/servers",
-      icon: ServerIcon,
-    },
-    {
-      id: "networking",
-      label: m.admin_workspace_networking(),
-      href: "/admin/networking",
-      icon: NetworkIcon,
-    },
-    {
-      id: "access",
-      label: m.admin_workspace_access(),
-      href: "/admin/access",
-      icon: UsersIcon,
-    },
-    {
-      id: "operations",
-      label: m.admin_workspace_operations(),
-      href: "/admin/operations",
-      icon: ActivityIcon,
-    },
-  ] as const;
+  const workspaces = adminWorkspaceLinks();
 
   return (
-    <Sidebar collapsible="icon" mobile="icon" {...props}>
+    <Sidebar collapsible="icon" mobile="hidden" {...props}>
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>

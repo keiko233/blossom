@@ -131,6 +131,32 @@ export function getAdminWorkspace(pathname: string): AdminWorkspaceId | null {
   return ADMIN_WORKSPACE_IDS.find((id) => id === segments[0]) ?? "overview";
 }
 
+function withoutTrailingSlash(pathname: string): string {
+  return pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+}
+
+/**
+ * Whether a workspace section link is current, including nested resource
+ * routes declared with `prefix`.
+ */
+export function isAdminWorkspaceSectionActive(
+  pathname: string,
+  href: string,
+  prefix?: string,
+): boolean {
+  const current = withoutTrailingSlash(pathname);
+  const sectionHref = withoutTrailingSlash(href);
+  if (current === sectionHref) {
+    return true;
+  }
+  if (!prefix) {
+    return false;
+  }
+
+  const sectionPrefix = withoutTrailingSlash(prefix);
+  return current === sectionPrefix || current.startsWith(`${sectionPrefix}/`);
+}
+
 /**
  * Search parameters each canonical page understands, so an old bookmark keeps
  * its filters and pagination without smuggling unrelated or sensitive values

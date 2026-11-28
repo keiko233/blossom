@@ -134,7 +134,7 @@ export function ServerTabBar({
       <nav
         ref={navRef}
         aria-label={m.admin_proxies_servers_workspace_tabs_label()}
-        className="flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto"
+        className="flex min-w-0 flex-1 [scrollbar-width:none] items-stretch gap-0.5 overflow-x-auto [&::-webkit-scrollbar]:hidden"
         onKeyDown={handleKeyDown}
       >
         {TAB_GROUPS.map((group, groupIndex) => (

@@ -10,20 +10,21 @@ Statements are **Established** (the code does this today, checked against the so
 
 ### Established: shell and scroll ownership
 
-- `app/src/routes/(admin)/route.tsx` renders `SidebarProvider className="h-dvh"`, so the shell fills the dynamic viewport. `SidebarInset min-h-0` holds `AppShellHeader` (sticky, `h-16`, `h-12` when the sidebar is in icon mode) and then the `admin-viewport` div (`flex min-h-0 flex-1 flex-col overflow-y-auto md:has-[>[data-slot=workspace]]:overflow-hidden`, `data-scroll-restoration-id="admin-viewport"`).
+- `app/src/routes/(admin)/route.tsx` renders `SidebarProvider className="h-dvh"`, so the shell fills the dynamic viewport. `SidebarInset min-h-0` holds `AppShellHeader` (sticky, `h-16`, `h-12` when the sidebar is in icon mode) and then the `admin-viewport` div (`flex min-h-0 flex-1 flex-col overflow-y-auto pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0 md:has-[>[data-slot=workspace]]:overflow-hidden`, `data-scroll-restoration-id="admin-viewport"`). `AdminSidebar` is the fixed icon rail from `md` up; below `md` it is hidden and the floating `AdminMobileNav` carries the five workspaces above the bottom safe area.
 - `app/src/components/app-shell/workspace.tsx` provides `Workspace` (from `md`: grid `18rem | minmax(0,1fr)`, one row), `WorkspaceSidebar` (own `overflow-y-auto` from `md`), `WorkspacePane`, `WorkspaceTabBar` (`h-11`), `WorkspaceHeader`, `WorkspaceViewport` (from `md`: `flex-1 overflow-y-auto` with `--page-header-h` / `--page-toolbar-h`), and the full-bleed workbench primitives (`WorkbenchViewport`, `WorkbenchBar`, `WorkbenchBody`, `WorkbenchCanvas`, `WorkbenchRail`, `WorkbenchStatusBar`). Below `md` document workspaces stack and scroll with `admin-viewport`.
 - Each page renders at most one `WorkspaceViewport`, because the router resets scroll by selector (`WORKSPACE_SCROLL_TO_TOP_SELECTORS`) on new navigations.
-- `AdminWorkspaceFrame` (Networking, Access, Operations) composes `Workspace`, `AdminWorkspaceSidebar`, `WorkspacePane`, and `WorkspaceViewport`; pages own their own `PageHeader` and `PageContent` chrome explicitly.
-- The Servers workspace (`routes/(admin)/admin/servers/route.tsx` and `$serverId/route.tsx`) mounts `ServerTabBar` at the top of the pane, and each child tab renders its own `WorkspaceViewport` or `WorkbenchViewport`; the Dashboard (`/admin`) renders straight into `admin-viewport`.
+- `AdminWorkspaceFrame` (Networking, Access, Operations) composes `Workspace`, `AdminWorkspaceSidebar`, `WorkspacePane`, and `WorkspaceViewport`; below `md` the sidebar is replaced by a horizontal section strip, and pages own their own `PageHeader` and `PageContent` chrome explicitly.
+- The Servers workspace (`routes/(admin)/admin/servers/route.tsx` and `$serverId/route.tsx`) mounts `ServerTabBar` at the top of the pane, and each child tab renders its own `WorkspaceViewport` or `WorkbenchViewport`. Below `md` the index shows `ServerSidebar` directly; a selected server shows the pane full-width with a back link and an inline server switcher. The Dashboard (`/admin`) renders straight into `admin-viewport`.
 
 Exactly one element owns vertical scrolling at any point on screen, and everything above it is fixed.
 
 ```text
 window                      never scrolls                          (h-dvh shell)
 └─ SidebarProvider          h-dvh, overflow-hidden
-   ├─ AdminSidebar          icon rail, fixed
+   ├─ AdminSidebar          md+ icon rail, fixed
+   ├─ AdminMobileNav        <md floating capsule, above safe area
    └─ SidebarInset          min-h-0 flex-col
-      ├─ AppShellHeader     h-12/h-16 sticky, breadcrumb only
+      ├─ AppShellHeader     h-12/h-16 sticky, breadcrumb + mobile account
       └─ admin-viewport     scrolls ONLY for non-workspace routes and below `md`
          └─ Workspace       md:grid  [18rem sidebar | pane]
             ├─ WorkspaceSidebar   own scroll (a column, not nested)
@@ -74,7 +75,7 @@ Breakpoints: Tailwind defaults (`md` 768, `lg` 1024, `xl` 1280, `2xl` 1536) plus
 | R4 Form + section nav      | Settings, plan/group/node editors             | Below `xl`: one column, `max-w-3xl`. From `xl`: `grid-cols-[12rem_minmax(0,44rem)]` with a sticky in-page section list on the left. Never leave a 3xl-wide void to the right of a single narrow column without a purpose. |
 | R5 Workbench               | Terminal, Logs, Topology                      | Top bar, canvas, status bar; optional split (`xl:grid-cols-[minmax(0,1fr)_22rem]` or a bottom panel).                                                                                                                     |
 
-Below `md` every recipe collapses to one column inside the single `admin-viewport` scroller; workbench panes keep their own bars but stack their side panes as a `Sheet` or bottom panel.
+Below `md` every recipe collapses to one column inside the single `admin-viewport` scroller; workbench panes keep their own bars but stack their side panes as a `Sheet` or bottom panel, and `--workbench-mobile-h` reserves room for the floating navbar and safe area.
 
 ## 3. Surfaces, density and typography
 
@@ -133,7 +134,7 @@ Document panes use explicit chrome components in `app/src/components/app-shell/p
 
 Rules:
 
-- `AdminWorkspaceFrame` stops injecting sticky CSS. It only composes `Workspace` + sidebar + `WorkspacePane` + `WorkspaceViewport`.
+- `AdminWorkspaceFrame` stops injecting sticky CSS. It only composes `Workspace` + desktop sidebar + mobile section strip + `WorkspacePane` + `WorkspaceViewport`.
 - Back-navigation form pages put the back button, title and Save/Cancel actions in `PageHeader`/`PageHeaderActions` (no second sticky bar). A sticky footer is allowed only for a dirty-form action bar and uses `sticky bottom-0 border-t bg-background`.
 - Descriptions are one short line or a tooltip, not a paragraph (section 6).
 - The Dashboard and any other non-workspace route use the same `PageHeader` as a direct child of `admin-viewport`.
