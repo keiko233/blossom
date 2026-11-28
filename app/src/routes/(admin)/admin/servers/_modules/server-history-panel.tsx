@@ -10,6 +10,14 @@ import {
   type MetricLineSeries,
 } from "@/components/charts/metric-line-chart";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import { niceByteTicks } from "@/lib/chart-math";
 import { formatBytes } from "@/lib/format";
 import {
@@ -151,119 +159,120 @@ export function ServerHistoryPanel({
           });
 
   return (
-    <section
-      data-slot="server-history-panel"
-      className="flex min-w-0 flex-col gap-4"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 className="font-medium">{m.server_history_title()}</h2>
-          <p className="text-xs text-muted-foreground">{summary}</p>
-        </div>
-        <div
-          aria-label={m.server_history_range_label()}
-          className="flex flex-wrap gap-1"
-          role="group"
-        >
-          {SERVER_METRIC_RANGES.map((value) => (
-            <Button
-              aria-pressed={range === value}
-              key={value}
-              size="sm"
-              variant={range === value ? "secondary" : "outline"}
-              onClick={() => setRange(value)}
-            >
-              {rangeLabel[value]()}
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      {history.isError ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">
-          {m.server_history_load_error()}
-        </p>
-      ) : history.isPending ? (
-        <div className="grid gap-6 md:grid-cols-2">
-          <ChartSkeleton />
-          <ChartSkeleton />
-          <ChartSkeleton />
-          <ChartSkeleton />
-        </div>
-      ) : (
-        <div
-          className={
-            history.isPlaceholderData
-              ? "grid gap-4 opacity-60 transition-opacity md:grid-cols-2"
-              : "grid gap-4 transition-opacity md:grid-cols-2"
-          }
-        >
-          <HistoryCard title={m.server_history_cpu()}>
-            <MetricLineChart
-              axis={PERCENT_AXIS}
-              formatValue={formatPercent}
-              formatX={(start, kind) =>
-                formatHistoryTime(start, kind, wideRange)
-              }
-              labels={chartLabels(
-                m.server_history_cpu(),
-                m.server_history_chart_empty(),
-              )}
-              points={points}
-              series={cpu}
-            />
-          </HistoryCard>
-          <HistoryCard title={m.server_history_memory()}>
-            <MetricLineChart
-              axis={PERCENT_AXIS}
-              formatValue={formatPercent}
-              formatX={(start, kind) =>
-                formatHistoryTime(start, kind, wideRange)
-              }
-              labels={chartLabels(
-                m.server_history_memory(),
-                m.server_history_chart_empty(),
-              )}
-              points={points}
-              series={memory}
-            />
-          </HistoryCard>
-          <HistoryCard title={m.server_history_disk()}>
-            <MetricLineChart
-              axis={PERCENT_AXIS}
-              formatValue={formatPercent}
-              formatX={(start, kind) =>
-                formatHistoryTime(start, kind, wideRange)
-              }
-              labels={chartLabels(
-                m.server_history_disk(),
-                m.server_history_chart_empty(),
-              )}
-              points={points}
-              series={disk}
-            />
-          </HistoryCard>
-          <HistoryCard
-            note={m.server_history_network_note()}
-            title={m.server_history_network()}
+    <Card className="min-w-0" render={<section />}>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.server_history_title()}
+        </CardTitle>
+        <CardDescription>{summary}</CardDescription>
+        <CardAction className="self-center">
+          <div
+            aria-label={m.server_history_range_label()}
+            className="flex flex-wrap gap-1"
+            role="group"
           >
-            <MetricLineChart
-              axis={rateAxis}
-              formatValue={formatRate}
-              formatX={(start, kind) =>
-                formatHistoryTime(start, kind, wideRange)
-              }
-              labels={chartLabels(
-                m.server_history_network(),
-                m.server_history_chart_empty(),
-              )}
-              points={points}
-              series={network}
-            />
-          </HistoryCard>
-        </div>
-      )}
-    </section>
+            {SERVER_METRIC_RANGES.map((value) => (
+              <Button
+                aria-pressed={range === value}
+                key={value}
+                size="sm"
+                variant={range === value ? "secondary" : "outline"}
+                onClick={() => setRange(value)}
+              >
+                {rangeLabel[value]()}
+              </Button>
+            ))}
+          </div>
+        </CardAction>
+      </CardHeader>
+
+      <CardPanel>
+        {history.isError ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            {m.server_history_load_error()}
+          </p>
+        ) : history.isPending ? (
+          <div className="grid gap-6 md:grid-cols-2">
+            <ChartSkeleton />
+            <ChartSkeleton />
+            <ChartSkeleton />
+            <ChartSkeleton />
+          </div>
+        ) : (
+          <div
+            className={
+              history.isPlaceholderData
+                ? "grid gap-4 opacity-60 transition-opacity md:grid-cols-2"
+                : "grid gap-4 transition-opacity md:grid-cols-2"
+            }
+          >
+            <HistoryCard title={m.server_history_cpu()}>
+              <MetricLineChart
+                axis={PERCENT_AXIS}
+                formatValue={formatPercent}
+                formatX={(start, kind) =>
+                  formatHistoryTime(start, kind, wideRange)
+                }
+                labels={chartLabels(
+                  m.server_history_cpu(),
+                  m.server_history_chart_empty(),
+                )}
+                points={points}
+                series={cpu}
+              />
+            </HistoryCard>
+            <HistoryCard title={m.server_history_memory()}>
+              <MetricLineChart
+                axis={PERCENT_AXIS}
+                formatValue={formatPercent}
+                formatX={(start, kind) =>
+                  formatHistoryTime(start, kind, wideRange)
+                }
+                labels={chartLabels(
+                  m.server_history_memory(),
+                  m.server_history_chart_empty(),
+                )}
+                points={points}
+                series={memory}
+              />
+            </HistoryCard>
+            <HistoryCard title={m.server_history_disk()}>
+              <MetricLineChart
+                axis={PERCENT_AXIS}
+                formatValue={formatPercent}
+                formatX={(start, kind) =>
+                  formatHistoryTime(start, kind, wideRange)
+                }
+                labels={chartLabels(
+                  m.server_history_disk(),
+                  m.server_history_chart_empty(),
+                )}
+                points={points}
+                series={disk}
+              />
+            </HistoryCard>
+            <HistoryCard
+              note={m.server_history_network_note()}
+              title={m.server_history_network()}
+            >
+              <MetricLineChart
+                axis={rateAxis}
+                formatValue={formatRate}
+                formatX={(start, kind) =>
+                  formatHistoryTime(start, kind, wideRange)
+                }
+                labels={chartLabels(
+                  m.server_history_network(),
+                  m.server_history_chart_empty(),
+                )}
+                points={points}
+                series={network}
+              />
+            </HistoryCard>
+          </div>
+        )}
+      </CardPanel>
+    </Card>
   );
 }
 

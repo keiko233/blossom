@@ -1,11 +1,8 @@
 import type React from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardHeader, CardPanel, CardTitle } from "@/components/ui/card";
 import type { InstallationPhase } from "@/lib/agent-connection";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -84,98 +81,105 @@ export function ServerConnectionSummary({
   const showPhaseNote = phase !== "active" && phase !== "not_started";
 
   return (
-    <section
-      data-slot="server-connection-summary"
-      className="flex min-w-0 flex-col gap-3"
-      aria-labelledby="connection-summary-title"
+    <Card
+      className="min-w-0"
+      render={<section aria-labelledby="connection-summary-title" />}
     >
-      <SectionHeader>
-        <SectionTitle id="connection-summary-title">
+      <CardHeader className="border-b py-4">
+        <CardTitle
+          id="connection-summary-title"
+          className="text-sm font-semibold"
+        >
           {m.admin_proxies_servers_connection_agent_title()}
-        </SectionTitle>
-      </SectionHeader>
+        </CardTitle>
+      </CardHeader>
+      <CardPanel className="flex flex-col gap-3">
+        <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+          <Fact label={m.admin_proxies_servers_connection_installation_label()}>
+            <Badge variant={phaseTone[phase]}>{phaseLabel[phase]()}</Badge>
+          </Fact>
+          <Fact label={m.admin_proxies_servers_connection_agent_status_label()}>
+            <ServerStatusBadge server={server} />
+          </Fact>
+          <Fact label={m.admin_proxies_servers_connection_transport_label()}>
+            <span className="text-sm">
+              {server.lastSeenAt
+                ? server.transportMode === "ws"
+                  ? m.admin_proxies_servers_connection_transport_ws()
+                  : m.admin_proxies_servers_connection_transport_http()
+                : m.admin_proxies_servers_connection_transport_none()}
+            </span>
+          </Fact>
+          <Fact label={m.admin_proxies_servers_connection_last_seen_label()}>
+            <span className="text-sm tabular-nums">
+              {server.lastSeenAt
+                ? formatDateTime(server.lastSeenAt)
+                : m.admin_proxies_servers_connection_never()}
+            </span>
+          </Fact>
+          <Fact
+            label={m.admin_proxies_servers_connection_agent_version_label()}
+          >
+            <VersionValue version={server.agentVersion} />
+          </Fact>
+          <Fact
+            label={m.admin_proxies_servers_connection_sing_box_version_label()}
+          >
+            <VersionValue version={server.singBoxVersion} />
+          </Fact>
+          <Fact label={m.admin_proxies_servers_connection_runtime_label()}>
+            <span className="text-sm">
+              {runtimeLabel[server.runtimeState]()}
+            </span>
+          </Fact>
+          <Fact label={m.admin_proxies_servers_connection_config_label()}>
+            <span className="text-sm">{configLabel[server.configState]()}</span>
+          </Fact>
+          <Fact
+            label={m.admin_proxies_servers_connection_revision_label()}
+            className="sm:col-span-2"
+          >
+            <span className="text-sm tabular-nums">
+              {m.admin_proxies_servers_connection_revision_sequence({
+                applied: server.appliedRevisionSeq,
+                desired: server.desiredRevisionSeq,
+              })}
+            </span>
+          </Fact>
+        </dl>
 
-      <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-        <Fact label={m.admin_proxies_servers_connection_installation_label()}>
-          <Badge variant={phaseTone[phase]}>{phaseLabel[phase]()}</Badge>
-        </Fact>
-        <Fact label={m.admin_proxies_servers_connection_agent_status_label()}>
-          <ServerStatusBadge server={server} />
-        </Fact>
-        <Fact label={m.admin_proxies_servers_connection_transport_label()}>
-          <span className="text-sm">
-            {server.lastSeenAt
-              ? server.transportMode === "ws"
-                ? m.admin_proxies_servers_connection_transport_ws()
-                : m.admin_proxies_servers_connection_transport_http()
-              : m.admin_proxies_servers_connection_transport_none()}
+        <div className="flex flex-col gap-2 border-t pt-3">
+          <span className="text-sm font-semibold">
+            {m.admin_proxies_servers_connection_capabilities_label()}
           </span>
-        </Fact>
-        <Fact label={m.admin_proxies_servers_connection_last_seen_label()}>
-          <span className="text-sm tabular-nums">
-            {server.lastSeenAt
-              ? formatDateTime(server.lastSeenAt)
-              : m.admin_proxies_servers_connection_never()}
-          </span>
-        </Fact>
-        <Fact label={m.admin_proxies_servers_connection_agent_version_label()}>
-          <VersionValue version={server.agentVersion} />
-        </Fact>
-        <Fact
-          label={m.admin_proxies_servers_connection_sing_box_version_label()}
-        >
-          <VersionValue version={server.singBoxVersion} />
-        </Fact>
-        <Fact label={m.admin_proxies_servers_connection_runtime_label()}>
-          <span className="text-sm">{runtimeLabel[server.runtimeState]()}</span>
-        </Fact>
-        <Fact label={m.admin_proxies_servers_connection_config_label()}>
-          <span className="text-sm">{configLabel[server.configState]()}</span>
-        </Fact>
-        <Fact
-          label={m.admin_proxies_servers_connection_revision_label()}
-          className="sm:col-span-2"
-        >
-          <span className="text-sm tabular-nums">
-            {m.admin_proxies_servers_connection_revision_sequence({
-              applied: server.appliedRevisionSeq,
-              desired: server.desiredRevisionSeq,
-            })}
-          </span>
-        </Fact>
-      </dl>
+          {server.agentCapabilities.length === 0 ? (
+            <span className="text-sm text-muted-foreground">
+              {m.admin_proxies_servers_connection_capabilities_empty()}
+            </span>
+          ) : (
+            <ul className="flex flex-wrap gap-1.5">
+              {server.agentCapabilities.map((capability) => (
+                <li key={capability}>
+                  <Badge variant="outline" className="font-mono">
+                    {capability}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {m.admin_proxies_servers_connection_capabilities_note()}
+          </p>
+        </div>
 
-      <div className="flex flex-col gap-2 border-t pt-3">
-        <span className="text-sm font-semibold">
-          {m.admin_proxies_servers_connection_capabilities_label()}
-        </span>
-        {server.agentCapabilities.length === 0 ? (
-          <span className="text-sm text-muted-foreground">
-            {m.admin_proxies_servers_connection_capabilities_empty()}
-          </span>
-        ) : (
-          <ul className="flex flex-wrap gap-1.5">
-            {server.agentCapabilities.map((capability) => (
-              <li key={capability}>
-                <Badge variant="outline" className="font-mono">
-                  {capability}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="text-xs text-muted-foreground">
-          {m.admin_proxies_servers_connection_capabilities_note()}
-        </p>
-      </div>
-
-      {showPhaseNote ? (
-        <Alert variant={phase === "failed" ? "error" : "warning"}>
-          <AlertTitle>{phaseLabel[phase]()}</AlertTitle>
-          <AlertDescription>{phaseDescription[phase]()}</AlertDescription>
-        </Alert>
-      ) : null}
-    </section>
+        {showPhaseNote ? (
+          <Alert variant={phase === "failed" ? "error" : "warning"}>
+            <AlertTitle>{phaseLabel[phase]()}</AlertTitle>
+            <AlertDescription>{phaseDescription[phase]()}</AlertDescription>
+          </Alert>
+        ) : null}
+      </CardPanel>
+    </Card>
   );
 }
 

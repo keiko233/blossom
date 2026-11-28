@@ -2,12 +2,15 @@ import type { agentWsTelemetrySnapshotPayloadSchema } from "@blossom/contracts/a
 import type React from "react";
 import type { z } from "zod";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { TableSkeleton } from "@/components/app-shell/skeletons";
 import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardAction,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -37,110 +40,116 @@ export function NetworkInspection({
   isError,
 }: NetworkInspectionProps): React.ReactElement {
   return (
-    <section
-      data-slot="network-inspection"
-      className="flex flex-col gap-3 border-t pt-6"
-      aria-labelledby="network-inspection-title"
+    <Card
+      className="min-w-0"
+      render={<section aria-labelledby="network-inspection-title" />}
     >
-      <SectionHeader>
-        <SectionTitle id="network-inspection-title">
+      <CardHeader className="border-b py-4">
+        <CardTitle
+          id="network-inspection-title"
+          className="text-sm font-semibold"
+        >
           {m.admin_server_ws_network_inspection()}
-        </SectionTitle>
+        </CardTitle>
         {snapshot ? (
-          <span className="text-xs text-muted-foreground">
-            {m.server_live_namespace()}
-            {snapshot.partial ? ` · ${m.server_live_partial()}` : ""}
-          </span>
+          <CardAction className="self-center">
+            <span className="text-xs text-muted-foreground">
+              {m.server_live_namespace()}
+              {snapshot.partial ? ` · ${m.server_live_partial()}` : ""}
+            </span>
+          </CardAction>
         ) : null}
-      </SectionHeader>
+      </CardHeader>
 
-      {isPending ? (
-        <TableSkeleton rows={4} columns={4} />
-      ) : isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {m.server_live_unavailable()}
-        </p>
-      ) : !snapshot ? (
-        <p className="text-sm text-muted-foreground">
-          {m.admin_server_ws_inspection_empty()}
-        </p>
-      ) : (
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">{m.server_live_ports()}</h3>
-            {snapshot.listeners.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {m.server_live_empty()}
-              </p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{m.admin_server_ws_protocol()}</TableHead>
-                    <TableHead>{m.admin_server_ws_address()}</TableHead>
-                    <TableHead>{m.admin_server_ws_port()}</TableHead>
-                    <TableHead>{m.admin_server_ws_note()}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {snapshot.listeners.map(
-                    ({ protocol, address, port, overlapsNode }) => (
-                      <TableRow key={`${protocol}/${address}/${port}`}>
-                        <TableCell className="font-mono">
-                          {protocol.toUpperCase()}
-                        </TableCell>
-                        <TableCell className="font-mono">
-                          {address.includes(":") ? `[${address}]` : address}
-                        </TableCell>
-                        <TableCell className="font-mono tabular-nums">
-                          {port}
-                        </TableCell>
-                        <TableCell>
-                          {overlapsNode ? (
-                            <Badge size="sm" variant="warning">
-                              {m.server_live_overlap()}
-                            </Badge>
-                          ) : null}
+      <CardPanel>
+        {isPending ? (
+          <TableSkeleton rows={4} columns={4} />
+        ) : isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {m.server_live_unavailable()}
+          </p>
+        ) : !snapshot ? (
+          <p className="text-sm text-muted-foreground">
+            {m.admin_server_ws_inspection_empty()}
+          </p>
+        ) : (
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold">{m.server_live_ports()}</h3>
+              {snapshot.listeners.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {m.server_live_empty()}
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{m.admin_server_ws_protocol()}</TableHead>
+                      <TableHead>{m.admin_server_ws_address()}</TableHead>
+                      <TableHead>{m.admin_server_ws_port()}</TableHead>
+                      <TableHead>{m.admin_server_ws_note()}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {snapshot.listeners.map(
+                      ({ protocol, address, port, overlapsNode }) => (
+                        <TableRow key={`${protocol}/${address}/${port}`}>
+                          <TableCell className="font-mono">
+                            {protocol.toUpperCase()}
+                          </TableCell>
+                          <TableCell className="font-mono">
+                            {address.includes(":") ? `[${address}]` : address}
+                          </TableCell>
+                          <TableCell className="font-mono tabular-nums">
+                            {port}
+                          </TableCell>
+                          <TableCell>
+                            {overlapsNode ? (
+                              <Badge size="sm" variant="warning">
+                                {m.server_live_overlap()}
+                              </Badge>
+                            ) : null}
+                          </TableCell>
+                        </TableRow>
+                      ),
+                    )}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2 border-t pt-6">
+              <h3 className="text-sm font-semibold">
+                {m.server_live_interfaces()}
+              </h3>
+              {snapshot.interfaces.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {m.server_live_empty()}
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{m.admin_server_ws_interface()}</TableHead>
+                      <TableHead>{m.admin_server_ws_address()}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {snapshot.interfaces.map(({ name, address }) => (
+                      <TableRow key={`${name}/${address}`}>
+                        <TableCell className="font-mono">{name}</TableCell>
+                        <TableCell className="font-mono wrap-anywhere">
+                          {address}
                         </TableCell>
                       </TableRow>
-                    ),
-                  )}
-                </TableBody>
-              </Table>
-            )}
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
           </div>
-
-          <div className="flex flex-col gap-2 border-t pt-6">
-            <h3 className="text-sm font-semibold">
-              {m.server_live_interfaces()}
-            </h3>
-            {snapshot.interfaces.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {m.server_live_empty()}
-              </p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{m.admin_server_ws_interface()}</TableHead>
-                    <TableHead>{m.admin_server_ws_address()}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {snapshot.interfaces.map(({ name, address }) => (
-                    <TableRow key={`${name}/${address}`}>
-                      <TableCell className="font-mono">{name}</TableCell>
-                      <TableCell className="font-mono wrap-anywhere">
-                        {address}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </div>
-        </div>
-      )}
-    </section>
+        )}
+      </CardPanel>
+    </Card>
   );
 }

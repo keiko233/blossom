@@ -60,7 +60,7 @@ export function LiveGauges({
     <section
       data-slot="live-gauges"
       aria-label={m.admin_server_ws_gauges_label()}
-      className="grid divide-y border-y md:grid-cols-3 md:divide-x md:divide-y-0"
+      className="grid divide-y overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-xs/5 md:grid-cols-3 md:divide-x md:divide-y-0"
     >
       {gauges.map(({ label, value, display }) => (
         <div key={label} className="flex flex-col gap-1.5 px-4 py-3">
