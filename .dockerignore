@@ -9,5 +9,7 @@
 **/.tanstack
 **/.env*
 server-agent
+crates
+target
 Dockerfile
 docker-compose.yaml

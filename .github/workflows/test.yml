@@ -74,32 +74,27 @@ jobs:
   server-agent:
     name: Server agent tests
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: server-agent
     steps:
       - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: server-agent -> target
 
       - name: Run tests
-        run: cargo test --locked
+        run: cargo test --workspace --locked
 
       - name: Check formatting
         run: cargo fmt --all -- --check
 
       - name: Run Clippy
-        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --locked --all-targets --all-features -- -D warnings
 
       - name: Build thin server agent image
-        run: docker build -t blossom/server-agent:runtime-test .
+        run: docker build -t blossom/server-agent:runtime-test server-agent
 
       - name: Build server agent test image
-        run: docker build -f Dockerfile.test --build-arg BUILD_ID=managed-tls-test -t blossom/server-agent:managed-tls-test .
+        run: docker build -f server-agent/Dockerfile.test --build-arg BUILD_ID=managed-tls-test -t blossom/server-agent:managed-tls-test .
 
       - name: Test managed TLS lifecycle
-        run: scripts/test-managed-tls-docker.sh blossom/server-agent:managed-tls-test
+        run: server-agent/scripts/test-managed-tls-docker.sh blossom/server-agent:managed-tls-test

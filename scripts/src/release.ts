@@ -21,8 +21,8 @@ export type ReleasePlan = {
 const UNIFIED_FILES = [
   "package.json",
   "app/package.json",
-  "server-agent/Cargo.toml",
-  "server-agent/Cargo.lock",
+  "Cargo.toml",
+  "Cargo.lock",
 ] as const;
 
 const defaultRepositoryRoot = path.resolve(
@@ -143,30 +143,31 @@ export async function readAppVersion(repositoryRoot?: string): Promise<string> {
   return rootVersion;
 }
 
+const WORKSPACE_VERSION_PATTERN =
+  /^\[workspace\.package\]\n(?:(?!^\[)[^\n]*\n)*?version = "([^"]+)"/m;
+const WORKSPACE_LOCK_PACKAGE_PATTERN =
+  /\[\[package\]\]\nname = "(server-agent|blossom-[^"]+)"\nversion = "([^"]+)"/g;
+
 export async function readServerAgentVersion(
   repositoryRoot?: string,
 ): Promise<string> {
   const root = resolveRepositoryRoot(repositoryRoot);
-  const manifest = await readFile(
-    path.join(root, "server-agent/Cargo.toml"),
-    "utf8",
-  );
-  const match =
-    /^\[package\]\nname = "server-agent"\nversion = "([^"]+)"/m.exec(manifest);
-  if (!match) throw new Error("server-agent package version not found");
+  const manifest = await readFile(path.join(root, "Cargo.toml"), "utf8");
+  const match = WORKSPACE_VERSION_PATTERN.exec(manifest);
+  if (!match) throw new Error("workspace package version not found in Cargo.toml");
   assertStableVersion(parseVersion(match[1]), "server-agent version");
-  const lock = await readFile(
-    path.join(root, "server-agent/Cargo.lock"),
-    "utf8",
-  );
-  const lockMatch =
-    /\[\[package\]\]\nname = "server-agent"\nversion = "([^"]+)"/.exec(lock);
-  if (!lockMatch) throw new Error("server-agent lock version not found");
-  if (lockMatch[1] !== match[1]) {
-    throw new Error(
-      `server-agent version mismatch between Cargo.toml (${match[1]}) and Cargo.lock (${lockMatch[1]})`,
-    );
+  const lock = await readFile(path.join(root, "Cargo.lock"), "utf8");
+  let sawServerAgent = false;
+  for (const lockMatch of lock.matchAll(WORKSPACE_LOCK_PACKAGE_PATTERN)) {
+    const [, pkgName, lockVersion] = lockMatch;
+    if (pkgName === "server-agent") sawServerAgent = true;
+    if (lockVersion !== match[1]) {
+      throw new Error(
+        `${pkgName} version mismatch between Cargo.toml (${match[1]}) and Cargo.lock (${lockVersion})`,
+      );
+    }
   }
+  if (!sawServerAgent) throw new Error("server-agent lock version not found");
   return match[1];
 }
 
@@ -210,13 +211,12 @@ async function updateCargoVersion(
   root: string,
   version: string,
 ): Promise<void> {
-  const manifestPath = path.join(root, "server-agent/Cargo.toml");
+  const manifestPath = path.join(root, "Cargo.toml");
   const manifestSource = await readFile(manifestPath, "utf8");
-  const manifestMatch =
-    /^\[package\]\nname = "server-agent"\nversion = "[^"]+"/.exec(
-      manifestSource,
-    );
-  if (!manifestMatch) throw new Error("server-agent package version not found");
+  const manifestMatch = WORKSPACE_VERSION_PATTERN.exec(manifestSource);
+  if (!manifestMatch) {
+    throw new Error("workspace package version not found in Cargo.toml");
+  }
   const manifestStart = manifestMatch[0].replace(
     /version = "[^"]+"$/,
     `version = "${version}"`,
@@ -226,18 +226,18 @@ async function updateCargoVersion(
     replaceOnce(manifestSource, manifestMatch, manifestStart),
   );
 
-  const lockPath = path.join(root, "server-agent/Cargo.lock");
+  const lockPath = path.join(root, "Cargo.lock");
   const lockSource = await readFile(lockPath, "utf8");
-  const lockMatch =
-    /\[\[package\]\]\nname = "server-agent"\nversion = "[^"]+"/.exec(
-      lockSource,
-    );
-  if (!lockMatch) throw new Error("server-agent lock version not found");
-  const lockStart = lockMatch[0].replace(
-    /version = "[^"]+"$/,
-    `version = "${version}"`,
+  let sawServerAgent = false;
+  const updatedLock = lockSource.replace(
+    WORKSPACE_LOCK_PACKAGE_PATTERN,
+    (block, pkgName: string) => {
+      if (pkgName === "server-agent") sawServerAgent = true;
+      return block.replace(/version = "[^"]+"$/, `version = "${version}"`);
+    },
   );
-  await writeFile(lockPath, replaceOnce(lockSource, lockMatch, lockStart));
+  if (!sawServerAgent) throw new Error("server-agent lock version not found");
+  await writeFile(lockPath, updatedLock);
 }
 
 export function tagFor(version: string): string {

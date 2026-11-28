@@ -11,9 +11,9 @@ Do not hand-edit a generated file: the next run overwrites the edit or leaves th
 | `app/drizzle/<timestamp>_<name>/{migration.sql,snapshot.json}` | yes | `app/src/db/*-schema.ts`                          | `pnpm --filter @blossom/app db:generate`                                                           |
 | `server-agent/openapi/spec.json`                          | yes     | the app's agent oRPC router and zod schemas           | `pnpm --filter @blossom/app agent:spec` (needs the dev server running)                             |
 | `server-agent/openapi/spec-3.1.json`                      | no      | same                                                  | intermediate step of `agent:spec`                                                                  |
-| progenitor client (`OUT_DIR/codegen.rs`)                  | no      | `server-agent/openapi/spec.json`                      | `server-agent/build.rs` on `cargo build` / `cargo test`                                            |
-| `pnpm-lock.yaml`, `server-agent/Cargo.lock`               | yes     | package manifests                                     | `pnpm install`, `cargo` (CI uses `--frozen-lockfile` and `--locked`)                               |
-| `app/dist/`, `app/.output/`, `.vercel/`, `.netlify/`, `.wrangler/`, `.tanstack/`, `.nitro/`, `server-agent/target/` | no | build tooling | `vite build`, wrangler, cargo                                              |
+| progenitor client (`OUT_DIR/codegen.rs`)                  | no      | `server-agent/openapi/spec.json`                      | `crates/blossom-api-client/build.rs` on `cargo build` / `cargo test`                               |
+| `pnpm-lock.yaml`, `Cargo.lock`                            | yes     | package manifests                                     | `pnpm install`, `cargo` (CI uses `--frozen-lockfile` and `--locked`)                               |
+| `app/dist/`, `app/.output/`, `.vercel/`, `.netlify/`, `.wrangler/`, `.tanstack/`, `.nitro/`, `target/` | no | build tooling | `vite build`, wrangler, cargo                                                     |
 
 ## Route tree
 
@@ -35,7 +35,7 @@ The agent's Rust client is generated from the app's API, so the order matters:
 2. Start the dev server (`pnpm dev`, <http://localhost:3000>). It is a long-running process and needs the server environment to validate (at least `DATABASE_URL` and `BETTER_AUTH_URL`, normally from `app/.env.local`). If you supply values yourself, point `DATABASE_URL` at a disposable database. Whether generating the spec actually connects to the database is not verified here. Stop the server when you are done.
 3. In another shell: `pnpm --filter @blossom/app agent:spec`. It downloads `/api/spec.json` to `server-agent/openapi/spec-3.1.json`, then `openapi-down-convert` writes the OpenAPI 3.0 `server-agent/openapi/spec.json`.
 4. Commit `spec.json` (the 3.1 intermediate is ignored). Review its diff: it should contain only the changes you intended.
-5. In `server-agent/`, `cargo test --locked` (or `cargo build`); `build.rs` regenerates the client from `spec.json` and reruns when it changes.
+5. From the repo root, `cargo test --workspace --locked` (or `cargo build --workspace`); `crates/blossom-api-client/build.rs` regenerates the client from `spec.json` and reruns when it changes.
 
 If you cannot run the dev server, say so in your report and leave the spec untouched rather than editing `spec.json` by hand; a stale spec would make the agent build against an outdated contract.
 

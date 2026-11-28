@@ -1,0 +1,28 @@
+[package]
+name = "blossom-config"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+base64 = { workspace = true }
+blossom-api-client = { path = "../blossom-api-client" }
+blossom-logs = { path = "../blossom-logs" }
+blossom-metering = { path = "../blossom-metering" }
+blossom-probe = { path = "../blossom-probe" }
+chrono = { workspace = true }
+getrandom = { workspace = true }
+hex = { workspace = true }
+rustls = { workspace = true }
+rustls-pemfile = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tracing = { workspace = true }
+x509-parser = { workspace = true }
+
+[dev-dependencies]
+base64 = { workspace = true }
+rcgen = { workspace = true }
+ring = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }

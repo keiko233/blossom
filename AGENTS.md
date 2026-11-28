@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Blossom is a sing-box proxy subscription control plane: a TanStack Start (React 19, SSR) app in `app/` with shared packages in `packages/{domain,contracts,database}` backed by PostgreSQL/Drizzle and better-auth, plus a standalone Rust `server-agent/` that runs once per proxy server and consumes the app's `/api/agent/*` surface. See [README.md](README.md) for setup, deployment, and environment variables.
+Blossom is a sing-box proxy subscription control plane: a TanStack Start (React 19, SSR) app in `app/` with shared packages in `packages/{domain,contracts,database}` backed by PostgreSQL/Drizzle and better-auth, plus a Rust Cargo workspace under `crates/` (producing `server-agent`, with Docker/OpenAPI/packaging assets in `server-agent/`) that runs once per proxy server and consumes the app's `/api/agent/*` surface. See [README.md](README.md) for setup, deployment, and environment variables.
 
 ## Mandatory Reading: Development Standards
 
@@ -13,8 +13,8 @@ Before starting non-trivial repository work, read the [handbook index](docs/deve
 | App layout, TanStack Start/Router/Form, i18n, formatting, lint               | [App conventions](docs/development/app.md)                   |
 | Admin UI layout, scroll ownership, page chrome, loading, anti-slop rules     | [UI design standard](docs/development/ui-design.md)          |
 | Server functions, oRPC/agent API, MCP, Drizzle schema, migrations, env, auth | [API, data and auth](docs/development/api-data-auth.md)      |
-| Rust style, visibility, ports, error handling, async, testing (`server-agent`) | [Rust code guide](docs/development/rust.md)                |
-| `server-agent/` modules, OpenAPI client, sing-box supervision, updates       | [Server agent](docs/development/server-agent.md)             |
+| Rust style, crate layout, visibility, ports, error handling, async, testing | [Rust code guide](docs/development/rust.md)             |
+| `crates/` architecture, OpenAPI client, sing-box supervision, updates       | [Server agent](docs/development/server-agent.md)             |
 | Generated files and the commands that regenerate them                        | [Generated files](docs/development/generated-files.md)       |
 | Tests and which checks to run for a change                                   | [Testing and verification](docs/development/testing.md)      |
 | Commands, CI, workflows, worktrees, git hooks, commits                       | [Workflow](docs/development/workflow.md)                     |
@@ -55,13 +55,13 @@ Non-negotiable rules restated because violations carry high risk:
 
 - **Admin vs. Agent boundary:** Admin operations are TanStack server functions in `app/src/query/` calling `ensureAdmin()`. A structural test (`app/src/lib/admin-audit.test.ts`) requires every `POST` server function in `app/src/query/` to carry `adminAudit(...)` or be explicitly exempted as user-facing. The oRPC router exposes only per-server `agent.*` procedures (`Authorization: Bearer` matched against hashed `server.agentTokenHash`). See [API, data and auth](docs/development/api-data-auth.md).
 - **Publish gate:** Mutations that change state an agent must apply before subscriptions may safely advertise it (node create/update/enable/delete, credential rotation, entitlement changes, server enable/disable) must record a `config_change` via `recordConfigChange`. Certificate rotations, address/name edits, and routing-rule edits must not. See [Architecture](docs/development/architecture.md#publish-gate).
-- **Agent & certificate trust:** `server-agent/` never trusts inline certificate material or control-plane paths from base sing-box configs and always strips `experimental.v2ray_api` / pre-existing `api` services before injecting its own loopback stats service. See [Server agent](docs/development/server-agent.md#safety-invariants).
+- **Agent & certificate trust:** `crates/blossom-config` / `server-agent` never trusts inline certificate material or control-plane paths from base sing-box configs and always strips `experimental.v2ray_api` / pre-existing `api` services before injecting its own loopback stats service. See [Server agent](docs/development/server-agent.md#safety-invariants).
 - **Secrets out of outputs and repos:** Never print, log, paste into docs/tests/commit messages, or commit `app/.env.local` (`*.local`), agent tokens, subscription tokens, OAuth/API secrets, or certificate private keys. Keep runtime-only credentials (such as ephemeral SSH session inputs) out of persistent DB columns and audit payloads.
 - **Database transactions:** Only `node-postgres` supports interactive transactions (`supportsInteractiveTransactions`). Code needing atomicity on `neon-http` must branch or use single-statement CTEs. See [Architecture](docs/development/architecture.md#runtimes-and-deploy-targets).
 
 ## 6. Generated Files, Workspaces & i18n
 
-- Run `pnpm` commands from the repo root (app-only: `pnpm --filter @blossom/app <script>`). Run `cargo` commands inside `server-agent/`.
+- Run `pnpm` and `cargo` workspace commands from the repo root (app-only: `pnpm --filter @blossom/app <script>`; agent-only: `cargo test --workspace --locked`).
 - Never hand-edit generated files (`app/src/route-tree.gen.ts`, `app/src/paraglide/`, `app/drizzle/*/snapshot.json`, `server-agent/openapi/spec*.json`, lockfiles). Regenerate them as documented in [Generated files](docs/development/generated-files.md). After changing the agent-facing OpenAPI surface, regenerate `server-agent/openapi/spec*.json` and rebuild/test `server-agent/`.
 - All user-visible UI strings go through Paraglide (`m.some_key()`), with keys added in matching logical order to both `app/messages/en.json` and `app/messages/zh-cn.json`.
 
@@ -76,7 +76,7 @@ Project-level agent skills live in `.agents/skills/` (with external skills track
 Follow [Worktrees and resource reuse](docs/development/workflow.md#worktrees-and-resource-reuse).
 
 - Place isolated worktrees as siblings of the main checkout named `../blossom-<branch-suffix>` (or a user-selected directory), using typed branches (`feat/`, `fix/`, `docs/`, `refactor/`, `chore/`).
-- Check the host filesystem before seeding `server-agent/target/` (on Linux Btrfs, independent `cp -a --reflink=always` CoW clones may be used when the source target is idle; never share a writable `target/`, `CARGO_TARGET_DIR`, `node_modules/`, database, or dev port across checkouts).
+- Check the host filesystem before seeding `target/` (on Linux Btrfs, independent `cp -a --reflink=always` CoW clones may be used when the source target is idle; never share a writable `target/`, `CARGO_TARGET_DIR`, `node_modules/`, database, or dev port across checkouts).
 - Pre-existing worktrees (e.g., `t3/*`) belong to separate threads; do not modify or remove them unless instructed.
 
 ## 9. Git Branches, Commits, PRs & Side-Effecting Commands

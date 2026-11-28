@@ -28,16 +28,13 @@ jobs:
       # Same checks as the `server-agent` job in test.yml (minus the Docker
       # lifecycle test, which this workflow does not need).
       - name: Run tests
-        working-directory: server-agent
-        run: cargo test --locked
+        run: cargo test --workspace --locked
 
       - name: Check formatting
-        working-directory: server-agent
         run: cargo fmt --all -- --check
 
       - name: Run Clippy
-        working-directory: server-agent
-        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --locked --all-targets --all-features -- -D warnings
 
   build:
     needs: verify
@@ -64,20 +61,20 @@ jobs:
       - name: Build static binary
         run: |
           docker run --rm \
-            -v "${GITHUB_WORKSPACE}/server-agent:/app" -w /app \
+            -v "${GITHUB_WORKSPACE}:/app" -w /app \
             -e AGENT_BUILD_ID="$(git rev-parse HEAD)" \
             -e OPENSSL_STATIC=1 -e OPENSSL_NO_VENDOR=1 -e PKG_CONFIG_ALL_STATIC=1 \
             rust:alpine sh -euc '
               apk add --no-cache musl-dev build-base openssl-dev openssl-libs-static pkgconf binutils
-              cargo build --release --locked
+              cargo build --release --locked -p server-agent
               if readelf -d target/release/server-agent | grep -q NEEDED; then
                 echo "binary is dynamically linked" >&2
                 exit 1
               fi
               target/release/server-agent --version
             '
-          sudo chown -R "$(id -u):$(id -g)" server-agent/target
-          mv server-agent/target/release/server-agent "${{ matrix.asset }}"
+          sudo chown -R "$(id -u):$(id -g)" target
+          mv target/release/server-agent "${{ matrix.asset }}"
 
       - uses: actions/upload-artifact@v7
         with:
