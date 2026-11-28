@@ -17,6 +17,7 @@ export interface TerminalStatusBarProps {
   notice: string | null;
   phase: TerminalPhase;
   rows: number | null;
+  transport?: string;
 }
 
 export function TerminalStatusBar({
@@ -24,12 +25,15 @@ export function TerminalStatusBar({
   notice,
   phase,
   rows,
+  transport: transportLabel,
 }: TerminalStatusBarProps): React.ReactElement {
   const [transport, setTransport] = useState("ws · pty");
 
   useEffect(() => {
-    setTransport(terminalTransportLabel(window.location.protocol));
-  }, []);
+    setTransport(
+      transportLabel ?? terminalTransportLabel(window.location.protocol),
+    );
+  }, [transportLabel]);
 
   return (
     <WorkbenchStatusBar

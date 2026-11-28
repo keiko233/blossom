@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  ActivityIcon,
   EraserIcon,
   Maximize2Icon,
+  ScrollTextIcon,
   SquareTerminalIcon,
   UnplugIcon,
 } from "lucide-react";
@@ -29,6 +31,7 @@ export interface TerminalIdentity {
 }
 
 export interface TerminalSessionBarProps {
+  channelSwitcher?: React.ReactNode;
   fontSize: number;
   host: string;
   identity: TerminalIdentity | null;
@@ -36,7 +39,9 @@ export interface TerminalSessionBarProps {
   onConnect(): void;
   onDisconnect(): void;
   onFontSizeChange(next: number): void;
+  onJournalctlTail?(): void;
   onRefit(): void;
+  onSingBoxStatus?(): void;
   opening: boolean;
   phase: TerminalPhase;
   terminalMounted: boolean;
@@ -59,6 +64,7 @@ function phaseLabel(phase: TerminalPhase): string {
 }
 
 export function TerminalSessionBar({
+  channelSwitcher,
   fontSize,
   host,
   identity,
@@ -66,7 +72,9 @@ export function TerminalSessionBar({
   onConnect,
   onDisconnect,
   onFontSizeChange,
+  onJournalctlTail,
   onRefit,
+  onSingBoxStatus,
   opening,
   phase,
   terminalMounted,
@@ -91,6 +99,8 @@ export function TerminalSessionBar({
         </span>
       </span>
 
+      {channelSwitcher}
+
       {phase === "connected" && identity ? (
         <span
           className="min-w-0 truncate font-mono text-xs text-muted-foreground"
@@ -101,6 +111,44 @@ export function TerminalSessionBar({
       ) : null}
 
       <div className="ms-auto flex shrink-0 items-center gap-1">
+        {onSingBoxStatus ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-label={m.agent_terminal_action_singbox_status()}
+                  disabled={phase !== "connected"}
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={onSingBoxStatus}
+                />
+              }
+            >
+              <ActivityIcon />
+            </TooltipTrigger>
+            <TooltipPopup>
+              {m.agent_terminal_action_singbox_status()}
+            </TooltipPopup>
+          </Tooltip>
+        ) : null}
+        {onJournalctlTail ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-label={m.agent_terminal_action_journalctl()}
+                  disabled={phase !== "connected"}
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={onJournalctlTail}
+                />
+              }
+            >
+              <ScrollTextIcon />
+            </TooltipTrigger>
+            <TooltipPopup>{m.agent_terminal_action_journalctl()}</TooltipPopup>
+          </Tooltip>
+        ) : null}
         {showDisconnect ? (
           <Button
             aria-label={m.agent_terminal_action_disconnect()}
