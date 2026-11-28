@@ -216,6 +216,8 @@ Move ACME order execution and key generation (`instant-acme` + `rcgen` + `x509-p
 
 ### 5.2 Ephemeral Credential Security Contract (Decision A4)
 
+> **Superseded (2026-11-29)** by the [SSH & Terminal Integration design](../2026-11-29-ssh-terminal-integration/README.md#0-supersedes--invariant-updates-a4--pr-7): only encrypted SSH CA and static private keys may be persisted (AES-256-GCM, `SSH_CREDENTIAL_MASTER_KEY`); ephemeral bootstrap passwords keep the zero-persistence contract below.
+
 - **Zero persistence:** SSH passwords, private keys, and passphrases are **never** stored in PostgreSQL, Drizzle tables, `localStorage`, URL params, cookies, or `adminAudit` detail JSON.
 - **Session-scoped lifetime:** Credentials arrive from the admin modal over HTTPS (`POST` handshake minting a short-lived single-use opaque WebSocket session ticket kept in process/DO memory for ≤30s, or directly inside the authenticated WSS initial control frame), are used once to open the SSH2 transport, and are cleared from JS buffers immediately after authentication completes.
 - **Host-key trust:** Return the SSH server's SHA-256 host key fingerprint during handshake (TOFU prompt or compare against optional user-supplied expected fingerprint) before allocating the shell channel.

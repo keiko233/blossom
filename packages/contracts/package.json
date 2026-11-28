@@ -10,7 +10,8 @@
     "./log-policy": "./src/log-policy.ts",
     "./agent-ws-v2-logs": "./src/agent-ws-v2-logs.ts",
     "./plan": "./src/plan.ts",
-    "./user": "./src/user.ts"
+    "./user": "./src/user.ts",
+    "./ssh": "./src/ssh.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -64,6 +64,63 @@ describe("redact", () => {
     expect(result.ApiKey).toBe("<redacted>");
   });
 
+  it("redacts SSH key material, passwords and master keys by key name", () => {
+    const input = {
+      sshPrivateKey: "fake-private",
+      privateKeyCiphertext: "sshv1:kid:iv:tag:body",
+      passphrase: "fake-passphrase",
+      sshPassword: "fake-password",
+      SSH_CREDENTIAL_MASTER_KEY: "fake-master",
+      sshMasterKey: "fake-master",
+      publicKey: "ssh-ed25519 AAAA",
+      fingerprintSha256: "SHA256:abc",
+    };
+    const result = JSON.parse(redact(input));
+    expect(result.sshPrivateKey).toBe("<redacted>");
+    expect(result.privateKeyCiphertext).toBe("<redacted>");
+    expect(result.passphrase).toBe("<redacted>");
+    expect(result.sshPassword).toBe("<redacted>");
+    expect(result.SSH_CREDENTIAL_MASTER_KEY).toBe("<redacted>");
+    expect(result.sshMasterKey).toBe("<redacted>");
+    expect(result.publicKey).toBe("ssh-ed25519 AAAA");
+    expect(result.fingerprintSha256).toBe("SHA256:abc");
+  });
+
+  it("redacts SSH secrets embedded in free text", () => {
+    const result = redact(
+      [
+        "SSH_CREDENTIAL_MASTER_KEY=fake-master-value",
+        "privateKeyCiphertext: sshv1:fake-envelope",
+        "sshPrivateKey=fake-private-value",
+        "passphrase=fake-passphrase-value",
+        "sshPassword=fake-password-value",
+      ].join(" "),
+    );
+    for (const secret of [
+      "fake-master-value",
+      "sshv1:fake-envelope",
+      "fake-private-value",
+      "fake-passphrase-value",
+      "fake-password-value",
+    ]) {
+      expect(result).not.toContain(secret);
+    }
+  });
+
+  it("redacts OpenSSH private key PEM blocks, terminated or not", () => {
+    const body = "b3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jdHIAAAAGYmNyeXB0";
+    const terminated = redact(
+      `key: -----BEGIN OPENSSH PRIVATE KEY-----\n${body}\n-----END OPENSSH PRIVATE KEY----- done`,
+    );
+    expect(terminated).not.toContain(body);
+    expect(terminated).toContain("done");
+    const cut = redact(
+      `stderr: -----BEGIN OPENSSH PRIVATE KEY-----\n${body}\n(truncated`,
+    );
+    expect(cut).not.toContain(body);
+    expect(cut).not.toContain("OPENSSH PRIVATE KEY");
+  });
+
   it("redacts deeply nested sensitive keys", () => {
     const input = {
       a: { b: { c: { d: { e: { f: { g: { password: "deep" } } } } } } },
@@ -308,6 +365,12 @@ describe("sanitizeError", () => {
         ),
       ),
     ).toBe("Server still has nodes; move or delete them before removing it.");
+  });
+
+  it("returns domain message for a server that is still a jump host", () => {
+    const message =
+      "Server is still an SSH jump host; reassign or remove the SSH profiles that route through it before removing it.";
+    expect(sanitizeError(new Error(message))).toBe(message);
   });
 
   it("returns domain message for doc validation", () => {

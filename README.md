@@ -75,6 +75,9 @@ Server env vars are validated at runtime on the first request, so production bui
 | `ACME_EAB_HMAC_KEY` | For ZeroSSL | Runtime | ACME external account binding HMAC key. |
 | `CLOUDFLARE_DNS_API_TOKEN` | No | Runtime | Cloudflare token with DNS Edit on the zone, for automatic ACME DNS-01 validation. Set together with `CLOUDFLARE_DNS_ZONE_ID`. |
 | `CLOUDFLARE_DNS_ZONE_ID` | No | Runtime | Cloudflare zone ID used with the token above. |
+| `SSH_CREDENTIAL_MASTER_KEY` | For stored SSH keys | Runtime | 32 random bytes, unpadded base64url. Encrypts the stored SSH CA and static SSH private keys. Back it up separately from database dumps; without it stored SSH keys cannot be decrypted. |
+| `SSH_GATEWAY_URL` | No | Runtime | Base URL of a `server-agent gateway` (`https://`, or `http://` on localhost). When set, server-side SSH runs through the gateway. |
+| `SSH_ALLOW_TARGET_CIDRS` | No | Runtime | Comma or whitespace separated private CIDRs (for example `100.64.0.0/10`) SSH targets may use. Public addresses need no entry; loopback, link-local and metadata ranges are always refused. |
 | `SING_BOX_BOOTSTRAP_DNS_TYPE` | No | Runtime | Bootstrap DNS type for server sing-box configs: `tls` (default), `udp`, or `local` (host resolver). |
 | `SING_BOX_BOOTSTRAP_DNS_SERVER` | No | Runtime | Bootstrap DNS server IP literal (default `8.8.8.8`). Ignored when the type is `local`. Use a resolver reachable from your proxy hosts where TCP/853 to the default is blocked. |
 | `REDIS_URL` | No | Runtime | Redis pub/sub backplane for agent WebSocket fan-out across multiple Node or Vercel instances. Cloudflare Durable Objects do not use it. |

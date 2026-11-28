@@ -181,6 +181,8 @@ Follow [Worktrees and resource reuse](../../development/workflow.md#worktrees-an
 
 ### PR 7: Ephemeral Web SSH Client (`xterm.js`) & One-Click Provisioning + Fallback
 
+> **Status: Superseded (2026-11-29)** by the [SSH & Terminal Integration design](../2026-11-29-ssh-terminal-integration/README.md). Encrypted SSH CA and static keys may now be persisted; ephemeral bootstrap passwords stay non-persistent. Do not start this PR as written.
+
 - **Branch / Worktree:** `feat/ephemeral-web-ssh-bootstrap` / `../blossom-ephemeral-web-ssh-bootstrap`
 - **Base:** Integrated PR 4 + PR 5
 - **Primary Goals:**

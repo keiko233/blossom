@@ -1,14 +1,17 @@
 export const REDACTED = "<redacted>";
 
 // Key names whose values are never kept. Covers credentials, private key and
-// certificate material (`privateKeyPem`, `fullchainPem`, ...), and session
-// cookies.
+// certificate material (`privateKeyPem`, `fullchainPem`, `sshPrivateKey`,
+// `privateKeyCiphertext`, ...), master keys, envelopes and session cookies.
 const SENSITIVE_KEY_RE =
-  /token|password|passphrase|secret|authorization|api[_-]?key|credential|private[_-]?key|cookie|pem$|uuid$|auth_str$|auth$|pre[_-]?shared[_-]?key/i;
+  /token|password|passphrase|secret|authorization|api[_-]?key|credential|private[_-]?key|master[_-]?key|ciphertext|cookie|pem$|uuid$|auth_str$|auth$|pre[_-]?shared[_-]?key/i;
+// `key=value` pairs in free text, including env-style names such as
+// `SSH_CREDENTIAL_MASTER_KEY=...` and `privateKeyCiphertext: ...`.
 const SENSITIVE_VALUE_RE =
-  /((?:token|password|passphrase|secret|authorization|api[_-]?key|credential)\s*[:=]\s*)[^\s,;}]+/gi;
+  /((?:token|password|passphrase|secret|authorization|api[_-]?key|credential|private[_-]?key(?:[_-]?ciphertext)?|master[_-]?key|ciphertext)\s*[:=]\s*)[^\s,;}]+/gi;
 const BEARER_RE = /(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi;
-// A PEM block inside free text; an unterminated one is cut to the end.
+// A PEM block inside free text (including `OPENSSH PRIVATE KEY`); an
+// unterminated one is cut to the end.
 const PEM_BLOCK_RE =
   /-----BEGIN [A-Z0-9 ]+-----[\s\S]*?(?:-----END [A-Z0-9 ]+-----|$)/g;
 
