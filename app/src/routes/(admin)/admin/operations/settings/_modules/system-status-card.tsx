@@ -2,13 +2,16 @@ import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
 import type React from "react";
 
-import {
-  SectionActions,
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusDot } from "@/components/ui/status-dot";
 import type { EmailProvider } from "@/lib/email-config";
@@ -273,18 +276,19 @@ export function SystemStatusCard({
   });
 
   return (
-    <section
+    <Card
       id="settings-status"
-      className="flex scroll-mt-(--page-header-h) flex-col gap-4 border-b pb-6"
+      className="scroll-mt-(--page-header-h)"
+      render={<section />}
     >
-      <SectionHeader>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <SectionTitle>{m.admin_settings_status_title()}</SectionTitle>
-          <span className="text-xs text-muted-foreground">
-            {m.admin_settings_status_description()}
-          </span>
-        </div>
-        <SectionActions>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.admin_settings_status_title()}
+        </CardTitle>
+        <CardDescription className="text-xs">
+          {m.admin_settings_status_description()}
+        </CardDescription>
+        <CardAction className="self-center">
           <Button
             loading={performance.isFetching && !performance.isPending}
             size="sm"
@@ -294,9 +298,9 @@ export function SystemStatusCard({
             <RefreshCwIcon />
             {m.admin_settings_performance_refresh()}
           </Button>
-        </SectionActions>
-      </SectionHeader>
-      <div>
+        </CardAction>
+      </CardHeader>
+      <CardPanel className="flex flex-col gap-5">
         <dl className="divide-y">
           <Row label={m.admin_settings_status_app_name()}>{status.appName}</Row>
           <Row label={m.admin_settings_status_auth_url()}>
@@ -322,21 +326,21 @@ export function SystemStatusCard({
             <span className="font-mono text-xs">{status.databaseDriver}</span>
           </Row>
         </dl>
-      </div>
-      <div className="flex flex-col gap-2">
-        <h3 className="text-xs font-medium text-muted-foreground">
-          {m.admin_settings_performance_title()}
-        </h3>
-        {performance.isPending ? (
-          <PerformanceSkeleton />
-        ) : performance.data ? (
-          <PerformanceRows data={performance.data} />
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            {m.admin_settings_performance_error()}
-          </p>
-        )}
-      </div>
-    </section>
+        <div className="flex flex-col gap-2 border-t pt-4">
+          <h3 className="text-xs font-medium text-muted-foreground">
+            {m.admin_settings_performance_title()}
+          </h3>
+          {performance.isPending ? (
+            <PerformanceSkeleton />
+          ) : performance.data ? (
+            <PerformanceRows data={performance.data} />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {m.admin_settings_performance_error()}
+            </p>
+          )}
+        </div>
+      </CardPanel>
+    </Card>
   );
 }

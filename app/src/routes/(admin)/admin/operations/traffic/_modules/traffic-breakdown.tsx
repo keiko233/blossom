@@ -178,12 +178,16 @@ export function TrafficBreakdown({
   );
 
   if (query.isPending) {
-    return <TableSkeleton columns={5} rows={10} />;
+    return (
+      <div className="p-6">
+        <TableSkeleton columns={5} rows={10} />
+      </div>
+    );
   }
 
   if (query.isError) {
     return (
-      <div className="flex flex-col items-start gap-4 py-12">
+      <div className="flex flex-col items-start gap-4 p-6">
         <Alert variant="error" className="max-w-md">
           <AlertTitle>{m.admin_traffic_load_error()}</AlertTitle>
           <AlertDescription>
@@ -203,14 +207,16 @@ export function TrafficBreakdown({
 
   if (total === 0) {
     return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <ChartColumnIcon />
-          </EmptyMedia>
-          <EmptyTitle>{m.admin_traffic_empty()}</EmptyTitle>
-        </EmptyHeader>
-      </Empty>
+      <div className="py-10">
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ChartColumnIcon />
+            </EmptyMedia>
+            <EmptyTitle>{m.admin_traffic_empty()}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
+      </div>
     );
   }
 
@@ -220,7 +226,7 @@ export function TrafficBreakdown({
     <div
       className={query.isPlaceholderData ? "opacity-60 transition-opacity" : ""}
     >
-      <Table variant="pane">
+      <Table className="[&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
         <TableHeader>
           <TableRow>
             <TableHead>{header("name", entityLabel(dimension))}</TableHead>
@@ -278,7 +284,7 @@ export function TrafficBreakdown({
         </TableBody>
       </Table>
 
-      <div className="border-t">
+      <div className="border-t px-6 py-3">
         <ListPagination
           link={(target) => (
             <Link
