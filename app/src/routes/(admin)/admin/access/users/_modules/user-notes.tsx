@@ -3,12 +3,9 @@ import { Trash2Icon } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { TableSkeleton } from "@/components/app-shell/skeletons";
 import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardPanel, CardTitle } from "@/components/ui/card";
 import { Confirm } from "@/components/ui/confirm";
 import { Textarea } from "@/components/ui/textarea";
 import { toastManager } from "@/components/ui/toast";
@@ -81,62 +78,66 @@ export function UserNotes({ userId }: UserNotesProps): React.ReactElement {
   const body = draft.trim();
 
   return (
-    <section className="flex flex-col gap-3">
-      <SectionHeader>
-        <SectionTitle>{m.admin_users_notes_title()}</SectionTitle>
-      </SectionHeader>
-      <div className="flex flex-col items-end gap-2">
-        <Textarea
-          aria-label={m.admin_users_notes_placeholder()}
-          maxLength={NOTE_MAX_LENGTH}
-          placeholder={m.admin_users_notes_placeholder()}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <Button
-          disabled={body.length === 0}
-          loading={addMutation.isPending}
-          onClick={() => addMutation.mutate(body)}
-        >
-          {m.admin_users_notes_add()}
-        </Button>
-      </div>
-      {isPending ? (
-        <TableSkeleton columns={2} rows={3} dense={false} />
-      ) : notes && notes.length > 0 ? (
-        <ul className="flex flex-col divide-y rounded-lg border">
-          {notes.map((note) => (
-            <li
-              className="flex items-start justify-between gap-3 p-3 text-sm"
-              key={note.id}
-            >
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-xs text-muted-foreground">
-                  {note.authorName ?? m.admin_users_notes_author_unknown()} ·{" "}
-                  {formatDateTime(note.createdAt)}
-                </span>
-                <p className="break-words whitespace-pre-wrap">{note.body}</p>
-              </div>
-              <Button
-                aria-label={m.admin_users_notes_delete()}
-                loading={
-                  deleteMutation.isPending &&
-                  deleteMutation.variables === note.id
-                }
-                size="icon"
-                variant="ghost"
-                onClick={() => void requestDelete(note.id)}
-              >
-                <Trash2Icon />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {m.admin_users_notes_empty()}
+    <Card className="min-w-0 overflow-hidden" render={<section />}>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.admin_users_notes_title()}
+        </CardTitle>
+      </CardHeader>
+      <CardPanel className="flex flex-col gap-4">
+        <div className="flex flex-col items-end gap-2">
+          <Textarea
+            aria-label={m.admin_users_notes_placeholder()}
+            maxLength={NOTE_MAX_LENGTH}
+            placeholder={m.admin_users_notes_placeholder()}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <Button
+            disabled={body.length === 0}
+            loading={addMutation.isPending}
+            onClick={() => addMutation.mutate(body)}
+          >
+            {m.admin_users_notes_add()}
+          </Button>
         </div>
-      )}
-    </section>
+        {isPending ? (
+          <TableSkeleton columns={2} rows={3} dense={false} />
+        ) : notes && notes.length > 0 ? (
+          <ul className="flex flex-col divide-y border-t">
+            {notes.map((note) => (
+              <li
+                className="flex items-start justify-between gap-3 p-3 text-sm"
+                key={note.id}
+              >
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">
+                    {note.authorName ?? m.admin_users_notes_author_unknown()} ·{" "}
+                    {formatDateTime(note.createdAt)}
+                  </span>
+                  <p className="break-words whitespace-pre-wrap">{note.body}</p>
+                </div>
+                <Button
+                  aria-label={m.admin_users_notes_delete()}
+                  loading={
+                    deleteMutation.isPending &&
+                    deleteMutation.variables === note.id
+                  }
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => void requestDelete(note.id)}
+                >
+                  <Trash2Icon />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-4 text-center text-sm text-muted-foreground">
+            {m.admin_users_notes_empty()}
+          </p>
+        )}
+      </CardPanel>
+    </Card>
   );
 }

@@ -16,9 +16,6 @@ import {
   PageHeader,
   PageHeaderActions,
   PageHeaderTitle,
-  SectionActions,
-  SectionHeader,
-  SectionTitle,
 } from "@/components/app-shell/page-header";
 import {
   KeyValueGridSkeleton,
@@ -33,6 +30,13 @@ import { TrafficTrend } from "@/components/traffic-trend";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "@/components/ui/card";
 import { Confirm } from "@/components/ui/confirm";
 import {
   Menu,
@@ -287,13 +291,48 @@ function RouteComponent(): React.ReactElement {
         <PageContent>
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
             <div className="flex flex-col gap-6">
-              <TableSkeleton columns={5} rows={3} />
-              <KeyValueGridSkeleton items={6} columns={3} />
-              <TableSkeleton columns={4} rows={6} />
+              <Card className="min-w-0 overflow-hidden">
+                <CardHeader className="border-b py-4">
+                  <Skeleton className="h-4 w-36" />
+                </CardHeader>
+                <CardPanel className="p-0">
+                  <TableSkeleton columns={5} rows={3} />
+                </CardPanel>
+              </Card>
+              <Card className="min-w-0">
+                <CardHeader className="border-b py-4">
+                  <Skeleton className="h-4 w-36" />
+                </CardHeader>
+                <CardPanel>
+                  <KeyValueGridSkeleton items={6} columns={3} />
+                </CardPanel>
+              </Card>
+              <Card className="min-w-0 overflow-hidden">
+                <CardHeader className="border-b py-4">
+                  <Skeleton className="h-4 w-36" />
+                </CardHeader>
+                <CardPanel className="p-0">
+                  <TableSkeleton columns={4} rows={6} />
+                </CardPanel>
+              </Card>
             </div>
             <div className="flex flex-col gap-6">
-              <KeyValueGridSkeleton items={4} />
-              <TableSkeleton columns={3} rows={4} />
+              <Card className="min-w-0">
+                <CardHeader className="border-b py-4">
+                  <Skeleton className="h-4 w-32" />
+                </CardHeader>
+                <CardPanel>
+                  <KeyValueGridSkeleton items={4} />
+                </CardPanel>
+              </Card>
+              <Card className="min-w-0 overflow-hidden">
+                <CardHeader className="border-b py-4">
+                  <Skeleton className="h-4 w-32" />
+                </CardHeader>
+                <CardPanel className="p-0">
+                  <TableSkeleton columns={3} rows={4} />
+                </CardPanel>
+              </Card>
             </div>
           </div>
         </PageContent>
@@ -411,10 +450,12 @@ function RouteComponent(): React.ReactElement {
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="flex min-w-0 flex-col gap-8">
             {/* Subscriptions */}
-            <section className="flex flex-col gap-3">
-              <SectionHeader>
-                <SectionTitle>{m.admin_users_subs_title()}</SectionTitle>
-                <SectionActions>
+            <Card className="min-w-0 overflow-hidden" render={<section />}>
+              <CardHeader className="border-b py-4">
+                <CardTitle className="text-sm font-semibold">
+                  {m.admin_users_subs_title()}
+                </CardTitle>
+                <CardAction className="self-center">
                   <Button
                     loading={assignMutation.isPending}
                     size="sm"
@@ -423,204 +464,225 @@ function RouteComponent(): React.ReactElement {
                     <PlusIcon />
                     {m.admin_users_subs_assign()}
                   </Button>
-                </SectionActions>
-              </SectionHeader>
+                </CardAction>
+              </CardHeader>
               {subscriptions.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{m.admin_users_subs_col_plan()}</TableHead>
-                      <TableHead>{m.admin_users_subs_col_status()}</TableHead>
-                      <TableHead>{m.admin_users_subs_col_period()}</TableHead>
-                      <TableHead>{m.admin_users_subs_col_traffic()}</TableHead>
-                      <TableHead>
-                        <span className="sr-only">Actions</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {subscriptions.map(({ subscription: sub, planName }) => (
-                      <TableRow key={sub.id}>
-                        <TableCell className="font-medium">
-                          {planName}
-                        </TableCell>
-                        <TableCell>
-                          <SubscriptionStatusBadge status={sub.status} />
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-xs text-muted-foreground">
-                            {new Date(sub.startedAt).toLocaleDateString()} –{" "}
-                            {new Date(sub.expiresAt).toLocaleDateString()}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <SubscriptionQuotaUsage
-                            trafficQuotaBytes={sub.trafficQuotaBytes}
-                            trafficUsedBytes={sub.trafficUsedBytes}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex justify-end">
-                            <Menu>
-                              <MenuTrigger
-                                render={
-                                  <Button
-                                    loading={
-                                      (updateMutation.isPending &&
-                                        updateMutation.variables?.id ===
-                                          sub.id) ||
-                                      (deleteMutation.isPending &&
-                                        deleteMutation.variables === sub.id) ||
-                                      (resetMutation.isPending &&
-                                        resetMutation.variables === sub.id) ||
-                                      (refreshLinkMutation.isPending &&
-                                        refreshLinkMutation.variables ===
-                                          sub.id) ||
-                                      copyingSubscriptionId === sub.id
-                                    }
-                                    size="icon"
-                                    variant="ghost"
-                                  />
-                                }
-                                aria-label="Actions"
-                              >
-                                <EllipsisIcon />
-                              </MenuTrigger>
-                              <MenuPopup align="end">
-                                <MenuItem
-                                  onClick={() =>
-                                    void CredentialDialog.call({
-                                      uuid: sub.credentialUuid,
-                                      password: sub.credentialPassword,
-                                    })
-                                  }
-                                >
-                                  {m.admin_users_subs_action_credentials()}
-                                </MenuItem>
-                                <MenuItem
-                                  onClick={() => void requestReset(sub.id)}
-                                >
-                                  {m.admin_users_subs_action_reset_credentials()}
-                                </MenuItem>
-                                <MenuSeparator />
-                                <MenuItem
-                                  onClick={() => void requestCopyLink(sub)}
-                                >
-                                  <span className="flex items-center gap-2">
-                                    <CopyIcon className="size-4" />
-                                    {m.admin_users_subs_action_copy_link()}
-                                  </span>
-                                </MenuItem>
-                                <MenuItem
-                                  onClick={() =>
-                                    void requestRefreshLink(sub.id)
-                                  }
-                                >
-                                  <span className="flex items-center gap-2">
-                                    <RefreshCwIcon className="size-4" />
-                                    {m.admin_users_subs_action_refresh_link()}
-                                  </span>
-                                </MenuItem>
-                                <MenuItem
-                                  onClick={() => void viewAccessLogs(sub.id)}
-                                >
-                                  <span className="flex items-center gap-2">
-                                    <ScrollTextIcon className="size-4" />
-                                    {m.admin_users_subs_action_access_logs()}
-                                  </span>
-                                </MenuItem>
-                                <MenuSeparator />
-                                <MenuItem onClick={() => void requestEdit(sub)}>
-                                  {m.admin_users_subs_action_edit()}
-                                </MenuItem>
-                                <MenuSeparator />
-                                <MenuItem
-                                  variant="destructive"
-                                  onClick={() => void requestDelete(sub.id)}
-                                >
-                                  {m.admin_users_subs_action_delete()}
-                                </MenuItem>
-                              </MenuPopup>
-                            </Menu>
-                          </div>
-                        </TableCell>
+                <CardPanel className="p-0">
+                  <Table className="[&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{m.admin_users_subs_col_plan()}</TableHead>
+                        <TableHead>{m.admin_users_subs_col_status()}</TableHead>
+                        <TableHead>{m.admin_users_subs_col_period()}</TableHead>
+                        <TableHead>
+                          {m.admin_users_subs_col_traffic()}
+                        </TableHead>
+                        <TableHead>
+                          <span className="sr-only">Actions</span>
+                        </TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {subscriptions.map(({ subscription: sub, planName }) => (
+                        <TableRow key={sub.id}>
+                          <TableCell className="font-medium">
+                            {planName}
+                          </TableCell>
+                          <TableCell>
+                            <SubscriptionStatusBadge status={sub.status} />
+                          </TableCell>
+                          <TableCell>
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(sub.startedAt).toLocaleDateString()} –{" "}
+                              {new Date(sub.expiresAt).toLocaleDateString()}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <SubscriptionQuotaUsage
+                              trafficQuotaBytes={sub.trafficQuotaBytes}
+                              trafficUsedBytes={sub.trafficUsedBytes}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex justify-end">
+                              <Menu>
+                                <MenuTrigger
+                                  render={
+                                    <Button
+                                      loading={
+                                        (updateMutation.isPending &&
+                                          updateMutation.variables?.id ===
+                                            sub.id) ||
+                                        (deleteMutation.isPending &&
+                                          deleteMutation.variables ===
+                                            sub.id) ||
+                                        (resetMutation.isPending &&
+                                          resetMutation.variables === sub.id) ||
+                                        (refreshLinkMutation.isPending &&
+                                          refreshLinkMutation.variables ===
+                                            sub.id) ||
+                                        copyingSubscriptionId === sub.id
+                                      }
+                                      size="icon"
+                                      variant="ghost"
+                                    />
+                                  }
+                                  aria-label="Actions"
+                                >
+                                  <EllipsisIcon />
+                                </MenuTrigger>
+                                <MenuPopup align="end">
+                                  <MenuItem
+                                    onClick={() =>
+                                      void CredentialDialog.call({
+                                        uuid: sub.credentialUuid,
+                                        password: sub.credentialPassword,
+                                      })
+                                    }
+                                  >
+                                    {m.admin_users_subs_action_credentials()}
+                                  </MenuItem>
+                                  <MenuItem
+                                    onClick={() => void requestReset(sub.id)}
+                                  >
+                                    {m.admin_users_subs_action_reset_credentials()}
+                                  </MenuItem>
+                                  <MenuSeparator />
+                                  <MenuItem
+                                    onClick={() => void requestCopyLink(sub)}
+                                  >
+                                    <span className="flex items-center gap-2">
+                                      <CopyIcon className="size-4" />
+                                      {m.admin_users_subs_action_copy_link()}
+                                    </span>
+                                  </MenuItem>
+                                  <MenuItem
+                                    onClick={() =>
+                                      void requestRefreshLink(sub.id)
+                                    }
+                                  >
+                                    <span className="flex items-center gap-2">
+                                      <RefreshCwIcon className="size-4" />
+                                      {m.admin_users_subs_action_refresh_link()}
+                                    </span>
+                                  </MenuItem>
+                                  <MenuItem
+                                    onClick={() => void viewAccessLogs(sub.id)}
+                                  >
+                                    <span className="flex items-center gap-2">
+                                      <ScrollTextIcon className="size-4" />
+                                      {m.admin_users_subs_action_access_logs()}
+                                    </span>
+                                  </MenuItem>
+                                  <MenuSeparator />
+                                  <MenuItem
+                                    onClick={() => void requestEdit(sub)}
+                                  >
+                                    {m.admin_users_subs_action_edit()}
+                                  </MenuItem>
+                                  <MenuSeparator />
+                                  <MenuItem
+                                    variant="destructive"
+                                    onClick={() => void requestDelete(sub.id)}
+                                  >
+                                    {m.admin_users_subs_action_delete()}
+                                  </MenuItem>
+                                </MenuPopup>
+                              </Menu>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardPanel>
               ) : (
-                <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+                <CardPanel className="py-8 text-center text-sm text-muted-foreground">
                   {m.admin_users_subs_empty()}
-                </div>
+                </CardPanel>
               )}
-            </section>
+            </Card>
 
             <TrafficTrend userId={userId} />
 
             {/* Recent traffic */}
-            <section className="flex flex-col gap-3">
-              <SectionHeader>
-                <SectionTitle>{m.admin_users_traffic_title()}</SectionTitle>
-              </SectionHeader>
-              <SubscriptionTrafficTable
-                records={traffic.map(({ record, nodeName, serverName }) => ({
-                  id: record.id,
-                  createdAt: record.createdAt,
-                  sourceName: nodeName ?? serverName,
-                  isServer: nodeName === null && serverName !== null,
-                  uplinkBytes: record.uplinkBytes,
-                  downlinkBytes: record.downlinkBytes,
-                }))}
-              />
-            </section>
+            <Card className="min-w-0 overflow-hidden" render={<section />}>
+              <CardHeader className="border-b py-4">
+                <CardTitle className="text-sm font-semibold">
+                  {m.admin_users_traffic_title()}
+                </CardTitle>
+              </CardHeader>
+              {traffic.length > 0 ? (
+                <CardPanel className="p-0 [&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
+                  <SubscriptionTrafficTable
+                    records={traffic.map(
+                      ({ record, nodeName, serverName }) => ({
+                        id: record.id,
+                        createdAt: record.createdAt,
+                        sourceName: nodeName ?? serverName,
+                        isServer: nodeName === null && serverName !== null,
+                        uplinkBytes: record.uplinkBytes,
+                        downlinkBytes: record.downlinkBytes,
+                      }),
+                    )}
+                  />
+                </CardPanel>
+              ) : (
+                <CardPanel className="py-8 text-center text-sm text-muted-foreground">
+                  {m.component_subscription_traffic_empty()}
+                </CardPanel>
+              )}
+            </Card>
           </div>
 
-          <aside className="flex min-w-0 flex-col gap-8 xl:border-s xl:ps-6">
-            <section className="flex flex-col gap-3">
-              <SectionHeader>
-                <SectionTitle>
+          <aside className="flex min-w-0 flex-col gap-6">
+            <Card render={<section />}>
+              <CardHeader className="border-b py-4">
+                <CardTitle className="text-sm font-semibold">
                   {m.admin_page_users_profile_title()}
-                </SectionTitle>
-              </SectionHeader>
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-                <dt className="text-xs text-muted-foreground">
-                  {m.admin_page_users_field_email()}
-                </dt>
-                <dd className="truncate">{user.email}</dd>
-                <dt className="text-xs text-muted-foreground">
-                  {m.admin_page_users_field_verified()}
-                </dt>
-                <dd>
-                  {user.emailVerified
-                    ? m.admin_users_detail_email_verified()
-                    : m.admin_users_detail_email_unverified()}
-                </dd>
-                <dt className="text-xs text-muted-foreground">
-                  {m.admin_page_users_field_created()}
-                </dt>
-                <dd className="tabular-nums">
-                  {new Date(user.createdAt).toLocaleDateString()}
-                </dd>
-              </dl>
-              {user.banned ? (
-                <div className="flex flex-col gap-0.5 text-xs text-destructive">
-                  {user.banReason ? (
-                    <span>
-                      {m.admin_users_detail_ban_reason({
-                        reason: user.banReason,
-                      })}
-                    </span>
-                  ) : null}
-                  {user.banExpires ? (
-                    <span>
-                      {m.admin_users_detail_ban_expires({
-                        date: new Date(user.banExpires).toLocaleString(),
-                      })}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-            </section>
+                </CardTitle>
+              </CardHeader>
+              <CardPanel>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+                  <dt className="text-xs text-muted-foreground">
+                    {m.admin_page_users_field_email()}
+                  </dt>
+                  <dd className="truncate">{user.email}</dd>
+                  <dt className="text-xs text-muted-foreground">
+                    {m.admin_page_users_field_verified()}
+                  </dt>
+                  <dd>
+                    {user.emailVerified
+                      ? m.admin_users_detail_email_verified()
+                      : m.admin_users_detail_email_unverified()}
+                  </dd>
+                  <dt className="text-xs text-muted-foreground">
+                    {m.admin_page_users_field_created()}
+                  </dt>
+                  <dd className="tabular-nums">
+                    {new Date(user.createdAt).toLocaleDateString()}
+                  </dd>
+                </dl>
+                {user.banned ? (
+                  <div className="mt-3 flex flex-col gap-0.5 text-xs text-destructive">
+                    {user.banReason ? (
+                      <span>
+                        {m.admin_users_detail_ban_reason({
+                          reason: user.banReason,
+                        })}
+                      </span>
+                    ) : null}
+                    {user.banExpires ? (
+                      <span>
+                        {m.admin_users_detail_ban_expires({
+                          date: new Date(user.banExpires).toLocaleString(),
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </CardPanel>
+            </Card>
 
             <UserAccounts accounts={accounts} />
 

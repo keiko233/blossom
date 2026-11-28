@@ -10,6 +10,7 @@ import {
   PageHeaderTitle,
 } from "@/components/app-shell/page-header";
 import { Button } from "@/components/ui/button";
+import { Card, CardPanel } from "@/components/ui/card";
 import {
   Combobox,
   ComboboxChip,
@@ -131,249 +132,258 @@ export function PlanFormPage({ plan }: PlanFormPageProps): React.ReactElement {
       >
         <PageContent>
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-              <form.Field name="name">
-                {(field) => (
-                  <Field>
-                    <FieldLabel>{m.admin_plans_field_name()}</FieldLabel>
-                    <Input
-                      value={field.state.value}
-                      onValueChange={(v) => field.handleChange(v)}
-                      onBlur={field.handleBlur}
-                      placeholder="Premium Monthly"
-                    />
-                  </Field>
-                )}
-              </form.Field>
-
-              <form.Field name="description">
-                {(field) => (
-                  <Field>
-                    <FieldLabel>{m.admin_plans_field_description()}</FieldLabel>
-                    <Textarea
-                      value={field.state.value}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      onBlur={field.handleBlur}
-                    />
-                  </Field>
-                )}
-              </form.Field>
-
-              <div className="grid grid-cols-2 gap-3">
-                <form.Field name="price">
+            <Card className="mx-auto w-full max-w-3xl">
+              <CardPanel className="flex flex-col gap-4">
+                <form.Field name="name">
                   {(field) => (
                     <Field>
-                      <FieldLabel>{m.admin_plans_field_price()}</FieldLabel>
-                      <NumberField
-                        min={0}
-                        step={0.01}
+                      <FieldLabel>{m.admin_plans_field_name()}</FieldLabel>
+                      <Input
                         value={field.state.value}
-                        onValueChange={(v) => field.handleChange(v ?? 0)}
-                      >
-                        <NumberFieldGroup>
-                          <NumberFieldDecrement />
-                          <NumberFieldInput onBlur={field.handleBlur} />
-                          <NumberFieldIncrement />
-                        </NumberFieldGroup>
-                      </NumberField>
+                        onValueChange={(v) => field.handleChange(v)}
+                        onBlur={field.handleBlur}
+                        placeholder="Premium Monthly"
+                      />
                     </Field>
                   )}
                 </form.Field>
 
-                <form.Field name="durationDays">
+                <form.Field name="description">
                   {(field) => (
                     <Field>
                       <FieldLabel>
-                        {m.admin_plans_field_duration_days()}
+                        {m.admin_plans_field_description()}
                       </FieldLabel>
-                      <NumberField
-                        min={1}
+                      <Textarea
                         value={field.state.value}
-                        onValueChange={(v) => field.handleChange(v ?? 1)}
-                      >
-                        <NumberFieldGroup>
-                          <NumberFieldDecrement />
-                          <NumberFieldInput onBlur={field.handleBlur} />
-                          <NumberFieldIncrement />
-                        </NumberFieldGroup>
-                      </NumberField>
+                        onChange={(e) => field.handleChange(e.target.value)}
+                        onBlur={field.handleBlur}
+                      />
                     </Field>
                   )}
                 </form.Field>
 
-                <form.Field name="trafficGb">
-                  {(field) => (
-                    <Field>
-                      <FieldLabel>
-                        {m.admin_plans_field_traffic_gb()}
-                      </FieldLabel>
-                      <NumberField
-                        min={0}
-                        value={field.state.value}
-                        onValueChange={(v) => field.handleChange(v ?? 0)}
-                      >
-                        <NumberFieldGroup>
-                          <NumberFieldDecrement />
-                          <NumberFieldInput onBlur={field.handleBlur} />
-                          <NumberFieldIncrement />
-                        </NumberFieldGroup>
-                      </NumberField>
-                    </Field>
-                  )}
-                </form.Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <form.Field name="price">
+                    {(field) => (
+                      <Field>
+                        <FieldLabel>{m.admin_plans_field_price()}</FieldLabel>
+                        <NumberField
+                          min={0}
+                          step={0.01}
+                          value={field.state.value}
+                          onValueChange={(v) => field.handleChange(v ?? 0)}
+                        >
+                          <NumberFieldGroup>
+                            <NumberFieldDecrement />
+                            <NumberFieldInput onBlur={field.handleBlur} />
+                            <NumberFieldIncrement />
+                          </NumberFieldGroup>
+                        </NumberField>
+                      </Field>
+                    )}
+                  </form.Field>
 
-                <form.Field name="deviceLimit">
-                  {(field) => (
-                    <Field>
-                      <FieldLabel>
-                        {m.admin_plans_field_device_limit()}
-                      </FieldLabel>
-                      <NumberField
-                        min={0}
-                        value={field.state.value}
-                        onValueChange={(v) => field.handleChange(v ?? 0)}
-                      >
-                        <NumberFieldGroup>
-                          <NumberFieldDecrement />
-                          <NumberFieldInput onBlur={field.handleBlur} />
-                          <NumberFieldIncrement />
-                        </NumberFieldGroup>
-                      </NumberField>
-                      <p className="text-xs text-muted-foreground">
-                        {m.admin_access_device_not_enforced()}
-                      </p>
-                    </Field>
-                  )}
-                </form.Field>
-              </div>
+                  <form.Field name="durationDays">
+                    {(field) => (
+                      <Field>
+                        <FieldLabel>
+                          {m.admin_plans_field_duration_days()}
+                        </FieldLabel>
+                        <NumberField
+                          min={1}
+                          value={field.state.value}
+                          onValueChange={(v) => field.handleChange(v ?? 1)}
+                        >
+                          <NumberFieldGroup>
+                            <NumberFieldDecrement />
+                            <NumberFieldInput onBlur={field.handleBlur} />
+                            <NumberFieldIncrement />
+                          </NumberFieldGroup>
+                        </NumberField>
+                      </Field>
+                    )}
+                  </form.Field>
 
-              <form.Field name="sortOrder">
-                {(field) => (
-                  <Field>
-                    <FieldLabel>{m.admin_plans_field_sort_order()}</FieldLabel>
-                    <NumberField
-                      value={field.state.value}
-                      onValueChange={(v) => field.handleChange(v ?? 0)}
-                    >
-                      <NumberFieldGroup>
-                        <NumberFieldDecrement />
-                        <NumberFieldInput onBlur={field.handleBlur} />
-                        <NumberFieldIncrement />
-                      </NumberFieldGroup>
-                    </NumberField>
-                  </Field>
-                )}
-              </form.Field>
+                  <form.Field name="trafficGb">
+                    {(field) => (
+                      <Field>
+                        <FieldLabel>
+                          {m.admin_plans_field_traffic_gb()}
+                        </FieldLabel>
+                        <NumberField
+                          min={0}
+                          value={field.state.value}
+                          onValueChange={(v) => field.handleChange(v ?? 0)}
+                        >
+                          <NumberFieldGroup>
+                            <NumberFieldDecrement />
+                            <NumberFieldInput onBlur={field.handleBlur} />
+                            <NumberFieldIncrement />
+                          </NumberFieldGroup>
+                        </NumberField>
+                      </Field>
+                    )}
+                  </form.Field>
 
-              {/* Group binding multi-select. Form state keeps group ids; the
-                combobox works with group objects, so map at this boundary. */}
-              <form.Field name="groupIds">
-                {(field) => {
-                  const selected = groupOptions.filter((g) =>
-                    field.state.value.includes(g.id),
-                  );
-                  return (
-                    <Field>
-                      <FieldLabel>{m.admin_plans_field_groups()}</FieldLabel>
-                      <Combobox
-                        multiple
-                        items={groupOptions}
-                        value={selected}
-                        onValueChange={(next: GroupListItem[]) =>
-                          field.handleChange(next.map((g) => g.id))
-                        }
-                        itemToStringLabel={(g: GroupListItem) => g.name}
-                      >
-                        <ComboboxChips>
-                          <ComboboxValue>
-                            {(value: GroupListItem[]) => (
-                              <>
-                                {value.map((g) => (
-                                  <ComboboxChip key={g.id} aria-label={g.name}>
-                                    {g.name}
-                                  </ComboboxChip>
-                                ))}
-                                <ComboboxChipsInput
-                                  placeholder={
-                                    value.length
-                                      ? undefined
-                                      : m.admin_plans_field_groups_placeholder()
-                                  }
-                                />
-                              </>
-                            )}
-                          </ComboboxValue>
-                        </ComboboxChips>
-                        <ComboboxPopup>
-                          <ComboboxEmpty>
-                            {m.admin_plans_field_groups_empty()}
-                          </ComboboxEmpty>
-                          <ComboboxList>
-                            {(g: GroupListItem) => (
-                              <ComboboxItem key={g.id} value={g}>
-                                <div className="flex flex-col">
-                                  <span>{g.name}</span>
-                                  {g.remark ? (
-                                    <span className="text-xs text-muted-foreground">
-                                      {g.remark}
-                                    </span>
-                                  ) : null}
-                                </div>
-                              </ComboboxItem>
-                            )}
-                          </ComboboxList>
-                        </ComboboxPopup>
-                      </Combobox>
-                      {groupsLoaded && groupOptions.length === 0 ? (
+                  <form.Field name="deviceLimit">
+                    {(field) => (
+                      <Field>
+                        <FieldLabel>
+                          {m.admin_plans_field_device_limit()}
+                        </FieldLabel>
+                        <NumberField
+                          min={0}
+                          value={field.state.value}
+                          onValueChange={(v) => field.handleChange(v ?? 0)}
+                        >
+                          <NumberFieldGroup>
+                            <NumberFieldDecrement />
+                            <NumberFieldInput onBlur={field.handleBlur} />
+                            <NumberFieldIncrement />
+                          </NumberFieldGroup>
+                        </NumberField>
                         <p className="text-xs text-muted-foreground">
-                          {m.admin_access_no_groups()}{" "}
-                          <Link
-                            className="underline underline-offset-4"
-                            rel="noopener noreferrer"
-                            target="_blank"
-                            to="/admin/access/groups/new"
-                          >
-                            {m.admin_access_create_group()}
-                          </Link>{" "}
-                          {m.admin_access_new_tab_hint()}
+                          {m.admin_access_device_not_enforced()}
                         </p>
-                      ) : selected.length > 0 ? (
-                        <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                          {selected.map((g) => (
+                      </Field>
+                    )}
+                  </form.Field>
+                </div>
+
+                <form.Field name="sortOrder">
+                  {(field) => (
+                    <Field>
+                      <FieldLabel>
+                        {m.admin_plans_field_sort_order()}
+                      </FieldLabel>
+                      <NumberField
+                        value={field.state.value}
+                        onValueChange={(v) => field.handleChange(v ?? 0)}
+                      >
+                        <NumberFieldGroup>
+                          <NumberFieldDecrement />
+                          <NumberFieldInput onBlur={field.handleBlur} />
+                          <NumberFieldIncrement />
+                        </NumberFieldGroup>
+                      </NumberField>
+                    </Field>
+                  )}
+                </form.Field>
+
+                {/* Group binding multi-select. Form state keeps group ids; the
+                combobox works with group objects, so map at this boundary. */}
+                <form.Field name="groupIds">
+                  {(field) => {
+                    const selected = groupOptions.filter((g) =>
+                      field.state.value.includes(g.id),
+                    );
+                    return (
+                      <Field>
+                        <FieldLabel>{m.admin_plans_field_groups()}</FieldLabel>
+                        <Combobox
+                          multiple
+                          items={groupOptions}
+                          value={selected}
+                          onValueChange={(next: GroupListItem[]) =>
+                            field.handleChange(next.map((g) => g.id))
+                          }
+                          itemToStringLabel={(g: GroupListItem) => g.name}
+                        >
+                          <ComboboxChips>
+                            <ComboboxValue>
+                              {(value: GroupListItem[]) => (
+                                <>
+                                  {value.map((g) => (
+                                    <ComboboxChip
+                                      key={g.id}
+                                      aria-label={g.name}
+                                    >
+                                      {g.name}
+                                    </ComboboxChip>
+                                  ))}
+                                  <ComboboxChipsInput
+                                    placeholder={
+                                      value.length
+                                        ? undefined
+                                        : m.admin_plans_field_groups_placeholder()
+                                    }
+                                  />
+                                </>
+                              )}
+                            </ComboboxValue>
+                          </ComboboxChips>
+                          <ComboboxPopup>
+                            <ComboboxEmpty>
+                              {m.admin_plans_field_groups_empty()}
+                            </ComboboxEmpty>
+                            <ComboboxList>
+                              {(g: GroupListItem) => (
+                                <ComboboxItem key={g.id} value={g}>
+                                  <div className="flex flex-col">
+                                    <span>{g.name}</span>
+                                    {g.remark ? (
+                                      <span className="text-xs text-muted-foreground">
+                                        {g.remark}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                </ComboboxItem>
+                              )}
+                            </ComboboxList>
+                          </ComboboxPopup>
+                        </Combobox>
+                        {groupsLoaded && groupOptions.length === 0 ? (
+                          <p className="text-xs text-muted-foreground">
+                            {m.admin_access_no_groups()}{" "}
                             <Link
-                              key={g.id}
                               className="underline underline-offset-4"
-                              params={{ groupId: g.id }}
                               rel="noopener noreferrer"
                               target="_blank"
-                              to="/admin/access/groups/$groupId"
+                              to="/admin/access/groups/new"
                             >
-                              {g.name}
-                            </Link>
-                          ))}
-                        </p>
-                      ) : null}
-                    </Field>
-                  );
-                }}
-              </form.Field>
+                              {m.admin_access_create_group()}
+                            </Link>{" "}
+                            {m.admin_access_new_tab_hint()}
+                          </p>
+                        ) : selected.length > 0 ? (
+                          <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                            {selected.map((g) => (
+                              <Link
+                                key={g.id}
+                                className="underline underline-offset-4"
+                                params={{ groupId: g.id }}
+                                rel="noopener noreferrer"
+                                target="_blank"
+                                to="/admin/access/groups/$groupId"
+                              >
+                                {g.name}
+                              </Link>
+                            ))}
+                          </p>
+                        ) : null}
+                      </Field>
+                    );
+                  }}
+                </form.Field>
 
-              <form.Field name="visible">
-                {(field) => (
-                  <div className="flex items-center gap-3">
-                    <Switch
-                      checked={field.state.value}
-                      onCheckedChange={(v) => field.handleChange(v)}
-                    />
-                    <Label>{m.admin_plans_field_visible()}</Label>
-                  </div>
-                )}
-              </form.Field>
-            </div>
+                <form.Field name="visible">
+                  {(field) => (
+                    <div className="flex items-center gap-3">
+                      <Switch
+                        checked={field.state.value}
+                        onCheckedChange={(v) => field.handleChange(v)}
+                      />
+                      <Label>{m.admin_plans_field_visible()}</Label>
+                    </div>
+                  )}
+                </form.Field>
+              </CardPanel>
+            </Card>
 
             <form.Subscribe selector={(s) => s.values}>
               {(values) => (
-                <aside className="flex min-w-0 flex-col gap-6 xl:border-s xl:ps-6">
+                <aside className="flex min-w-0 flex-col gap-6">
                   {plan ? (
                     <PlanImpactPanel
                       groups={groupOptions}

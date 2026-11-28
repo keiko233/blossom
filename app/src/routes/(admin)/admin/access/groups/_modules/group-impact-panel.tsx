@@ -3,12 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { InfoIcon } from "lucide-react";
 import type React from "react";
 
-import {
-  SectionHeader,
-  SectionTitle,
-} from "@/components/app-shell/page-header";
 import { KeyValueGridSkeleton } from "@/components/app-shell/skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card, CardHeader, CardPanel, CardTitle } from "@/components/ui/card";
 import { diffSelection, isGroupUnused } from "@/lib/access-impact";
 import { isMembershipDraftDirty } from "@/lib/group-membership-draft";
 import { m } from "@/paraglide/messages";
@@ -53,110 +50,113 @@ export function GroupImpactPanel({
     isMembershipDraftDirty(savedNodeIds, selectedNodeIds);
 
   return (
-    <section
-      aria-label={m.admin_access_group_used_title()}
-      className="flex flex-col gap-3"
+    <Card
+      className="min-w-0"
+      render={<section aria-label={m.admin_access_group_used_title()} />}
     >
-      <SectionHeader>
-        <SectionTitle>{m.admin_access_group_used_title()}</SectionTitle>
-      </SectionHeader>
-
-      {isPending ? (
-        <KeyValueGridSkeleton items={2} />
-      ) : isError ? (
-        <p className="text-sm text-destructive">
-          {m.admin_access_impact_error()}
-        </p>
-      ) : isGroupUnused(data) ? (
-        <p className="text-sm text-muted-foreground">
-          {m.admin_access_group_unused()}{" "}
-          <Link
-            className="underline underline-offset-4"
-            to="/admin/access/plans/new"
-          >
-            {m.admin_access_group_unused_action()}
-          </Link>
-        </p>
-      ) : (
-        <>
-          <p className="text-xs text-muted-foreground">
-            {m.admin_access_group_used_summary({
-              plans: data.plans.length,
-              subscriptions: data.subscriptionCount,
-            })}
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.admin_access_group_used_title()}
+        </CardTitle>
+      </CardHeader>
+      <CardPanel className="flex flex-col gap-3">
+        {isPending ? (
+          <KeyValueGridSkeleton items={2} />
+        ) : isError ? (
+          <p className="text-sm text-destructive">
+            {m.admin_access_impact_error()}
           </p>
-          <ul className="flex flex-col gap-1">
-            {data.plans.map((plan) => (
-              <li key={plan.id} className="flex items-center gap-2 text-sm">
-                <Link
-                  className="font-medium underline-offset-4 hover:underline"
-                  params={{ planId: plan.id }}
-                  to="/admin/access/plans/$planId"
-                >
-                  {plan.name}
-                </Link>
-                <span className="text-xs text-muted-foreground">
-                  {m.admin_access_group_used_plan_subscriptions({
-                    count: plan.subscriptionCount,
-                  })}
-                </span>
-                {plan.subscriptionCount > 0 ? (
+        ) : isGroupUnused(data) ? (
+          <p className="text-sm text-muted-foreground">
+            {m.admin_access_group_unused()}{" "}
+            <Link
+              className="underline underline-offset-4"
+              to="/admin/access/plans/new"
+            >
+              {m.admin_access_group_unused_action()}
+            </Link>
+          </p>
+        ) : (
+          <>
+            <p className="text-xs text-muted-foreground">
+              {m.admin_access_group_used_summary({
+                plans: data.plans.length,
+                subscriptions: data.subscriptionCount,
+              })}
+            </p>
+            <ul className="flex flex-col gap-1">
+              {data.plans.map((plan) => (
+                <li key={plan.id} className="flex items-center gap-2 text-sm">
                   <Link
-                    className="text-xs underline underline-offset-4"
-                    search={{ plan: plan.id }}
-                    to="/admin/access/subscriptions"
+                    className="font-medium underline-offset-4 hover:underline"
+                    params={{ planId: plan.id }}
+                    to="/admin/access/plans/$planId"
                   >
-                    {m.admin_access_view_subscriptions()}
+                    {plan.name}
                   </Link>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+                  <span className="text-xs text-muted-foreground">
+                    {m.admin_access_group_used_plan_subscriptions({
+                      count: plan.subscriptionCount,
+                    })}
+                  </span>
+                  {plan.subscriptionCount > 0 ? (
+                    <Link
+                      className="text-xs underline underline-offset-4"
+                      search={{ plan: plan.id }}
+                      to="/admin/access/subscriptions"
+                    >
+                      {m.admin_access_view_subscriptions()}
+                    </Link>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
 
-      {change.added.length > 0 || change.removed.length > 0 ? (
-        <Alert role="status" variant="info">
-          <InfoIcon />
-          <AlertDescription>
-            <p className="font-medium text-foreground">
-              {m.admin_access_group_change_title()}
-            </p>
-            {change.added.length > 0 ? (
-              <p>
-                {m.admin_access_group_added({
-                  count: change.added.length,
-                  names: names(change.added, nodeNames),
-                })}
+        {change.added.length > 0 || change.removed.length > 0 ? (
+          <Alert role="status" variant="info">
+            <InfoIcon />
+            <AlertDescription>
+              <p className="font-medium text-foreground">
+                {m.admin_access_group_change_title()}
               </p>
-            ) : null}
-            {change.removed.length > 0 ? (
-              <p>
-                {m.admin_access_group_removed({
-                  count: change.removed.length,
-                  names: names(change.removed, nodeNames),
-                })}
+              {change.added.length > 0 ? (
+                <p>
+                  {m.admin_access_group_added({
+                    count: change.added.length,
+                    names: names(change.added, nodeNames),
+                  })}
+                </p>
+              ) : null}
+              {change.removed.length > 0 ? (
+                <p>
+                  {m.admin_access_group_removed({
+                    count: change.removed.length,
+                    names: names(change.removed, nodeNames),
+                  })}
+                </p>
+              ) : null}
+              {change.added.length > 0 ? (
+                <p>{m.admin_access_group_change_gate_added()}</p>
+              ) : null}
+              {change.removed.length > 0 ? (
+                <p>{m.admin_access_group_change_gate_removed()}</p>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : reorderOnly ? (
+          <Alert role="status" variant="info">
+            <InfoIcon />
+            <AlertDescription>
+              <p className="font-medium text-foreground">
+                {m.admin_access_group_change_title()}
               </p>
-            ) : null}
-            {change.added.length > 0 ? (
-              <p>{m.admin_access_group_change_gate_added()}</p>
-            ) : null}
-            {change.removed.length > 0 ? (
-              <p>{m.admin_access_group_change_gate_removed()}</p>
-            ) : null}
-          </AlertDescription>
-        </Alert>
-      ) : reorderOnly ? (
-        <Alert role="status" variant="info">
-          <InfoIcon />
-          <AlertDescription>
-            <p className="font-medium text-foreground">
-              {m.admin_access_group_change_title()}
-            </p>
-            <p>{m.admin_access_group_change_order_only()}</p>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-    </section>
+              <p>{m.admin_access_group_change_order_only()}</p>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+      </CardPanel>
+    </Card>
   );
 }
