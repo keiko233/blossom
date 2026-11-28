@@ -275,7 +275,9 @@
   --terminal-bright-magenta: #f5d0fe;
   --terminal-bright-cyan: #a5f3fc;
   --terminal-bright-white: #f8fafc;
-  --workbench-mobile-h: calc(100dvh - 7rem);
+  --workbench-mobile-h: calc(
+    100dvh - 12.5rem - env(safe-area-inset-bottom, 0px)
+  );
 }
 
 .dark {

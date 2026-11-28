@@ -1,11 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon, ServerIcon } from "lucide-react";
 import type React from "react";
 import { useRef, useState } from "react";
 
 import { SidebarListSkeleton } from "@/components/app-shell/skeletons";
 import { WorkspaceSidebar } from "@/components/app-shell/workspace";
 import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { StatusDot } from "@/components/ui/status-dot";
 import {
@@ -54,6 +61,8 @@ export function ServerSidebar({
   const [query, setQuery] = useState("");
   const navRef = useRef<HTMLElement>(null);
   const visible = servers ? filterServersByQuery(servers, query) : [];
+  const noServers =
+    !isPending && !isError && (!servers || servers.length === 0);
 
   const rowLinks = () =>
     Array.from(
@@ -96,25 +105,29 @@ export function ServerSidebar({
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-medium">{m.admin_nav_proxies_item_servers()}</h2>
-        <Button
-          size="sm"
-          variant="outline"
-          render={<Link to="/admin/servers/new" onClick={onNavigate} />}
-        >
-          <PlusIcon />
-          {m.admin_proxies_servers_add()}
-        </Button>
+        {noServers ? null : (
+          <Button
+            size="sm"
+            variant="outline"
+            render={<Link to="/admin/servers/new" onClick={onNavigate} />}
+          >
+            <PlusIcon />
+            {m.admin_proxies_servers_add()}
+          </Button>
+        )}
       </div>
 
-      <Input
-        type="search"
-        size="sm"
-        aria-label={m.admin_proxies_servers_sidebar_search_label()}
-        placeholder={m.admin_proxies_servers_sidebar_search_placeholder()}
-        value={query}
-        onValueChange={(value) => setQuery(value)}
-        onKeyDown={handleSearchKeyDown}
-      />
+      {noServers ? null : (
+        <Input
+          type="search"
+          size="sm"
+          aria-label={m.admin_proxies_servers_sidebar_search_label()}
+          placeholder={m.admin_proxies_servers_sidebar_search_placeholder()}
+          value={query}
+          onValueChange={(value) => setQuery(value)}
+          onKeyDown={handleSearchKeyDown}
+        />
+      )}
 
       {isPending ? (
         <SidebarListSkeleton rows={6} />
@@ -122,10 +135,29 @@ export function ServerSidebar({
         <p className="text-sm text-destructive">
           {m.admin_proxies_servers_sidebar_list_error()}
         </p>
-      ) : !servers || servers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {m.admin_proxies_servers_empty_title()}
-        </p>
+      ) : noServers ? (
+        <Empty
+          data-slot="server-sidebar-empty"
+          className="flex-1 gap-4 px-4 py-8 md:py-10"
+        >
+          <EmptyHeader className="gap-3">
+            <EmptyMedia variant="icon" className="mb-0">
+              <ServerIcon />
+            </EmptyMedia>
+            <EmptyTitle className="text-base">
+              {m.admin_proxies_servers_empty_title()}
+            </EmptyTitle>
+          </EmptyHeader>
+          <EmptyContent className="w-auto">
+            <Button
+              size="sm"
+              render={<Link to="/admin/servers/new" onClick={onNavigate} />}
+            >
+              <PlusIcon />
+              {m.admin_proxies_servers_add()}
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : visible.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {m.admin_proxies_servers_sidebar_no_matches({ query: query.trim() })}

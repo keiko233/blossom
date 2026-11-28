@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   filterLegacyAdminSearch,
   getAdminWorkspace,
+  isAdminWorkspaceSectionActive,
   resolveLegacyAdminPath,
 } from "./admin-workspace";
 
@@ -86,6 +87,49 @@ describe("getAdminWorkspace", () => {
 
   it("returns null outside the admin area", () => {
     expect(getAdminWorkspace("/dashboard")).toBeNull();
+  });
+});
+
+describe("isAdminWorkspaceSectionActive", () => {
+  it("matches exact paths and tolerates a trailing slash", () => {
+    expect(
+      isAdminWorkspaceSectionActive(
+        "/admin/networking/topology",
+        "/admin/networking/topology",
+      ),
+    ).toBe(true);
+    expect(
+      isAdminWorkspaceSectionActive(
+        "/admin/networking/topology/",
+        "/admin/networking/topology",
+      ),
+    ).toBe(true);
+  });
+
+  it("matches nested resource routes through the prefix", () => {
+    expect(
+      isAdminWorkspaceSectionActive(
+        "/admin/access/users/usr_1",
+        "/admin/access/users",
+        "/admin/access/users",
+      ),
+    ).toBe(true);
+    expect(
+      isAdminWorkspaceSectionActive(
+        "/admin/access/users-archive",
+        "/admin/access/users",
+        "/admin/access/users",
+      ),
+    ).toBe(false);
+  });
+
+  it("does not treat a sibling path as current", () => {
+    expect(
+      isAdminWorkspaceSectionActive(
+        "/admin/networking/links",
+        "/admin/networking/topology",
+      ),
+    ).toBe(false);
   });
 });
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   filterServersByQuery,
+  isServerIndexPath,
   nextServerListIndex,
   serverWorkspaceStatus,
 } from "./server-workspace";
@@ -17,6 +18,18 @@ const base = {
   appliedRevision: "rev-1",
   activeNodeIds: [],
 };
+
+describe("isServerIndexPath", () => {
+  it("recognizes the servers index, including a trailing slash", () => {
+    expect(isServerIndexPath("/admin/servers")).toBe(true);
+    expect(isServerIndexPath("/admin/servers/")).toBe(true);
+  });
+
+  it("excludes the create route and a selected server", () => {
+    expect(isServerIndexPath("/admin/servers/new")).toBe(false);
+    expect(isServerIndexPath("/admin/servers/srv_1/overview")).toBe(false);
+  });
+});
 
 describe("serverWorkspaceStatus", () => {
   it("reports a disabled server as disabled, even if it never reported", () => {

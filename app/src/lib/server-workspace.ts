@@ -16,6 +16,13 @@ import {
  */
 export type ServerWorkspaceStatus = ServerHealth | "awaiting_installation";
 
+/** The servers workspace index, where the list itself is the mobile page. */
+export function isServerIndexPath(pathname: string): boolean {
+  const normalized =
+    pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return normalized === "/admin/servers";
+}
+
 /**
  * A server with no heartbeat has never been installed, so "offline" would
  * mislead. Disabled still wins because it is an explicit operator decision.

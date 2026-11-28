@@ -193,8 +193,11 @@ export function Sidebar({
   children,
   ...props
 }: React.ComponentProps<"div"> & {
-  /** On narrow screens, show the icon rail or the default slide-over sheet. */
-  mobile?: "sheet" | "icon";
+  /**
+   * On narrow screens, hide the sidebar, show the icon rail, or use the
+   * default slide-over sheet.
+   */
+  mobile?: "sheet" | "icon" | "hidden";
   side?: "left" | "right";
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
