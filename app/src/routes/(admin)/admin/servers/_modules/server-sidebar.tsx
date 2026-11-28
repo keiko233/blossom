@@ -41,8 +41,6 @@ export interface ServerSidebarProps {
   servers: ServerListItem[] | undefined;
   isPending: boolean;
   isError: boolean;
-  /** Runs after a choice is made, so a narrow layout can close the list. */
-  onNavigate: () => void;
 }
 
 /**
@@ -56,7 +54,6 @@ export function ServerSidebar({
   servers,
   isPending,
   isError,
-  onNavigate,
 }: ServerSidebarProps): React.ReactElement {
   const [query, setQuery] = useState("");
   const navRef = useRef<HTMLElement>(null);
@@ -109,7 +106,7 @@ export function ServerSidebar({
           <Button
             size="sm"
             variant="outline"
-            render={<Link to="/admin/servers/new" onClick={onNavigate} />}
+            render={<Link to="/admin/servers/new" />}
           >
             <PlusIcon />
             {m.admin_proxies_servers_add()}
@@ -149,10 +146,7 @@ export function ServerSidebar({
             </EmptyTitle>
           </EmptyHeader>
           <EmptyContent className="w-auto">
-            <Button
-              size="sm"
-              render={<Link to="/admin/servers/new" onClick={onNavigate} />}
-            >
+            <Button size="sm" render={<Link to="/admin/servers/new" />}>
               <PlusIcon />
               {m.admin_proxies_servers_add()}
             </Button>
@@ -175,7 +169,6 @@ export function ServerSidebar({
                   to="/admin/servers/$serverId/overview"
                   params={{ serverId: server.id }}
                   data-server-link
-                  onClick={onNavigate}
                   className={cn(
                     "flex flex-col gap-1 rounded-lg px-2.5 py-2 outline-none",
                     "hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/24",

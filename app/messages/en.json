@@ -1503,7 +1503,6 @@
   "admin_proxies_servers_select_title": "Select a server",
   "admin_proxies_servers_select_description": "Choose a server to see its status, nodes, settings and terminal, or add a new one.",
   "admin_proxies_servers_mobile_back": "All servers",
-  "admin_proxies_servers_mobile_switch": "Switch server",
   "admin_proxies_servers_sidebar_list_label": "Server list",
   "admin_proxies_servers_sidebar_search_label": "Search servers",
   "admin_proxies_servers_sidebar_search_placeholder": "Search by name, address or remark",
