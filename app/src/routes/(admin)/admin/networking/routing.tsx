@@ -27,6 +27,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardPanel } from "@/components/ui/card";
 import {
   Empty,
   EmptyContent,
@@ -689,10 +690,12 @@ function RouteComponent(): React.ReactElement {
               plan={plan ?? null}
               pending={planMutation.isPending}
             />
-            <NetworkingRollouts
-              rollouts={view.rollouts}
-              activationEnabled={view.activationEnabled}
-            />
+            <NetworkingSection title={m.admin_networking_rollout_title()}>
+              <NetworkingRollouts
+                rollouts={view.rollouts}
+                activationEnabled={view.activationEnabled}
+              />
+            </NetworkingSection>
           </div>
         </div>
       </PageContent>
@@ -716,10 +719,16 @@ function RouteComponent(): React.ReactElement {
 function RoutingRegionSkeleton() {
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
-      <div className="flex flex-col gap-3">
-        <TableSkeleton columns={4} rows={8} />
-      </div>
-      <InspectorSkeleton />
+      <Card className="min-w-0 overflow-hidden">
+        <CardPanel className="p-0">
+          <TableSkeleton columns={4} rows={8} />
+        </CardPanel>
+      </Card>
+      <Card className="min-w-0">
+        <CardPanel className="p-0">
+          <InspectorSkeleton />
+        </CardPanel>
+      </Card>
     </div>
   );
 }

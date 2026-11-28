@@ -274,6 +274,7 @@ function RouteComponent(): React.ReactElement {
             <NetworkingSection
               title={m.admin_networking_links_list_title()}
               description={m.admin_networking_links_list_description()}
+              flush={data.links.length > 0}
             >
               {data.links.length === 0 ? (
                 <Empty>
@@ -294,8 +295,8 @@ function RouteComponent(): React.ReactElement {
                   </Button>
                 </Empty>
               ) : (
-                <Table variant="pane">
-                  <TableHeader className="top-(--page-header-h)!">
+                <Table className="[&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
+                  <TableHeader>
                     <TableRow>
                       <TableHead>{m.admin_page_links_col_route()}</TableHead>
                       <TableHead className="hidden md:table-cell">
@@ -412,6 +413,7 @@ function RouteComponent(): React.ReactElement {
             <NetworkingSection
               title={m.admin_networking_port_forward_title()}
               description={m.admin_networking_port_forward_description()}
+              flush={(portForwards ?? []).length > 0}
               actions={
                 <Button
                   size="sm"
@@ -445,7 +447,7 @@ function RouteComponent(): React.ReactElement {
                   </Button>
                 </Empty>
               ) : (
-                <div className="divide-y border-y">
+                <div className="divide-y px-6">
                   {(portForwards ?? []).map((forward) => {
                     const transit = data.servers.find(
                       (row) => row.id === forward.serverId,
@@ -561,10 +563,12 @@ function RouteComponent(): React.ReactElement {
                   {m.admin_networking_action_view_topology()}
                 </Button>
               </NetworkingSection>
-              <NetworkingRollouts
-                rollouts={data.rollouts}
-                activationEnabled={data.activationEnabled}
-              />
+              <NetworkingSection title={m.admin_networking_rollout_title()}>
+                <NetworkingRollouts
+                  rollouts={data.rollouts}
+                  activationEnabled={data.activationEnabled}
+                />
+              </NetworkingSection>
             </div>
           </>
         )}
