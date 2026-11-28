@@ -1251,6 +1251,24 @@ async fn control_plane_operations_are_forwarded_to_the_core() {
         pty,
         Command::Pty(frame) if frame.frame_type == frame_type::PTY_OPEN
     ));
+
+    harness
+        .peer
+        .send(Ok(peer_frame(
+            "tunnel.request",
+            json!({
+                "tunnelId": "tun-1",
+                "targetHost": "10.0.0.5",
+                "targetPort": 22,
+                "tunnelToken": "tt_0123456789abcdef"
+            }),
+        )))
+        .unwrap();
+    let tunnel = harness.core.commands.recv().await.unwrap();
+    assert!(matches!(
+        tunnel,
+        Command::Tunnel(request) if request.tunnel_id == "tun-1" && request.target_port == 22
+    ));
 }
 
 #[tokio::test(start_paused = true)]

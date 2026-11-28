@@ -1,0 +1,24 @@
+[package]
+name = "blossom-ssh-tunnel"
+version.workspace = true
+edition.workspace = true
+
+# Compile-time isolation: this crate relays opaque SSH ciphertext only. It must
+# never depend on blossom-ssh-gateway (no SSH keys or sessions), blossom-config,
+# blossom-process, blossom-metering, or blossom-ws-v2; the composition root
+# converts the control-plane `tunnel.request` into a [`TunnelRequest`].
+[dependencies]
+async-trait = { workspace = true }
+blossom-ws-core = { path = "../blossom-ws-core" }
+clap = { workspace = true }
+futures-util = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-tungstenite = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

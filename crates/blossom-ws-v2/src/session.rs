@@ -29,7 +29,8 @@ use crate::codec::{
     self, AckOutcome, AckStage, ConfigAck, ConfigGet, ConfigIdentifier, ConfigNotify, ConfigState,
     DecodeError, ErrorCode, ErrorFrame, GetReason, Hello, Limits, LogPolicyAck, LogPolicyDesired,
     LogPolicyGet, LogPolicyNotify, MAX_FRAME_BYTES, Message, RuntimeState, Sender, StatusError,
-    StatusReason, StatusReport, TelemetrySubscribe, TrafficReport, TrafficResult, UpdatePolicy,
+    StatusReason, StatusReport, TelemetrySubscribe, TrafficReport, TrafficResult, TunnelRequest,
+    UpdatePolicy,
 };
 use crate::logs;
 use crate::snapshot::{SnapshotAssembler, SnapshotError, SnapshotLimits, VerifiedSnapshot};
@@ -172,6 +173,9 @@ pub enum Command {
     AcmeIssue(AcmeIssuePayload),
     AcmeDnsAck(AcmeDnsAckPayload),
     Pty(ReservedFrame),
+    /// A `jump_agent` tunnel to open on the dedicated data plane. The core
+    /// ignores it unless tunnels are enabled.
+    Tunnel(TunnelRequest),
 }
 
 /// The identifier the last apply failed on, and when. It lives with the bridge
@@ -1106,6 +1110,10 @@ async fn handle<W: Wire>(
         Message::PtyClose(close) => {
             require_welcome(state, wire, "pty.close").await?;
             forward_pty(commands, frame_type::PTY_CLOSE, close)?;
+        }
+        Message::TunnelRequest(request) => {
+            require_welcome(state, wire, "tunnel.request").await?;
+            let _ = commands.try_send(Command::Tunnel(request));
         }
         Message::TelemetrySubscribe(subscription) => {
             require_welcome(state, wire, "telemetry.subscribe").await?;
