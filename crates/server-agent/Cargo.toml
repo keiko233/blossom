@@ -12,6 +12,7 @@ anyhow = { workspace = true }
 blossom-acme = { path = "../blossom-acme" }
 blossom-api-client = { path = "../blossom-api-client" }
 blossom-config = { path = "../blossom-config" }
+blossom-local-bridge = { path = "../blossom-local-bridge" }
 blossom-logs = { path = "../blossom-logs" }
 blossom-metering = { path = "../blossom-metering" }
 blossom-oauth = { path = "../blossom-oauth" }
@@ -19,6 +20,7 @@ blossom-probe = { path = "../blossom-probe" }
 blossom-process = { path = "../blossom-process" }
 blossom-pty = { path = "../blossom-pty" }
 blossom-service = { path = "../blossom-service" }
+blossom-ssh-gateway = { path = "../blossom-ssh-gateway" }
 blossom-ws-core = { path = "../blossom-ws-core" }
 blossom-ws-v2 = { path = "../blossom-ws-v2" }
 chrono = { workspace = true }

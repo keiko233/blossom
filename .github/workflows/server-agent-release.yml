@@ -84,8 +84,67 @@ jobs:
           overwrite: true
           retention-days: 7
 
+  # Admin-workstation builds for `server-agent local-bridge` (and the other
+  # standalone modes). Native runners avoid cross-compiling the C crypto
+  # dependencies. These assets never gate the Linux release: the release job
+  # needs only `build` to succeed and publishes whichever of these finished.
+  build-workstation:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - asset: server-agent-darwin-arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            extension: ""
+            experimental: false
+          - asset: server-agent-darwin-amd64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            extension: ""
+            experimental: false
+          # Windows stays non-blocking until the native-service crate
+          # (blossom-service) gates its Unix-only helper code on `cfg(unix)`.
+          - asset: server-agent-windows-amd64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            extension: .exe
+            experimental: true
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.experimental }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit-sha }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build binary
+        shell: bash
+        env:
+          AGENT_BUILD_ID: ${{ inputs.commit-sha }}
+        run: |
+          cargo build --release --locked -p server-agent --target "${{ matrix.target }}"
+          binary="target/${{ matrix.target }}/release/server-agent${{ matrix.extension }}"
+          "$binary" --version
+          mv "$binary" "${{ matrix.asset }}${{ matrix.extension }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}${{ matrix.extension }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
   release:
-    needs: build
+    needs: [build, build-workstation]
+    # Publish when every Linux build succeeded, even if a workstation build
+    # failed; the missing asset is then simply absent from the release.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -100,9 +159,15 @@ jobs:
           pattern: server-agent-*-*
           merge-multiple: true
 
+      # The Linux assets are required; workstation assets are listed when
+      # their build finished.
       - name: Build SHA256SUMS
         working-directory: release-assets
-        run: sha256sum server-agent-linux-amd64 server-agent-linux-arm64 > SHA256SUMS
+        run: |
+          test -f server-agent-linux-amd64
+          test -f server-agent-linux-arm64
+          sha256sum server-agent-* > SHA256SUMS
+          cat SHA256SUMS
 
       - name: Upload release assets
         env:
@@ -110,7 +175,6 @@ jobs:
           TAG_NAME: ${{ inputs.tag }}
         run: |
           gh release upload "$TAG_NAME" \
-            release-assets/server-agent-linux-amd64 \
-            release-assets/server-agent-linux-arm64 \
+            release-assets/server-agent-* \
             release-assets/SHA256SUMS \
             --clobber
