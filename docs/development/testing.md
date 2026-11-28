@@ -27,11 +27,11 @@ Statements are **Established** unless marked **Recommended**.
 
 ### Server agent (cargo)
 
-- Inline unit tests in each module; `cargo test --locked` from `server-agent/`. No sing-box binary or network needed.
-- `server-agent/tests/ws_v2_lifecycle.rs` runs the real agent binary with the default static-token entry point (no `--ws-protocol` flag) against a loopback v2 WebSocket control plane and a fake sing-box in a disposable state directory. It asserts that no HTTP agent API call occurs, and covers apply, exact traffic replay after a lost acknowledgement, status reconciliation, rollback, offline last-known-good startup, redacted tail delivery, reconnect subscription reset, paginated retained search and context lookup, history before any live viewer, live network rates, inspection, and unsubscribe.
-- `server-agent/tests/oauth_service.rs` runs the real `enroll` CLI and the default v2 service (no protocol flag) against a disposable loopback enrollment, token and WebSocket server. It covers protected-file permissions, one-shot redemption, same-origin response validation, automatic v2 selection, token refresh and credential rotation, service restart, the last-known-good proxy during a token outage, and the absence of legacy HTTP agent polling.
-- A Docker-based end-to-end managed-TLS test (`server-agent/scripts/test-managed-tls-docker.sh` with `tests/mock_control_plane.py`) runs in CI. See [Server agent](server-agent.md#checks).
-- `examples/query_stats.rs` is a manual smoke test against a live sing-box, not an automated check.
+- Inline unit tests in each crate; `cargo test --workspace --locked` from the repo root. No sing-box binary or network needed.
+- `crates/server-agent/tests/ws_v2_lifecycle.rs` runs the real agent binary with the default static-token entry point (no `--ws-protocol` flag) against a loopback v2 WebSocket control plane and a fake sing-box in a disposable state directory. It asserts that no HTTP agent API call occurs, and covers apply, exact traffic replay after a lost acknowledgement, status reconciliation, rollback, offline last-known-good startup, redacted tail delivery, reconnect subscription reset, paginated retained search and context lookup, history before any live viewer, live network rates, inspection, and unsubscribe.
+- `crates/server-agent/tests/oauth_service.rs` runs the real `enroll` CLI and the default v2 service (no protocol flag) against a disposable loopback enrollment, token and WebSocket server. It covers protected-file permissions, one-shot redemption, same-origin response validation, automatic v2 selection, token refresh and credential rotation, service restart, the last-known-good proxy during a token outage, and the absence of legacy HTTP agent polling.
+- A Docker-based end-to-end managed-TLS test (`server-agent/scripts/test-managed-tls-docker.sh` with `server-agent/tests/mock_control_plane.py`) runs in CI. See [Server agent](server-agent.md#checks).
+- `crates/server-agent/examples/query_stats.rs` is a manual smoke test against a live sing-box, not an automated check.
 
 ### Not covered by automation
 
@@ -50,8 +50,8 @@ From the repo root unless noted. Taken from `package.json` and CI; the `pnpm` an
 | Format                | `pnpm fmt`                                                                                                              | `oxfmt`; rewrites files, so review the diff.                                                            |
 | Lint                  | `pnpm lint`                                                                                                             | `oxlint`; only `no-unused-vars` is enabled. The pre-commit hook uses `--deny-warnings`.                 |
 | Type check            | `pnpm --filter @blossom/app exec tsc --noEmit`                                                                          | No script and not in CI; `vite build` does not type-check. Not verified whether the baseline is clean.  |
-| Agent tests           | `cd server-agent && cargo test --locked`                                                                                | CI.                                                                                                     |
-| Agent format / lint   | `cd server-agent && cargo fmt --all -- --check` and `cargo clippy --locked --all-targets --all-features -- -D warnings` | CI.                                                                                                     |
+| Agent tests           | `cargo test --workspace --locked`                                                                                | CI.                                                                                                     |
+| Agent format / lint   | `cargo fmt --all -- --check` and `cargo clippy --workspace --locked --all-targets --all-features -- -D warnings` | CI.                                                                                                     |
 
 CI (`.github/workflows/test.yml`) runs `pnpm test` and a build of every deploy target (`pnpm build`, then `build:node`, `build:vercel`) for the app, and test, fmt, clippy, image build and the managed-TLS script for the agent. It does not run `pnpm lint`, `pnpm fmt` or a type check for the app; the pre-commit hook is the only automated lint/format gate there. **Recommended**: run a type check yourself after non-trivial TypeScript changes, since nothing else will.
 

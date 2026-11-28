@@ -17,7 +17,6 @@ import {
 async function createFixtureRepository(version = "0.1.0"): Promise<string> {
   const repository = await mkdtemp(path.join(tmpdir(), "blossom-release-"));
   await mkdir(path.join(repository, "app"), { recursive: true });
-  await mkdir(path.join(repository, "server-agent"), { recursive: true });
   await writeFile(
     path.join(repository, "package.json"),
     `${JSON.stringify({ name: "fixture", private: true, version }, null, 2)}\n`,
@@ -27,12 +26,12 @@ async function createFixtureRepository(version = "0.1.0"): Promise<string> {
     `${JSON.stringify({ name: "fixture-app", private: true, version }, null, 2)}\n`,
   );
   await writeFile(
-    path.join(repository, "server-agent/Cargo.toml"),
-    `[package]\nname = "server-agent"\nversion = "${version}"\n`,
+    path.join(repository, "Cargo.toml"),
+    `[workspace]\nmembers = ["crates/*"]\n\n[workspace.package]\nversion = "${version}"\nedition = "2024"\n`,
   );
   await writeFile(
-    path.join(repository, "server-agent/Cargo.lock"),
-    `[[package]]\nname = "other"\nversion = "1.0.0"\n\n[[package]]\nname = "server-agent"\nversion = "${version}"\n`,
+    path.join(repository, "Cargo.lock"),
+    `[[package]]\nname = "other"\nversion = "1.0.0"\n\n[[package]]\nname = "blossom-logs"\nversion = "${version}"\n\n[[package]]\nname = "server-agent"\nversion = "${version}"\n`,
   );
   return repository;
 }
@@ -86,12 +85,12 @@ test("rejects missing and mismatched versions across manifests", async () => {
     `${JSON.stringify({ name: "fixture-app", private: true, version: "0.1.0" }, null, 2)}\n`,
   );
   await writeFile(
-    path.join(repository, "server-agent/Cargo.toml"),
-    `[package]\nname = "server-agent"\nversion = "0.2.0"\n`,
+    path.join(repository, "Cargo.toml"),
+    `[workspace.package]\nversion = "0.2.0"\n`,
   );
   await writeFile(
-    path.join(repository, "server-agent/Cargo.lock"),
-    `[[package]]\nname = "server-agent"\nversion = "0.2.0"\n`,
+    path.join(repository, "Cargo.lock"),
+    `[[package]]\nname = "blossom-logs"\nversion = "0.2.0"\n\n[[package]]\nname = "server-agent"\nversion = "0.2.0"\n`,
   );
   await assert.rejects(
     readCurrentVersion(repository),
@@ -112,8 +111,8 @@ test("creates a unified release plan", async () => {
   assert.deepEqual(plan.files, [
     "package.json",
     "app/package.json",
-    "server-agent/Cargo.toml",
-    "server-agent/Cargo.lock",
+    "Cargo.toml",
+    "Cargo.lock",
   ]);
   assert.equal(tagFor(plan.version), "v1.4.0");
 });
@@ -136,15 +135,10 @@ test("updates JSON and Cargo files together without external dependencies", asyn
     ).version,
     "1.4.0",
   );
-  const manifest = await readFile(
-    path.join(repository, "server-agent/Cargo.toml"),
-    "utf8",
-  );
-  const lock = await readFile(
-    path.join(repository, "server-agent/Cargo.lock"),
-    "utf8",
-  );
-  assert.match(manifest, /name = "server-agent"\nversion = "1\.4\.0"/);
+  const manifest = await readFile(path.join(repository, "Cargo.toml"), "utf8");
+  const lock = await readFile(path.join(repository, "Cargo.lock"), "utf8");
+  assert.match(manifest, /\[workspace\.package\]\nversion = "1\.4\.0"/);
+  assert.match(lock, /name = "blossom-logs"\nversion = "1\.4\.0"/);
   assert.match(lock, /name = "server-agent"\nversion = "1\.4\.0"/);
   assert.equal(await readCurrentVersion(repository), "1.4.0");
 });

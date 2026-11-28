@@ -1,0 +1,19 @@
+[package]
+name = "blossom-api-client"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+chrono = { workspace = true }
+progenitor-client = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[build-dependencies]
+openapiv3 = { workspace = true }
+prettyplease = { workspace = true }
+progenitor = { workspace = true }
+serde_json = { workspace = true }
+syn = { workspace = true }

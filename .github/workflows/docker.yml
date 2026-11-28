@@ -78,7 +78,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ matrix.target['cache-path'] }}
-          key: cache-mounts-${{ matrix.target.name }}-${{ matrix.platform.arch }}-${{ hashFiles('pnpm-lock.yaml', 'server-agent/Cargo.lock') }}
+          key: cache-mounts-${{ matrix.target.name }}-${{ matrix.platform.arch }}-${{ hashFiles('pnpm-lock.yaml', 'Cargo.lock') }}
           restore-keys: |
             cache-mounts-${{ matrix.target.name }}-${{ matrix.platform.arch }}-
 

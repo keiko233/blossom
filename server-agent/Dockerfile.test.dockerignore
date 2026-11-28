@@ -1,0 +1,11 @@
+.git
+**/node_modules
+target
+server-agent/target
+app
+packages/database
+packages/domain
+docs
+.agents
+.env
+.env.*

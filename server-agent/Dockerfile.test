@@ -14,12 +14,13 @@ ARG BUILD_ID
 ENV AGENT_BUILD_ID=$BUILD_ID
 
 WORKDIR /app
-COPY Cargo.toml Cargo.lock build.rs ./
-COPY openapi ./openapi
-COPY src ./src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY server-agent/openapi ./server-agent/openapi
+COPY packages/contracts/fixtures ./packages/contracts/fixtures
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/app/target \
-    cargo build --release --locked && \
+    cargo build --release --locked -p server-agent && \
     mkdir -p /seed && \
     cp target/release/server-agent /seed/server-agent
 
@@ -29,7 +30,7 @@ ARG SING_BOX_VERSION=1.14.4
 RUN apk add --no-cache ca-certificates tzdata tini curl jq tar
 
 COPY --from=agent /seed/server-agent /opt/blossom-seed/server-agent
-COPY scripts/entrypoint.sh /usr/local/bin/blossom-entrypoint
+COPY server-agent/scripts/entrypoint.sh /usr/local/bin/blossom-entrypoint
 RUN chmod 0755 /opt/blossom-seed/server-agent /usr/local/bin/blossom-entrypoint
 
 RUN set -eux; \
