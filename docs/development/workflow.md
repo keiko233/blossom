@@ -53,6 +53,11 @@ Husky runs two hooks (`.husky/`):
 
 Markdown outside `app/` and `packages/` (including these guides) is not formatted by the hook. Fix hook failures rather than bypassing them with `--no-verify`. `HUSKY=0` makes Husky a no-op for environments without `.git`, such as Docker builds.
 
+## Branches and Pull Requests
+
+- **Recommended (branch naming):** Every development branch—in the main checkout or an isolated worktree—must follow the `type/branch` naming convention (`feat/<name>`, `fix/<name>`, `docs/<name>`, `refactor/<name>`, `chore/<name>`, `test/<name>`, `build/<name>`, `ci/<name>`).
+- **Recommended (PR titles):** Every pull request title must follow the same Conventional Commits format as commit messages (`type(scope): subject` or `type: subject`), with an imperative subject within 72 characters and no trailing period (for example, `feat(ui): add floating mobile navbar` or `fix(auth): migrate oauth schema for better-auth 1.7`).
+
 ## Commits
 
 Conventional Commits are enforced by `commitlint`. Existing history uses `type(scope): subject`, for example `fix(auth): migrate oauth schema for better-auth 1.7`, `feat(server-agent): prefer IPv6 for bootstrap GitHub requests`, `chore(deps): update rust crate clap to v4.6.8`. Common types are `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `build`, `ci`.

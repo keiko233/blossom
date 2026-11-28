@@ -77,11 +77,12 @@ Follow [Worktrees and resource reuse](docs/development/workflow.md#worktrees-and
 - Check the host filesystem before seeding `server-agent/target/` (on Linux Btrfs, independent `cp -a --reflink=always` CoW clones may be used when the source target is idle; never share a writable `target/`, `CARGO_TARGET_DIR`, `node_modules/`, database, or dev port across checkouts).
 - Pre-existing worktrees (e.g., `t3/*`) belong to separate threads; do not modify or remove them unless instructed.
 
-## 9. Git Commits & Side-Effecting Commands
+## 9. Git Branches, Commits, PRs & Side-Effecting Commands
 
 Follow [Workflow](docs/development/workflow.md).
 
 - Commands such as `db:migrate`, `db:push`, `pnpm dev`, and `cargo run` act on `DATABASE_URL` or start long-running processes; verify you target a disposable local database and temporary `--state-dir` before running them.
+- All branches must follow the `type/branch` naming convention (`feat/`, `fix/`, `docs/`, `refactor/`, `chore/`, `test/`, `build/`, `ci/`), and PR titles must follow the same Conventional Commits format as commit messages (`type(scope): subject` or `type: subject`).
 - Stage explicit paths (`git add path/to/file`), never `git add .` or `-A`.
 - Keep commits atomic and buildable; fold corrections into unpushed commits rather than creating fix-up commits. Keep subjects imperative, under 72 characters, without a trailing period.
 
