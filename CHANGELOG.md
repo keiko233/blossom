@@ -1,6 +1,12 @@
 # Changelog
 
 All notable changes to Blossom.
+## v1.9.2 - 2026-11-29
+
+### Fixed
+
+- Gate Linux telemetry helpers behind cfg(target_os = "linux")
+
 ## v1.9.1 - 2026-11-29
 
 ### Added
