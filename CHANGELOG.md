@@ -1,6 +1,12 @@
 # Changelog
 
 All notable changes to Blossom.
+## v1.9.3 - 2026-11-29
+
+### Fixed
+
+- Retry transient ETXTBSY on check_config and avoid printf width quirk (#312)
+
 ## v1.9.2 - 2026-11-29
 
 ### Fixed
