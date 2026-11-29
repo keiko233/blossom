@@ -12,6 +12,7 @@ use std::time::Instant;
 use sha2::{Digest as _, Sha256};
 
 use crate::codec::TelemetryNetwork;
+#[cfg(target_os = "linux")]
 use blossom_telemetry::LinuxRead;
 
 /// Longest window the contract accepts; a longer one is treated as a
@@ -148,12 +149,14 @@ impl Tracker {
 
 /// Reads and parses `/proc/net/dev`; `None` means the file could not be read,
 /// which is different from a successful read with no usable interfaces.
+#[cfg(target_os = "linux")]
 pub fn read_counters(linux: &impl LinuxRead) -> Option<Vec<InterfaceCounters>> {
     linux
         .text("/proc/net/dev")
         .map(|input| parse_counters(&input))
 }
 
+#[cfg(target_os = "linux")]
 fn parse_counters(input: &str) -> Vec<InterfaceCounters> {
     let mut counters = Vec::new();
     for line in input.lines().skip(2) {
@@ -209,14 +212,18 @@ pub fn scope_key(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(target_os = "linux")]
     use std::collections::HashMap;
     use std::time::Duration;
 
     use super::*;
+    #[cfg(target_os = "linux")]
     use blossom_telemetry::{Interface, Usage};
 
+    #[cfg(target_os = "linux")]
     struct Fixture(HashMap<&'static str, &'static str>);
 
+    #[cfg(target_os = "linux")]
     impl LinuxRead for Fixture {
         fn text(&self, path: &str) -> Option<String> {
             self.0.get(path).map(ToString::to_string)
@@ -246,6 +253,7 @@ mod tests {
             .collect()
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn parses_proc_net_dev_and_ignores_loopback() {
         let input = concat!(
@@ -261,6 +269,7 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_read_failure_keeps_the_last_interface_identity() {
         let linux = Fixture(HashMap::new());
