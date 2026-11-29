@@ -1,6 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftIcon, CheckIcon, CopyIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  CopyIcon,
+  ServerIcon,
+  SquareTerminalIcon,
+} from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 
@@ -20,6 +26,7 @@ import {
   CardPanel,
   CardTitle,
 } from "@/components/ui/card";
+import { Radio, RadioGroup } from "@/components/ui/radio-group";
 import {
   Select,
   SelectItem,
@@ -29,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toastManager } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
 import {
   AGENT_ONBOARDING_GRANT_QUERY_KEY,
@@ -38,7 +46,11 @@ import {
   getOnboardingGrantStatus,
 } from "@/query/agent-identity";
 
+import { SshOnboardingWizard } from "./ssh-onboarding-wizard";
+
 const SERVERS_LIST = "/admin/servers" as const;
+
+type OnboardingMode = "agent" | "ssh";
 
 interface CommandCardProps {
   title: string;
@@ -105,6 +117,62 @@ function connectionLabel(server: {
   return m.admin_proxies_servers_onboarding_waiting_connection();
 }
 
+function OnboardingModeSelector({
+  mode,
+  onChange,
+}: {
+  mode: OnboardingMode;
+  onChange(mode: OnboardingMode): void;
+}): React.ReactElement {
+  return (
+    <RadioGroup
+      className="grid gap-3 md:grid-cols-2"
+      value={mode}
+      onValueChange={(next) => onChange(next as OnboardingMode)}
+      data-slot="onboarding-mode-selector"
+    >
+      <label
+        className={cn(
+          "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors",
+          mode === "agent"
+            ? "border-primary/48 bg-primary/5"
+            : "border-input hover:bg-accent/40",
+        )}
+      >
+        <Radio value="agent" className="mt-0.5" />
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="flex items-center gap-2 text-sm font-semibold">
+            <ServerIcon className="size-4" />
+            {m.admin_proxies_servers_onboarding_mode_agent()}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {m.admin_proxies_servers_onboarding_mode_agent_description()}
+          </span>
+        </span>
+      </label>
+      <label
+        className={cn(
+          "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors",
+          mode === "ssh"
+            ? "border-primary/48 bg-primary/5"
+            : "border-input hover:bg-accent/40",
+        )}
+      >
+        <Radio value="ssh" className="mt-0.5" />
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="flex items-center gap-2 text-sm font-semibold">
+            <SquareTerminalIcon className="size-4" />
+            {m.admin_proxies_servers_onboarding_mode_ssh()}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {m.admin_proxies_servers_onboarding_mode_ssh_description()}
+          </span>
+        </span>
+      </label>
+    </RadioGroup>
+  );
+}
+
 /**
  * "Add a server" onboarding. No server row exists until the generated
  * command runs and redeems its one-time grant, so abandoning the page leaves
@@ -112,6 +180,7 @@ function connectionLabel(server: {
  */
 export function ServerOnboardingPage(): React.ReactElement {
   const [requestedVersion, setRequestedVersion] = useState("latest");
+  const [mode, setMode] = useState<OnboardingMode>("agent");
 
   const versionsQuery = useQuery({
     queryKey: AGENT_RELEASE_VERSION_QUERY_KEY,
@@ -186,163 +255,173 @@ export function ServerOnboardingPage(): React.ReactElement {
       </PageHeader>
 
       <PageContent width="form">
-        <p className="text-sm text-muted-foreground">
-          {m.admin_proxies_servers_onboarding_description()}
-        </p>
+        <OnboardingModeSelector mode={mode} onChange={setMode} />
 
-        <Card render={<section />}>
-          <CardHeader className="border-b py-4">
-            <CardTitle className="text-sm font-semibold">
-              {m.admin_proxies_servers_onboarding_generate()}
-            </CardTitle>
-          </CardHeader>
-          <CardPanel className="flex flex-col gap-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium">
-                  {m.admin_proxies_servers_onboarding_version_label()}
-                </span>
-                <Select
-                  items={versions.map((version) => ({
-                    label: versionLabel(version),
-                    value: version.value,
-                  }))}
-                  value={selectedVersion?.value ?? "latest"}
-                  onValueChange={(next) => setRequestedVersion(String(next))}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectPopup>
-                    {versions.map((version) => (
-                      <SelectItem key={version.value} value={version.value}>
-                        {versionLabel(version)}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-                {versionsQuery.isPending ? (
-                  <span
-                    className="flex flex-col gap-1.5"
-                    role="status"
-                    aria-busy="true"
-                  >
-                    <span className="sr-only">
-                      {m.admin_proxies_servers_onboarding_version_loading()}
-                    </span>
-                    <Skeleton className="h-3 w-32" />
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex flex-col justify-end">
-                <Button
-                  loading={createGrant.isPending}
-                  onClick={() => createGrant.mutate()}
-                >
-                  {grant
-                    ? m.admin_proxies_servers_onboarding_regenerate()
-                    : m.admin_proxies_servers_onboarding_generate()}
-                </Button>
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {m.admin_proxies_servers_onboarding_grants_note({
-                minutes: versionsQuery.data?.grantLifetimeMinutes ?? 15,
-              })}
-            </p>
-          </CardPanel>
-        </Card>
-
-        {grant ? (
+        {mode === "agent" ? (
           <>
-            <Alert variant="warning">
-              <AlertTitle>
-                {m.admin_proxies_servers_onboarding_secret_title()}
-              </AlertTitle>
-              <AlertDescription>
-                {m.admin_proxies_servers_onboarding_secret_description()}
-              </AlertDescription>
-            </Alert>
-
-            <CommandCard
-              key={`docker-${grant.grantId}`}
-              title={m.admin_proxies_servers_onboarding_docker_title()}
-              description={m.admin_proxies_servers_onboarding_docker_description()}
-              command={grant.dockerCommand}
-            />
-            <CommandCard
-              key={`host-${grant.grantId}`}
-              title={m.admin_proxies_servers_onboarding_host_title()}
-              description={m.admin_proxies_servers_onboarding_host_description()}
-              command={grant.hostCommand}
-            />
+            <p className="text-sm text-muted-foreground">
+              {m.admin_proxies_servers_onboarding_description()}
+            </p>
 
             <Card render={<section />}>
               <CardHeader className="border-b py-4">
                 <CardTitle className="text-sm font-semibold">
-                  {m.admin_proxies_servers_onboarding_status_title()}
+                  {m.admin_proxies_servers_onboarding_generate()}
                 </CardTitle>
               </CardHeader>
-              <CardPanel className="flex flex-col gap-3">
-                {statusQuery.isPending ? (
-                  <div
-                    className="flex flex-col gap-2"
-                    role="status"
-                    aria-busy="true"
-                  >
-                    <span className="sr-only">
-                      {m.admin_proxies_servers_onboarding_status_loading()}
+              <CardPanel className="flex flex-col gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="flex flex-col gap-2">
+                    <span className="text-sm font-medium">
+                      {m.admin_proxies_servers_onboarding_version_label()}
                     </span>
-                    <Skeleton className="h-4 w-56" />
-                    <Skeleton className="h-4 w-40" />
-                  </div>
-                ) : status ? (
-                  <>
-                    <p className="text-sm">
-                      {status.status === "issued"
-                        ? m.admin_proxies_servers_onboarding_status_waiting()
-                        : status.status === "redeeming"
-                          ? m.admin_proxies_servers_onboarding_status_redeeming()
-                          : status.status === "redeemed"
-                            ? m.admin_proxies_servers_onboarding_status_redeemed()
-                            : status.status === "expired"
-                              ? m.admin_proxies_servers_onboarding_status_expired()
-                              : m.admin_proxies_servers_onboarding_status_revoked()}
-                    </p>
-                    {status.server ? (
-                      <>
-                        <p className="text-sm text-muted-foreground">
-                          {m.admin_proxies_servers_onboarding_server({
-                            name: status.server.name ?? status.server.id,
-                            state: connectionLabel(status.server),
-                          })}
-                        </p>
-                        {createdServerId ? (
-                          <div>
-                            <Button
-                              render={
-                                <Link
-                                  to="/admin/servers/$serverId"
-                                  params={{ serverId: createdServerId }}
-                                />
-                              }
-                            >
-                              {m.admin_proxies_servers_onboarding_open_server()}
-                            </Button>
-                          </div>
-                        ) : null}
-                      </>
+                    <Select
+                      items={versions.map((version) => ({
+                        label: versionLabel(version),
+                        value: version.value,
+                      }))}
+                      value={selectedVersion?.value ?? "latest"}
+                      onValueChange={(next) =>
+                        setRequestedVersion(String(next))
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectPopup>
+                        {versions.map((version) => (
+                          <SelectItem key={version.value} value={version.value}>
+                            {versionLabel(version)}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
+                    {versionsQuery.isPending ? (
+                      <span
+                        className="flex flex-col gap-1.5"
+                        role="status"
+                        aria-busy="true"
+                      >
+                        <span className="sr-only">
+                          {m.admin_proxies_servers_onboarding_version_loading()}
+                        </span>
+                        <Skeleton className="h-3 w-32" />
+                      </span>
                     ) : null}
-                  </>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    {m.admin_proxies_servers_onboarding_status_waiting()}
-                  </p>
-                )}
+                  </div>
+                  <div className="flex flex-col justify-end">
+                    <Button
+                      loading={createGrant.isPending}
+                      onClick={() => createGrant.mutate()}
+                    >
+                      {grant
+                        ? m.admin_proxies_servers_onboarding_regenerate()
+                        : m.admin_proxies_servers_onboarding_generate()}
+                    </Button>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {m.admin_proxies_servers_onboarding_grants_note({
+                    minutes: versionsQuery.data?.grantLifetimeMinutes ?? 15,
+                  })}
+                </p>
               </CardPanel>
             </Card>
+
+            {grant ? (
+              <>
+                <Alert variant="warning">
+                  <AlertTitle>
+                    {m.admin_proxies_servers_onboarding_secret_title()}
+                  </AlertTitle>
+                  <AlertDescription>
+                    {m.admin_proxies_servers_onboarding_secret_description()}
+                  </AlertDescription>
+                </Alert>
+
+                <CommandCard
+                  key={`docker-${grant.grantId}`}
+                  title={m.admin_proxies_servers_onboarding_docker_title()}
+                  description={m.admin_proxies_servers_onboarding_docker_description()}
+                  command={grant.dockerCommand}
+                />
+                <CommandCard
+                  key={`host-${grant.grantId}`}
+                  title={m.admin_proxies_servers_onboarding_host_title()}
+                  description={m.admin_proxies_servers_onboarding_host_description()}
+                  command={grant.hostCommand}
+                />
+
+                <Card render={<section />}>
+                  <CardHeader className="border-b py-4">
+                    <CardTitle className="text-sm font-semibold">
+                      {m.admin_proxies_servers_onboarding_status_title()}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardPanel className="flex flex-col gap-3">
+                    {statusQuery.isPending ? (
+                      <div
+                        className="flex flex-col gap-2"
+                        role="status"
+                        aria-busy="true"
+                      >
+                        <span className="sr-only">
+                          {m.admin_proxies_servers_onboarding_status_loading()}
+                        </span>
+                        <Skeleton className="h-4 w-56" />
+                        <Skeleton className="h-4 w-40" />
+                      </div>
+                    ) : status ? (
+                      <>
+                        <p className="text-sm">
+                          {status.status === "issued"
+                            ? m.admin_proxies_servers_onboarding_status_waiting()
+                            : status.status === "redeeming"
+                              ? m.admin_proxies_servers_onboarding_status_redeeming()
+                              : status.status === "redeemed"
+                                ? m.admin_proxies_servers_onboarding_status_redeemed()
+                                : status.status === "expired"
+                                  ? m.admin_proxies_servers_onboarding_status_expired()
+                                  : m.admin_proxies_servers_onboarding_status_revoked()}
+                        </p>
+                        {status.server ? (
+                          <>
+                            <p className="text-sm text-muted-foreground">
+                              {m.admin_proxies_servers_onboarding_server({
+                                name: status.server.name ?? status.server.id,
+                                state: connectionLabel(status.server),
+                              })}
+                            </p>
+                            {createdServerId ? (
+                              <div>
+                                <Button
+                                  render={
+                                    <Link
+                                      to="/admin/servers/$serverId"
+                                      params={{ serverId: createdServerId }}
+                                    />
+                                  }
+                                >
+                                  {m.admin_proxies_servers_onboarding_open_server()}
+                                </Button>
+                              </div>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {m.admin_proxies_servers_onboarding_status_waiting()}
+                      </p>
+                    )}
+                  </CardPanel>
+                </Card>
+              </>
+            ) : null}
           </>
-        ) : null}
+        ) : (
+          <SshOnboardingWizard />
+        )}
       </PageContent>
     </WorkspaceViewport>
   );

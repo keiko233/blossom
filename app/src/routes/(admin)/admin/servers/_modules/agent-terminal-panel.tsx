@@ -1,5 +1,6 @@
 "use client";
 
+import { BotIcon, GlobeIcon, ServerIcon } from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 
@@ -8,6 +9,7 @@ import {
   type XtermTerminalHandle,
 } from "@/components/terminal/xterm-terminal";
 import { Confirm } from "@/components/ui/confirm";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PTY_OPEN_TIMEOUT_MS } from "@/lib/pty-protocol";
 import {
   clampTerminalFontSize,
@@ -19,6 +21,7 @@ import {
 import { m } from "@/paraglide/messages";
 import type { ServerDTO } from "@/query/servers";
 
+import { SshTerminalPanel } from "./ssh-terminal-panel";
 import { TerminalEmptyState } from "./terminal-empty-state";
 import {
   TerminalSessionBar,
@@ -29,6 +32,8 @@ import { TerminalStatusBar } from "./terminal-status-bar";
 export interface AgentTerminalPanelProps {
   server: ServerDTO;
 }
+
+export type TerminalChannel = "ssh" | "agent" | "browser";
 
 interface ServerFrame {
   type?: string;
@@ -156,9 +161,12 @@ function exitNotice(payload: ServerFrame["payload"]): string {
  * upgrade and relays it to the already-enrolled agent. The terminal is shown
  * as connected only after the agent reports that its shell started.
  */
-export function AgentTerminalPanel({
+function AgentPtyTerminal({
   server,
-}: AgentTerminalPanelProps): React.ReactElement {
+  channelSwitcher,
+}: AgentTerminalPanelProps & {
+  channelSwitcher: React.ReactNode;
+}): React.ReactElement {
   const terminalRef = useRef<XtermTerminalHandle>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const sessionRef = useRef<string | null>(null);
@@ -412,6 +420,11 @@ export function AgentTerminalPanel({
 
   const connect = () => void open();
 
+  const sendQuickCommand = (command: string) => {
+    send("pty.data", { data: `${command}\r` });
+    terminalRef.current?.focus();
+  };
+
   // A shell that ended keeps its scrollback; only failures before a session
   // exists take over the canvas.
   const showEmptyState =
@@ -423,6 +436,7 @@ export function AgentTerminalPanel({
       data-slot="agent-terminal-panel"
     >
       <TerminalSessionBar
+        channelSwitcher={channelSwitcher}
         fontSize={fontSize}
         host={server.address}
         identity={identity}
@@ -430,7 +444,13 @@ export function AgentTerminalPanel({
         onConnect={connect}
         onDisconnect={disconnect}
         onFontSizeChange={changeFontSize}
+        onJournalctlTail={() => sendQuickCommand("journalctl -n 200 -f")}
         onRefit={() => terminalRef.current?.fit()}
+        onSingBoxStatus={() =>
+          sendQuickCommand(
+            "systemctl status sing-box --no-pager || systemctl status blossom-sing-box --no-pager",
+          )
+        }
         opening={opening}
         phase={phase}
         terminalMounted={terminalMounted}
@@ -479,5 +499,84 @@ export function AgentTerminalPanel({
         rows={size.rows}
       />
     </section>
+  );
+}
+
+function TerminalChannelSwitcher({
+  channel,
+  onChange,
+}: {
+  channel: TerminalChannel;
+  onChange(channel: TerminalChannel): void;
+}): React.ReactElement {
+  return (
+    <ToggleGroup
+      aria-label={m.agent_terminal_channel_label()}
+      className="ms-1"
+      size="sm"
+      value={[channel]}
+      onValueChange={(values) => {
+        const next = values[0];
+        if (next === "ssh" || next === "agent" || next === "browser") {
+          onChange(next);
+        }
+      }}
+    >
+      <ToggleGroupItem aria-label={m.agent_terminal_channel_ssh()} value="ssh">
+        <ServerIcon aria-hidden />
+        <span className="max-xl:sr-only">{m.agent_terminal_channel_ssh()}</span>
+      </ToggleGroupItem>
+      <ToggleGroupItem
+        aria-label={m.agent_terminal_channel_agent()}
+        value="agent"
+      >
+        <BotIcon aria-hidden />
+        <span className="max-xl:sr-only">
+          {m.agent_terminal_channel_agent()}
+        </span>
+      </ToggleGroupItem>
+      <ToggleGroupItem
+        aria-label={m.agent_terminal_channel_browser()}
+        value="browser"
+      >
+        <GlobeIcon aria-hidden />
+        <span className="max-xl:sr-only">
+          {m.agent_terminal_channel_browser()}
+        </span>
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+}
+
+/**
+ * One terminal workbench with three explicit data paths: control-plane SSH,
+ * the enrolled agent PTY, and browser-direct through the local bridge. The
+ * selected channel owns its socket and closes it on unmount.
+ */
+export function AgentTerminalPanel({
+  server,
+}: AgentTerminalPanelProps): React.ReactElement {
+  const [channel, setChannel] = useState<TerminalChannel>("agent");
+  const channelSwitcher = (
+    <TerminalChannelSwitcher channel={channel} onChange={setChannel} />
+  );
+
+  if (channel === "agent") {
+    return (
+      <AgentPtyTerminal
+        key="agent"
+        server={server}
+        channelSwitcher={channelSwitcher}
+      />
+    );
+  }
+
+  return (
+    <SshTerminalPanel
+      key={channel}
+      channel={channel}
+      channelSwitcher={channelSwitcher}
+      server={server}
+    />
   );
 }
