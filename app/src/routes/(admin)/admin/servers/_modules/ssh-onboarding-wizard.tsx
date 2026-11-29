@@ -87,6 +87,8 @@ interface WizardForm {
 
 interface CreatedDraft {
   id: string;
+  installUrl: string;
+  bootstrapCommand: string;
   bootstrapScript: string;
 }
 
@@ -708,14 +710,14 @@ function StepTwo({
 
       {draft ? (
         <>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-semibold">
-                  {m.admin_proxies_servers_ssh_onboarding_script_title()}
+                  {m.admin_proxies_servers_ssh_onboarding_command_title()}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {m.admin_proxies_servers_ssh_onboarding_script_description()}
+                  {m.admin_proxies_servers_ssh_onboarding_command_description()}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -723,10 +725,10 @@ function StepTwo({
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => void copyText(draft.bootstrapScript)}
+                  onClick={() => void copyText(draft.bootstrapCommand)}
                 >
                   <ClipboardCopyIcon />
-                  {m.admin_proxies_servers_ssh_onboarding_script_copy()}
+                  {m.admin_proxies_servers_ssh_onboarding_command_copy()}
                 </Button>
                 <Button
                   type="button"
@@ -744,12 +746,20 @@ function StepTwo({
                 </Button>
               </div>
             </div>
-            <pre className="overflow-x-auto rounded-lg bg-muted/40 p-3 font-mono text-xs whitespace-pre">
-              {draft.bootstrapScript}
+            <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs">
+              {draft.bootstrapCommand}
             </pre>
             <p className="text-xs text-muted-foreground">
               {m.admin_proxies_servers_ssh_onboarding_script_visudo()}
             </p>
+            <details className="rounded-lg border bg-muted/20">
+              <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-muted-foreground select-none hover:text-foreground">
+                {m.admin_proxies_servers_ssh_onboarding_script_inspect()}
+              </summary>
+              <pre className="max-h-72 overflow-auto border-t bg-muted/40 p-3 font-mono text-xs whitespace-pre">
+                {draft.bootstrapScript}
+              </pre>
+            </details>
           </div>
           <Button onClick={onContinue}>
             {m.admin_proxies_servers_ssh_onboarding_script_continue()}
@@ -1220,6 +1230,8 @@ export function SshOnboardingWizard(): React.ReactElement {
       const result = await createDraft.mutateAsync();
       setDraft({
         id: result.draft.id,
+        installUrl: result.installUrl,
+        bootstrapCommand: result.bootstrapCommand,
         bootstrapScript: result.bootstrapScript,
       });
       queryClient.setQueryData(
