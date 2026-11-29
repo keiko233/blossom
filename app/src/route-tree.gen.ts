@@ -100,6 +100,7 @@ import { Route as adminAdminServersServerIdOverviewRouteImport } from './routes/
 import { Route as adminAdminServersServerIdSettingsRouteImport } from './routes/(admin)/admin/servers/$serverId/settings'
 import { Route as adminAdminServersServerIdTerminalRouteImport } from './routes/(admin)/admin/servers/$serverId/terminal'
 import { Route as ApiAdminServersIdStreamRouteImport } from './routes/api/admin/servers/$id/stream'
+import { Route as ApiSshOnboardingInstallTokenRouteImport } from './routes/api/ssh/onboarding/install/$token'
 import { Route as adminAdminServersServerIdInboundsIndexRouteImport } from './routes/(admin)/admin/servers/$serverId/inbounds/index'
 import { Route as adminAdminServersServerIdInboundsNodeIdRouteImport } from './routes/(admin)/admin/servers/$serverId/inbounds/$nodeId'
 import { Route as adminAdminServersServerIdInboundsNewRouteImport } from './routes/(admin)/admin/servers/$serverId/inbounds/new'
@@ -631,6 +632,12 @@ const ApiAdminServersIdStreamRoute = ApiAdminServersIdStreamRouteImport.update({
   path: '/api/admin/servers/$id/stream',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSshOnboardingInstallTokenRoute =
+  ApiSshOnboardingInstallTokenRouteImport.update({
+    id: '/api/ssh/onboarding/install/$token',
+    path: '/api/ssh/onboarding/install/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const adminAdminServersServerIdInboundsIndexRoute =
   adminAdminServersServerIdInboundsIndexRouteImport.update({
     id: '/inbounds/',
@@ -780,6 +787,7 @@ export interface FileRoutesByFullPath {
   '/admin/servers/$serverId/settings': typeof adminAdminServersServerIdSettingsRoute
   '/admin/servers/$serverId/terminal': typeof adminAdminServersServerIdTerminalRoute
   '/api/admin/servers/$id/stream': typeof ApiAdminServersIdStreamRoute
+  '/api/ssh/onboarding/install/$token': typeof ApiSshOnboardingInstallTokenRoute
   '/admin/access/client-rules/': typeof adminAdminAccessClientRulesIndexRoute
   '/admin/access/groups/': typeof adminAdminAccessGroupsIndexRoute
   '/admin/access/plans/': typeof adminAdminAccessPlansIndexRoute
@@ -868,6 +876,7 @@ export interface FileRoutesByTo {
   '/admin/servers/$serverId/settings': typeof adminAdminServersServerIdSettingsRoute
   '/admin/servers/$serverId/terminal': typeof adminAdminServersServerIdTerminalRoute
   '/api/admin/servers/$id/stream': typeof ApiAdminServersIdStreamRoute
+  '/api/ssh/onboarding/install/$token': typeof ApiSshOnboardingInstallTokenRoute
   '/admin/access/client-rules': typeof adminAdminAccessClientRulesIndexRoute
   '/admin/access/groups': typeof adminAdminAccessGroupsIndexRoute
   '/admin/access/plans': typeof adminAdminAccessPlansIndexRoute
@@ -976,6 +985,7 @@ export interface FileRoutesById {
   '/(admin)/admin/servers/$serverId/settings': typeof adminAdminServersServerIdSettingsRoute
   '/(admin)/admin/servers/$serverId/terminal': typeof adminAdminServersServerIdTerminalRoute
   '/api/admin/servers/$id/stream': typeof ApiAdminServersIdStreamRoute
+  '/api/ssh/onboarding/install/$token': typeof ApiSshOnboardingInstallTokenRoute
   '/(admin)/admin/access/client-rules/': typeof adminAdminAccessClientRulesIndexRoute
   '/(admin)/admin/access/groups/': typeof adminAdminAccessGroupsIndexRoute
   '/(admin)/admin/access/plans/': typeof adminAdminAccessPlansIndexRoute
@@ -1082,6 +1092,7 @@ export interface FileRouteTypes {
     | '/admin/servers/$serverId/settings'
     | '/admin/servers/$serverId/terminal'
     | '/api/admin/servers/$id/stream'
+    | '/api/ssh/onboarding/install/$token'
     | '/admin/access/client-rules/'
     | '/admin/access/groups/'
     | '/admin/access/plans/'
@@ -1170,6 +1181,7 @@ export interface FileRouteTypes {
     | '/admin/servers/$serverId/settings'
     | '/admin/servers/$serverId/terminal'
     | '/api/admin/servers/$id/stream'
+    | '/api/ssh/onboarding/install/$token'
     | '/admin/access/client-rules'
     | '/admin/access/groups'
     | '/admin/access/plans'
@@ -1277,6 +1289,7 @@ export interface FileRouteTypes {
     | '/(admin)/admin/servers/$serverId/settings'
     | '/(admin)/admin/servers/$serverId/terminal'
     | '/api/admin/servers/$id/stream'
+    | '/api/ssh/onboarding/install/$token'
     | '/(admin)/admin/access/client-rules/'
     | '/(admin)/admin/access/groups/'
     | '/(admin)/admin/access/plans/'
@@ -1333,6 +1346,7 @@ export interface RootRouteChildren {
   ApiGatewayV1SignRoute: typeof ApiGatewayV1SignRoute
   ApiSshOnboardingHostKeysRoute: typeof ApiSshOnboardingHostKeysRoute
   ApiAdminServersIdStreamRoute: typeof ApiAdminServersIdStreamRoute
+  ApiSshOnboardingInstallTokenRoute: typeof ApiSshOnboardingInstallTokenRoute
   ApiAdminCertificatesCertificateIdExportPartRoute: typeof ApiAdminCertificatesCertificateIdExportPartRoute
   ApiAdminServersIdLogsWsRoute: typeof ApiAdminServersIdLogsWsRoute
   ApiAdminServersIdMetricsWsRoute: typeof ApiAdminServersIdMetricsWsRoute
@@ -1997,6 +2011,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminServersIdStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ssh/onboarding/install/$token': {
+      id: '/api/ssh/onboarding/install/$token'
+      path: '/api/ssh/onboarding/install/$token'
+      fullPath: '/api/ssh/onboarding/install/$token'
+      preLoaderRoute: typeof ApiSshOnboardingInstallTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/(admin)/admin/servers/$serverId/inbounds/': {
       id: '/(admin)/admin/servers/$serverId/inbounds/'
       path: '/inbounds'
@@ -2515,6 +2536,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGatewayV1SignRoute: ApiGatewayV1SignRoute,
   ApiSshOnboardingHostKeysRoute: ApiSshOnboardingHostKeysRoute,
   ApiAdminServersIdStreamRoute: ApiAdminServersIdStreamRoute,
+  ApiSshOnboardingInstallTokenRoute: ApiSshOnboardingInstallTokenRoute,
   ApiAdminCertificatesCertificateIdExportPartRoute:
     ApiAdminCertificatesCertificateIdExportPartRoute,
   ApiAdminServersIdLogsWsRoute: ApiAdminServersIdLogsWsRoute,
