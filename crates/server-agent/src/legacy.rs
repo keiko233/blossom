@@ -590,6 +590,17 @@ pub(crate) async fn apply_singbox_log_overlay(
         .promote_candidate()
         .map_err(|error| error.to_string())?;
 
+    if !config.active_has_listeners() {
+        if let Some(current) = manager.take() {
+            current.shutdown().await;
+        }
+        config
+            .commit_log_overlay()
+            .map_err(|error| error.to_string())?;
+        config.set_runtime_confirmed(false);
+        return Ok(());
+    }
+
     if let Some(current) = manager.take() {
         current.shutdown().await;
     }
@@ -942,29 +953,39 @@ pub(crate) async fn apply_fetched(
                         });
                     }
                     Ok(()) => {
-                        match SingBoxManager::start(bin.to_path_buf(), config.config_path().clone())
+                        if !config.active_has_listeners() {
+                            config.set_runtime_confirmed(false);
+                            status.error = None;
+                        } else {
+                            match SingBoxManager::start(
+                                bin.to_path_buf(),
+                                config.config_path().clone(),
+                            )
                             .await
-                        {
-                            Ok(started) => {
-                                *manager = Some(started);
-                                status.error = None;
-                            }
-                            Err(e) => {
-                                error!("failed to start existing sing-box config: {e}");
-                                config.mark_needs_reapply();
-                                status.error = Some(ReportedError {
-                                    phase: "startup",
-                                    code: "SINGBOX_START_FAILED",
-                                    message: e.to_string(),
-                                    node_id: None,
-                                    occurred_at: Utc::now(),
-                                });
+                            {
+                                Ok(started) => {
+                                    *manager = Some(started);
+                                    status.error = None;
+                                }
+                                Err(e) => {
+                                    error!("failed to start existing sing-box config: {e}");
+                                    config.mark_needs_reapply();
+                                    status.error = Some(ReportedError {
+                                        phase: "startup",
+                                        code: "SINGBOX_START_FAILED",
+                                        message: e.to_string(),
+                                        node_id: None,
+                                        occurred_at: Utc::now(),
+                                    });
+                                }
                             }
                         }
                     }
                 }
             }
-            if manager.is_some() && config.applied_revision().is_some() {
+            if (manager.is_some() || !config.active_has_listeners())
+                && config.applied_revision().is_some()
+            {
                 // A successful reconcile proves the earlier transport error
                 // is no longer current. Keep runtime health separate from the
                 // config state; heartbeat will still report crash loops.
@@ -1021,6 +1042,20 @@ pub(crate) async fn apply_fetched(
     // promoted config is the one actually running before we acknowledge it.
     if let Some(current) = manager.take() {
         current.shutdown().await;
+    }
+    if !candidate.has_listeners {
+        // When a server has no active listeners (e.g., newly added server or
+        // inbounds with zero entitled users), sing-box has nothing to serve and
+        // may exit immediately; commit the validated empty config as cleanly idle.
+        config.commit_applied(&candidate)?;
+        config.set_runtime_confirmed(false);
+        status.config_state = "applied";
+        status.error = None;
+        info!(
+            "sing-box config {} applied (idle: no active listeners)",
+            candidate.revision
+        );
+        return Ok(policy);
     }
     let apply_result =
         match SingBoxManager::start(bin.to_path_buf(), config.config_path().clone()).await {
@@ -1783,7 +1818,7 @@ async fn restore_runtime(
     rolled_back: bool,
     probation: Duration,
 ) {
-    if !rolled_back || !config.has_active_config() {
+    if !rolled_back || !config.has_active_config() || !config.active_has_listeners() {
         if let Some(current) = manager.take() {
             current.shutdown().await;
         }
@@ -1897,7 +1932,7 @@ pub(crate) async fn reconcile_updates(
                         *manager = start_singbox_if_configured(bin, config).await;
                     } else {
                         let mut healthy = true;
-                        if config.has_active_config() {
+                        if config.has_active_config() && config.active_has_listeners() {
                             match SingBoxManager::start(
                                 bin.to_path_buf(),
                                 config.config_path().clone(),
@@ -1962,7 +1997,7 @@ pub(crate) async fn reconcile_updates(
 }
 
 async fn start_singbox_if_configured(bin: &Path, config: &ConfigManager) -> Option<SingBoxManager> {
-    if !config.has_active_config() {
+    if !config.has_active_config() || !config.active_has_listeners() {
         return None;
     }
     match SingBoxManager::start(bin.to_path_buf(), config.config_path().clone()).await {
@@ -2144,6 +2179,7 @@ mod tests {
             log_level: PolicyLevel::Default,
             managed_fingerprint: None,
             managed_probe_bindings: Vec::new(),
+            has_listeners: true,
         };
         assert_eq!(
             node_id_from_error(
@@ -2395,5 +2431,94 @@ mod tests {
                 .as_str()
                 .is_some_and(|detail| detail.contains("/nonexistent/blossom-shell"))
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn empty_inbounds_snapshot_commits_without_starting_singbox() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = std::env::temp_dir().join(format!(
+            "blossom-empty-inbounds-{}-{}",
+            std::process::id(),
+            Utc::now().timestamp_nanos_opt().unwrap()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let state_dir = dir.join("state");
+        std::fs::create_dir_all(&state_dir).unwrap();
+        let logs = blossom_logs::LogStore::default();
+        let policy = std::sync::Arc::new(
+            LogPolicy::load(
+                &state_dir,
+                PolicyLevel::Info,
+                RecordingFilter::new(),
+                Utc::now(),
+            )
+            .0,
+        );
+        let mut config = ConfigManager::new(
+            blossom_api_client::new_client("http://127.0.0.1:1/api", "test-token")
+                .expect("client builds"),
+            state_dir,
+            logs,
+            policy,
+        )
+        .unwrap();
+
+        let bin = dir.join("sing-box");
+        std::fs::write(
+            &bin,
+            "#!/bin/sh\nif [ \"$1\" = \"check\" ]; then exit 0; fi\nexit 1\n",
+        )
+        .unwrap();
+        let mut perms = std::fs::metadata(&bin).unwrap().permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(&bin, perms).unwrap();
+
+        let revision = "1:sha256:0000000000000000000000000000000000000000000000000000000000000000";
+        let snapshot = serde_json::json!({
+            "apiVersion": 3,
+            "agent": {
+                "configPollIntervalSeconds": 5,
+                "heartbeatIntervalSeconds": 5,
+            },
+            "desiredRevision": revision,
+            "materializedNodeIds": [],
+            "singboxConfig": {
+                "log": { "level": "info", "timestamp": true },
+                "inbounds": [],
+                "outbounds": [{ "type": "direct", "tag": "direct" }],
+            },
+            "managedTlsBindings": [],
+            "certificateArtifacts": [],
+        });
+        let body = serde_json::to_vec(&snapshot).unwrap();
+        let fetched = config.compile_snapshot(&body, revision).unwrap();
+
+        let mut manager = None;
+        let mut status = AgentStatus {
+            observed_revision: None,
+            config_state: "unknown",
+            error: None,
+        };
+        apply_fetched(
+            &mut config,
+            &mut manager,
+            &bin,
+            &mut status,
+            fetched,
+            Duration::from_millis(200),
+            None,
+        )
+        .await
+        .unwrap();
+
+        assert!(manager.is_none());
+        assert_eq!(status.config_state, "applied");
+        assert!(status.error.is_none());
+        assert_eq!(config.applied_revision(), Some(revision));
+        assert!(!config.active_has_listeners());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
