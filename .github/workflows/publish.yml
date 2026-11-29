@@ -77,8 +77,8 @@ jobs:
           files=(
             package.json
             app/package.json
-            server-agent/Cargo.toml
-            server-agent/Cargo.lock
+            Cargo.toml
+            Cargo.lock
             CHANGELOG.md
           )
 
