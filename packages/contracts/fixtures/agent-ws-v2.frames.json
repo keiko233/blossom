@@ -928,6 +928,71 @@
           "pending": true
         }
       }
+    },
+    {
+      "name": "control plane tunnel request for a jump_agent target",
+      "sender": "control-plane",
+      "expect": "ok",
+      "frame": {
+        "v": 2,
+        "id": "tunnel-1",
+        "type": "tunnel.request",
+        "ts": "2026-11-29T00:00:00.000Z",
+        "payload": {
+          "tunnelId": "tun-1",
+          "targetHost": "10.0.0.5",
+          "targetPort": 22,
+          "tunnelToken": "tt_0123456789abcdef"
+        }
+      }
+    },
+    {
+      "name": "reject: tunnel request sent by an agent",
+      "sender": "agent",
+      "expect": "invalid-direction",
+      "frame": {
+        "v": 2,
+        "type": "tunnel.request",
+        "ts": "2026-11-29T00:00:01.000Z",
+        "payload": {
+          "tunnelId": "tun-1",
+          "targetHost": "10.0.0.5",
+          "targetPort": 22,
+          "tunnelToken": "tt_0123456789abcdef"
+        }
+      }
+    },
+    {
+      "name": "reject: tunnel request with a short token",
+      "sender": "control-plane",
+      "expect": "invalid-payload",
+      "frame": {
+        "v": 2,
+        "type": "tunnel.request",
+        "ts": "2026-11-29T00:00:02.000Z",
+        "payload": {
+          "tunnelId": "tun-1",
+          "targetHost": "10.0.0.5",
+          "targetPort": 22,
+          "tunnelToken": "short"
+        }
+      }
+    },
+    {
+      "name": "reject: tunnel request with an unsafe tunnel id",
+      "sender": "control-plane",
+      "expect": "invalid-payload",
+      "frame": {
+        "v": 2,
+        "type": "tunnel.request",
+        "ts": "2026-11-29T00:00:03.000Z",
+        "payload": {
+          "tunnelId": "tun 1",
+          "targetHost": "10.0.0.5",
+          "targetPort": 22,
+          "tunnelToken": "tt_0123456789abcdef"
+        }
+      }
     }
   ]
 }

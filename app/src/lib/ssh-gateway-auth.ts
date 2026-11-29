@@ -69,12 +69,13 @@ export async function authenticateSshGateway(
 /**
  * Loads the better-auth session named by a ticket. A gateway cannot present
  * the admin's cookie, so authority is re-derived from this row on every
- * signing/recheck call. Impersonated sessions and banned users are refused.
+ * signing/authority call. Impersonated sessions, banned users and non-admins
+ * are refused. Callers compare `userId` with the user the ticket was bound to.
  */
 export async function loadSshGatewayAdminSession(
   authSessionId: string,
-  adminUserId: string,
   database?: Database,
+  now: Date = new Date(),
 ): Promise<{
   sessionId: string;
   userId: string;
@@ -90,13 +91,7 @@ export async function loadSshGatewayAdminSession(
     })
     .from(session)
     .innerJoin(user, eq(session.userId, user.id))
-    .where(
-      and(
-        eq(session.id, authSessionId),
-        eq(session.userId, adminUserId),
-        gt(session.expiresAt, new Date()),
-      ),
-    )
+    .where(and(eq(session.id, authSessionId), gt(session.expiresAt, now)))
     .limit(1);
   if (
     !row ||
@@ -106,5 +101,5 @@ export async function loadSshGatewayAdminSession(
   ) {
     return null;
   }
-  return row;
+  return { sessionId: row.sessionId, userId: row.userId, role: row.role };
 }

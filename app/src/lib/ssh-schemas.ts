@@ -1,6 +1,5 @@
 import {
   SSH_AUTH_STRATEGIES,
-  SSH_CHANNEL_KINDS,
   SSH_CONNECTION_MODES,
   SSH_KEY_SCOPES,
   SSH_PRIVILEGE_PROFILES,
@@ -165,7 +164,9 @@ export const mintSshSessionTicketSchema = z.discriminatedUnion("kind", [
       kind: z.literal("gateway"),
       serverId: sshIdSchema,
       gatewayId: sshIdSchema,
-      channel: z.enum(SSH_CHANNEL_KINDS),
+      // Exec tickets bind a command chosen by the control plane, never the
+      // browser, so only interactive channels can be minted here.
+      channel: z.enum(["pty", "sftp"]),
     })
     .strict(),
   z

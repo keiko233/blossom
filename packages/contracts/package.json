@@ -6,12 +6,14 @@
     "./agent-config-v3": "./src/agent-config-v3.ts",
     "./agent-ws": "./src/agent-ws.ts",
     "./agent-ws-v2": "./src/agent-ws-v2.ts",
+    "./agent-tunnel": "./src/agent-tunnel.ts",
     "./managed-link-probe": "./src/managed-link-probe.ts",
     "./log-policy": "./src/log-policy.ts",
     "./agent-ws-v2-logs": "./src/agent-ws-v2-logs.ts",
     "./plan": "./src/plan.ts",
     "./user": "./src/user.ts",
-    "./ssh": "./src/ssh.ts"
+    "./ssh": "./src/ssh.ts",
+    "./ssh-host-ops": "./src/ssh-host-ops.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

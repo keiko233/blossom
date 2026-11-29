@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { agentWsV2TunnelRequestPayloadSchema } from "./agent-tunnel";
 import {
   agentWsAcmeDnsAckPayloadSchema,
   agentWsAcmeDnsCleanupPayloadSchema,
@@ -71,6 +72,12 @@ export const AGENT_WS_V2_PTY_CAPABILITY = "pty-v2" as const;
 export const AGENT_WS_V2_TELEMETRY_CAPABILITY = "telemetry-v2" as const;
 export const AGENT_WS_V2_TELEMETRY_HISTORY_CAPABILITY =
   "telemetry-history-v2" as const;
+
+/**
+ * Opt-in `jump_agent` tunnels. Only an agent that advertises this receives
+ * `tunnel.request`; the data plane is described in `./agent-tunnel`.
+ */
+export { AGENT_SSH_TUNNEL_CAPABILITY as AGENT_WS_V2_SSH_TUNNEL_CAPABILITY } from "./agent-tunnel";
 
 /**
  * Bounds enforced on both sides. `maxSnapshotBytes` is a provisional aggregate
@@ -160,6 +167,7 @@ export const AGENT_WS_V2_CONTROL_MESSAGE_TYPES = [
   "pty.close",
   ...AGENT_WS_V2_LOGS_CONTROL_MESSAGE_TYPES,
   "link_probe.request",
+  "tunnel.request",
 ] as const;
 
 /**
@@ -639,6 +647,7 @@ export const agentWsV2PayloadSchemas = {
   "telemetry.snapshot": agentWsV2TelemetrySnapshotPayloadSchema,
   "link_probe.request": managedLinkProbeRequestSchema,
   "link_probe.result": managedLinkProbeResultSchema,
+  "tunnel.request": agentWsV2TunnelRequestPayloadSchema,
   error: agentWsV2ErrorPayloadSchema,
   ...agentWsV2LogsPayloadSchemas,
 } as const satisfies Record<AgentWsV2MessageType, z.ZodType>;
