@@ -175,17 +175,29 @@ pub async fn check_config(bin: &Path, config_path: &Path) -> Result<()> {
 }
 
 async fn check_config_with_logs(bin: &Path, config_path: &Path, logs: &LogStore) -> Result<()> {
-    let output = tokio::time::timeout(
-        Duration::from_secs(15),
-        tokio::process::Command::new(bin)
-            .args(["check", "-c"])
-            .arg(config_path)
-            .kill_on_drop(true)
-            .output(),
-    )
-    .await
-    .context("sing-box check timed out")?
-    .context("failed to execute sing-box check")?;
+    // Parallel tests write temporary scripts while sibling tests fork/exec,
+    // which can transiently raise ETXTBSY (ExecutableFileBusy) on Linux.
+    let mut attempts = 0;
+    let output = loop {
+        let result = tokio::time::timeout(
+            Duration::from_secs(15),
+            tokio::process::Command::new(bin)
+                .args(["check", "-c"])
+                .arg(config_path)
+                .kill_on_drop(true)
+                .output(),
+        )
+        .await
+        .context("sing-box check timed out")?;
+        match result {
+            Ok(output) => break output,
+            Err(err) if err.kind() == std::io::ErrorKind::ExecutableFileBusy && attempts < 5 => {
+                attempts += 1;
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            Err(err) => return Err(err).context("failed to execute sing-box check"),
+        }
+    };
     if output.status.success() {
         return Ok(());
     }
@@ -961,9 +973,10 @@ mod tests {
         let config = dir.join("candidate.json");
         // The secret starts at byte 4080, so a cap applied first would leave its
         // prefix in the message.
+        let pad = " ".repeat(4066);
         std::fs::write(
             &bin,
-            format!("#!/bin/sh\nprintf 'ERROR decode %4066s {secret}\\n' '' >&2\nexit 1\n"),
+            format!("#!/bin/sh\ncat >&2 <<'EOF'\nERROR decode {pad} {secret}\nEOF\nexit 1\n"),
         )
         .unwrap();
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -973,7 +986,7 @@ mod tests {
             .await
             .unwrap_err()
             .to_string();
-        assert!(error.contains("[REDACTED]"));
+        assert!(error.contains("[REDACTED]"), "unexpected error: {error}");
         assert!(!error.contains("check-node-cred"));
         assert!(error.chars().count() <= 4096);
         std::fs::remove_dir_all(dir).unwrap();
