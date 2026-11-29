@@ -4,6 +4,8 @@ import type {
   AgentWsV2LogLevel,
   AgentWsV2LogSource,
 } from "@blossom/contracts/agent-ws-v2-logs";
+import { useQuery } from "@tanstack/react-query";
+import { BotIcon, ServerIcon } from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 
@@ -14,6 +16,7 @@ import {
 import { Empty, EmptyDescription, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toastManager } from "@/components/ui/toast";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   formatLogLine,
   isLogRecordEntry,
@@ -24,6 +27,7 @@ import {
 import { resultsPlacement } from "@/lib/log-view-format";
 import { m } from "@/paraglide/messages";
 import type { ServerDTO } from "@/query/servers";
+import { getSshProfile } from "@/query/ssh-profiles";
 
 import { LogContextDialog } from "./log-context-dialog";
 import { logErrorMessage } from "./log-error-message";
@@ -34,12 +38,63 @@ import { LogsStatusBar } from "./logs-status-bar";
 import { LogsToolbar } from "./logs-toolbar";
 import { serverLogPolicyCues } from "./server-log-policy-panel";
 import { ServerLogPolicySheet } from "./server-log-policy-sheet";
+import { ServerSshLogsPanel } from "./server-ssh-logs-panel";
 import { useServerList } from "./use-server-list";
 import { useServerLogPolicy } from "./use-server-log-policy";
 import { useServerLogs } from "./use-server-logs";
 
 export interface ServerLogsPanelProps {
   server: ServerDTO;
+}
+
+type LogSource = "agent" | "ssh";
+
+function LogsSourceSwitcher({
+  source,
+  sshAvailable,
+  onChange,
+}: {
+  source: LogSource;
+  sshAvailable: boolean;
+  onChange(source: LogSource): void;
+}): React.ReactElement {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <ToggleGroup
+        aria-label={m.agent_logs_source_label()}
+        size="sm"
+        variant="outline"
+        value={[source]}
+        onValueChange={(values) => {
+          const next = values[0];
+          if (next === "agent" || next === "ssh") onChange(next);
+        }}
+      >
+        <ToggleGroupItem value="agent">
+          <BotIcon aria-hidden />
+          {m.agent_logs_source_agent()}
+        </ToggleGroupItem>
+        <ToggleGroupItem
+          value="ssh"
+          disabled={!sshAvailable}
+          aria-describedby={
+            sshAvailable ? undefined : "ssh-logs-source-unavailable"
+          }
+        >
+          <ServerIcon aria-hidden />
+          {m.agent_logs_source_ssh()}
+        </ToggleGroupItem>
+      </ToggleGroup>
+      {!sshAvailable ? (
+        <span
+          id="ssh-logs-source-unavailable"
+          className="truncate text-xs text-muted-foreground max-2xl:sr-only"
+        >
+          {m.agent_logs_source_ssh_unavailable()}
+        </span>
+      ) : null}
+    </div>
+  );
 }
 
 /** The datetime-local fields are deliberately interpreted as UTC. */
@@ -66,7 +121,20 @@ export function ServerLogsPanel({
   const { data: servers } = useServerList();
   const live = servers?.find((row) => row.id === server.id) ?? server;
   const availability = logAvailability(live);
-  const available = availability.kind === "available";
+  const profileQuery = useQuery({
+    queryKey: ["admin", "ssh-profile", server.id],
+    queryFn: () => getSshProfile({ data: { serverId: server.id } }),
+    retry: false,
+  });
+  const sshProfile = profileQuery.data;
+  const sshAvailable =
+    server.enabled &&
+    sshProfile?.sshEnabled === true &&
+    sshProfile.status === "ready" &&
+    sshProfile.connectionMode === "direct";
+  const [logSource, setLogSource] = useState<LogSource>("agent");
+  const sshSource = logSource === "ssh" && sshAvailable;
+  const available = availability.kind === "available" && !sshSource;
   const controller = useServerLogs({
     serverId: server.id,
     available,
@@ -74,6 +142,13 @@ export function ServerLogsPanel({
     searchSupported: available ? availability.search : false,
   });
   const policy = useServerLogPolicy(server.id);
+  const sourceSwitcher = (
+    <LogsSourceSwitcher
+      source={sshSource ? "ssh" : "agent"}
+      sshAvailable={sshAvailable}
+      onChange={setLogSource}
+    />
+  );
 
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [searchText, setSearchText] = useState("");
@@ -99,7 +174,11 @@ export function ServerLogsPanel({
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
-        if (availability.kind === "available" && availability.search) {
+        if (
+          !sshSource &&
+          availability.kind === "available" &&
+          availability.search
+        ) {
           event.preventDefault();
           setSearchOpen(true);
           setSearchFocusNonce((nonce) => nonce + 1);
@@ -108,7 +187,7 @@ export function ServerLogsPanel({
     };
     root.addEventListener("keydown", onKeyDown);
     return () => root.removeEventListener("keydown", onKeyDown);
-  }, [availability]);
+  }, [availability, sshSource]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -230,7 +309,11 @@ export function ServerLogsPanel({
   };
 
   const focusSearch = () => {
-    if (availability.kind === "available" && availability.search) {
+    if (
+      !sshSource &&
+      availability.kind === "available" &&
+      availability.search
+    ) {
       setSearchOpen(true);
       setSearchFocusNonce((nonce) => nonce + 1);
     }
@@ -248,11 +331,22 @@ export function ServerLogsPanel({
   const placement = resultsPlacement(paneWidth);
   const policyTone = logPolicyToolbarTone(serverLogPolicyCues(live, policy));
   const tailEmpty =
+    available &&
     availability.kind === "available" &&
     availability.tail &&
     controller.tail.entries.length === 0 &&
     controller.phase !== "connecting" &&
     controller.phase !== "reconnecting";
+
+  if (sshSource) {
+    return (
+      <ServerSshLogsPanel
+        server={server}
+        username={sshProfile?.username ?? ""}
+        sourceSwitcher={sourceSwitcher}
+      />
+    );
+  }
 
   return (
     <section
@@ -262,6 +356,7 @@ export function ServerLogsPanel({
       aria-label={m.agent_logs_title()}
     >
       <LogsToolbar
+        sourceSwitcher={sourceSwitcher}
         following={controller.following}
         followDisabled={followDisabled}
         controlsDisabled={!available}

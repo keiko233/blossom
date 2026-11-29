@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { cva } from "class-variance-authority";
 import type React from "react";
@@ -11,6 +12,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import { nextServerListIndex } from "@/lib/server-workspace";
 import { m } from "@/paraglide/messages";
 import type { ServerDTO, ServerListItem } from "@/query/servers";
+import { getSshProfile } from "@/query/ssh-profiles";
 
 import { ServerActionsMenu } from "./server-actions-menu";
 import { ServerStatusPill } from "./server-status";
@@ -40,6 +42,8 @@ interface TabDefinition {
     | "/admin/servers/$serverId/outbounds"
     | "/admin/servers/$serverId/logs"
     | "/admin/servers/$serverId/terminal"
+    | "/admin/servers/$serverId/files"
+    | "/admin/servers/$serverId/firewall"
     | "/admin/servers/$serverId/connection"
     | "/admin/servers/$serverId/settings";
 }
@@ -95,6 +99,19 @@ const TAB_GROUPS: readonly (readonly TabDefinition[])[] = [
   ],
 ];
 
+const SSH_TABS: readonly TabDefinition[] = [
+  {
+    key: "files",
+    label: m.admin_proxies_servers_workspace_tab_files,
+    to: "/admin/servers/$serverId/files",
+  },
+  {
+    key: "firewall",
+    label: m.admin_proxies_servers_workspace_tab_firewall,
+    to: "/admin/servers/$serverId/firewall",
+  },
+];
+
 /** Tabs move horizontally; the shared list helper navigates vertically. */
 const horizontalKey: Record<string, string> = {
   ArrowLeft: "ArrowUp",
@@ -106,6 +123,17 @@ export function ServerTabBar({
   item,
 }: ServerTabBarProps): React.ReactElement {
   const navRef = useRef<HTMLElement>(null);
+  const sshProfileQuery = useQuery({
+    queryKey: ["admin", "ssh-profile", server.id],
+    queryFn: () => getSshProfile({ data: { serverId: server.id } }),
+    retry: false,
+    staleTime: 30_000,
+  });
+  const sshTabsAvailable =
+    server.enabled && sshProfileQuery.data?.sshEnabled === true;
+  const groups: readonly (readonly TabDefinition[])[] = sshTabsAvailable
+    ? [TAB_GROUPS[0]!, TAB_GROUPS[1]!, SSH_TABS, TAB_GROUPS[2]!, TAB_GROUPS[3]!]
+    : TAB_GROUPS;
 
   const tabLinks = () =>
     Array.from(
@@ -137,7 +165,7 @@ export function ServerTabBar({
         className="flex min-w-0 flex-1 [scrollbar-width:none] items-stretch gap-0.5 overflow-x-auto [&::-webkit-scrollbar]:hidden"
         onKeyDown={handleKeyDown}
       >
-        {TAB_GROUPS.map((group, groupIndex) => (
+        {groups.map((group, groupIndex) => (
           <div className="flex items-stretch" key={group[0]?.key ?? groupIndex}>
             {groupIndex > 0 && (
               <Separator

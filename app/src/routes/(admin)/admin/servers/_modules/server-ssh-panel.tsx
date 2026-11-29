@@ -44,11 +44,12 @@ import {
 } from "@/query/ssh-keys";
 import {
   getSshProfile,
-  getSshSecurityAuditSnapshot,
   offboardSshProfile,
   SSH_PROFILES_QUERY_KEY,
   toggleSshEnabled,
 } from "@/query/ssh-profiles";
+
+import { SshAgentInstallCard, SshHardeningCard } from "./ssh-ops-dialogs";
 
 const modeLabel: Record<ServerSshProfileDTO["connectionMode"], () => string> = {
   browser_direct: m.admin_proxies_servers_ssh_onboarding_mode_browser_direct,
@@ -143,48 +144,6 @@ function PinnedKeys({
         </li>
       ))}
     </ul>
-  );
-}
-
-function SshAudit({ serverId }: { serverId: string }): React.ReactElement {
-  const auditQuery = useQuery({
-    queryKey: ["admin", "ssh-security-audit", serverId],
-    queryFn: () => getSshSecurityAuditSnapshot({ data: { serverId } }),
-  });
-
-  if (auditQuery.isPending) {
-    return (
-      <div className="flex flex-col gap-2" role="status">
-        <Skeleton className="h-3 w-48" />
-        <Skeleton className="h-3 w-72" />
-      </div>
-    );
-  }
-  if (auditQuery.isError || !auditQuery.data.snapshot) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {m.admin_proxies_servers_ssh_connection_audit_empty()}
-      </p>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline" size="sm">
-          {m.admin_proxies_servers_ssh_onboarding_audit_read_only()}
-        </Badge>
-        {auditQuery.data.lastConnectedAt ? (
-          <span className="text-xs text-muted-foreground">
-            {m.admin_proxies_servers_ssh_onboarding_audit_last_connected({
-              date: formatDateTime(auditQuery.data.lastConnectedAt),
-            })}
-          </span>
-        ) : null}
-      </div>
-      <pre className="overflow-x-auto rounded-lg bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">
-        {JSON.stringify(auditQuery.data.snapshot, null, 2)}
-      </pre>
-    </div>
   );
 }
 
@@ -443,32 +402,12 @@ function ProfileCard({
         </CardPanel>
       </Card>
 
-      <Card
-        className="min-w-0"
-        render={<section aria-labelledby="server-ssh-audit-title" />}
-      >
-        <CardHeader className="border-b py-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-col gap-1">
-              <CardTitle
-                id="server-ssh-audit-title"
-                className="text-sm font-semibold"
-              >
-                {m.admin_proxies_servers_ssh_connection_audit_title()}
-              </CardTitle>
-              <CardDescription>
-                {m.admin_proxies_servers_ssh_connection_audit_description()}
-              </CardDescription>
-            </div>
-            <Badge variant="outline">
-              {m.admin_proxies_servers_ssh_onboarding_audit_read_only()}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardPanel>
-          <SshAudit serverId={server.id} />
-        </CardPanel>
-      </Card>
+      <SshAgentInstallCard serverId={server.id} profile={profile} />
+      <SshHardeningCard
+        serverId={server.id}
+        profile={profile}
+        serverEnabled={server.enabled}
+      />
     </div>
   );
 }
