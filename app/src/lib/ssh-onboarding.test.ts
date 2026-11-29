@@ -18,6 +18,21 @@ describe("host-key upload parsing", () => {
     expect(pinned.fingerprintSha256).toBe(keyPair.fingerprintSha256);
     expect(pinned.source).toBe("bootstrap_upload");
     expect(pinned.pinnedAt).toBe(pinnedAt.toISOString());
+
+    const withComment = pinnedHostKeyFromLine(
+      `${keyPair.publicKey} root@(none)`,
+      pinnedAt,
+    );
+    expect(withComment.algorithm).toBe("ssh-ed25519");
+    expect(withComment.fingerprintSha256).toBe(keyPair.fingerprintSha256);
+
+    const withMultiWordComment = pinnedHostKeyFromLine(
+      `${keyPair.publicKey} host key comment`,
+      pinnedAt,
+    );
+    expect(withMultiWordComment.fingerprintSha256).toBe(
+      keyPair.fingerprintSha256,
+    );
   });
 
   it("rejects algorithm/blob mismatches and malformed lines", () => {
