@@ -1,0 +1,2505 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "b1b275dc-2531-43eb-a7c2-8b23a042ac31",
+  "prevIds": ["8d4d2241-d958-42bf-b29e-4410aaa57d04"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "server_operation_lock"],
+      "writes": [
+        "s|tbl|public.server_operation_lock",
+        "n|tbl|public.server_operation_lock",
+        "e|tbl|public.server_operation_lock",
+        "n|rel|public.server_operation_lock",
+        "n|type|public.server_operation_lock",
+        "n|rel|public.server_operation_lock_pkey",
+        "n|rel|public.server_operation_lock_operation_id_key"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "server_ssh_job"],
+      "writes": [
+        "s|tbl|public.server_ssh_job",
+        "n|tbl|public.server_ssh_job",
+        "e|tbl|public.server_ssh_job",
+        "n|rel|public.server_ssh_job",
+        "n|type|public.server_ssh_job",
+        "n|rel|public.server_ssh_job_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "server_ssh_profile"],
+      "writes": [
+        "s|tbl|public.server_ssh_profile",
+        "n|tbl|public.server_ssh_profile",
+        "e|tbl|public.server_ssh_profile",
+        "n|rel|public.server_ssh_profile",
+        "n|type|public.server_ssh_profile",
+        "n|rel|public.server_ssh_profile_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "ssh_ca_key"],
+      "writes": [
+        "s|tbl|public.ssh_ca_key",
+        "n|tbl|public.ssh_ca_key",
+        "e|tbl|public.ssh_ca_key",
+        "n|rel|public.ssh_ca_key",
+        "n|type|public.ssh_ca_key",
+        "n|rel|public.ssh_ca_key_pkey",
+        "n|rel|public.ssh_ca_key_fingerprint_sha256_key"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "ssh_gateway"],
+      "writes": [
+        "s|tbl|public.ssh_gateway",
+        "n|tbl|public.ssh_gateway",
+        "e|tbl|public.ssh_gateway",
+        "n|rel|public.ssh_gateway",
+        "n|type|public.ssh_gateway",
+        "n|rel|public.ssh_gateway_pkey",
+        "n|rel|public.ssh_gateway_token_hash_key"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "ssh_key"],
+      "writes": [
+        "s|tbl|public.ssh_key",
+        "n|tbl|public.ssh_key",
+        "e|tbl|public.ssh_key",
+        "n|rel|public.ssh_key",
+        "n|type|public.ssh_key",
+        "n|rel|public.ssh_key_pkey",
+        "n|rel|public.ssh_key_fingerprint_sha256_key"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "ssh_onboarding_session"],
+      "writes": [
+        "s|tbl|public.ssh_onboarding_session",
+        "n|tbl|public.ssh_onboarding_session",
+        "e|tbl|public.ssh_onboarding_session",
+        "n|rel|public.ssh_onboarding_session",
+        "n|type|public.ssh_onboarding_session",
+        "n|rel|public.ssh_onboarding_session_pkey",
+        "n|rel|public.ssh_onboarding_session_setup_token_hash_key"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "server_ssh_job",
+        "server_ssh_job_server_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.server_ssh_job_server_created_idx",
+        "n|idx|public.server_ssh_job_server_created_idx",
+        "e|idx|public.server_ssh_job_server_created_idx",
+        "n|rel|public.server_ssh_job_server_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.server_ssh_job",
+        "n|sch|public",
+        "n|col|public.server_ssh_job.server_id",
+        "n|col|public.server_ssh_job.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "server_ssh_profile",
+        "server_ssh_profile_jump_server_idx"
+      ],
+      "writes": [
+        "s|idx|public.server_ssh_profile_jump_server_idx",
+        "n|idx|public.server_ssh_profile_jump_server_idx",
+        "e|idx|public.server_ssh_profile_jump_server_idx",
+        "n|rel|public.server_ssh_profile_jump_server_idx"
+      ],
+      "reads": [
+        "n|tbl|public.server_ssh_profile",
+        "n|sch|public",
+        "n|col|public.server_ssh_profile.jump_server_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "server_ssh_profile",
+        "server_ssh_profile_ssh_key_idx"
+      ],
+      "writes": [
+        "s|idx|public.server_ssh_profile_ssh_key_idx",
+        "n|idx|public.server_ssh_profile_ssh_key_idx",
+        "e|idx|public.server_ssh_profile_ssh_key_idx",
+        "n|rel|public.server_ssh_profile_ssh_key_idx"
+      ],
+      "reads": [
+        "n|tbl|public.server_ssh_profile",
+        "n|sch|public",
+        "n|col|public.server_ssh_profile.ssh_key_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ssh_ca_key",
+        "ssh_ca_key_single_active_idx"
+      ],
+      "writes": [
+        "s|idx|public.ssh_ca_key_single_active_idx",
+        "n|idx|public.ssh_ca_key_single_active_idx",
+        "e|idx|public.ssh_ca_key_single_active_idx",
+        "n|rel|public.ssh_ca_key_single_active_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ssh_ca_key",
+        "n|sch|public",
+        "n|col|public.ssh_ca_key.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ssh_onboarding_session",
+        "ssh_onboarding_session_expires_idx"
+      ],
+      "writes": [
+        "s|idx|public.ssh_onboarding_session_expires_idx",
+        "n|idx|public.ssh_onboarding_session_expires_idx",
+        "e|idx|public.ssh_onboarding_session_expires_idx",
+        "n|rel|public.ssh_onboarding_session_expires_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ssh_onboarding_session",
+        "n|sch|public",
+        "n|col|public.ssh_onboarding_session.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "server_operation_lock"],
+      "writes": [
+        "s|fk|public.server_operation_lock.server_operation_lock_server_id_server_id_fkey",
+        "n|fk|public.server_operation_lock.server_operation_lock_server_id_server_id_fkey",
+        "e|fk|public.server_operation_lock.server_operation_lock_server_id_server_id_fkey",
+        "n|con|public.server_operation_lock.server_operation_lock_server_id_server_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.server_operation_lock",
+        "n|sch|public",
+        "n|tbl|public.server",
+        "n|sch|public",
+        "n|col|public.server_operation_lock.server_id",
+        "n|col|public.server.id",
+        "e|uniqueness|public.server.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "server_operation_lock"],
+      "writes": [
+        "s|fk|public.server_operation_lock.server_operation_lock_locked_by_user_id_user_id_fkey",
+        "n|fk|public.server_operation_lock.server_operation_lock_locked_by_user_id_user_id_fkey",
+        "e|fk|public.server_operation_lock.server_operation_lock_locked_by_user_id_user_id_fkey",
+        "n|con|public.server_operation_lock.server_operation_lock_locked_by_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.server_operation_lock",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.server_operation_lock.locked_by_user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "server_ssh_job"],
+      "writes": [
+        "s|fk|public.server_ssh_job.server_ssh_job_server_id_server_id_fkey",
+        "n|fk|public.server_ssh_job.server_ssh_job_server_id_server_id_fkey",
+        "e|fk|public.server_ssh_job.server_ssh_job_server_id_server_id_fkey",
+        "n|con|public.server_ssh_job.server_ssh_job_server_id_server_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.server_ssh_job",
+        "n|sch|public",
+        "n|tbl|public.server",
+        "n|sch|public",
+        "n|col|public.server_ssh_job.server_id",
+        "n|col|public.server.id",
+        "e|uniqueness|public.server.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "server_ssh_job"],
+      "writes": [
+        "s|fk|public.server_ssh_job.server_ssh_job_created_by_user_id_user_id_fkey",
+        "n|fk|public.server_ssh_job.server_ssh_job_created_by_user_id_user_id_fkey",
+        "e|fk|public.server_ssh_job.server_ssh_job_created_by_user_id_user_id_fkey",
+        "n|con|public.server_ssh_job.server_ssh_job_created_by_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.server_ssh_job",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.server_ssh_job.created_by_user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "server_ssh_profile"],
+      "writes": [
+        "s|fk|public.server_ssh_profile.server_ssh_profile_server_id_server_id_fkey",
+        "n|fk|public.server_ssh_profile.server_ssh_profile_server_id_server_id_fkey",
+        "e|fk|public.server_ssh_profile.server_ssh_profile_server_id_server_id_fkey",
+        "n|con|public.server_ssh_profile.server_ssh_profile_server_id_server_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.server_ssh_profile",
+        "n|sch|public",
+        "n|tbl|public.server",
+        "n|sch|public",
+        "n|col|public.server_ssh_profile.server_id",
+        "n|col|public.server.id",
+        "e|uniqueness|public.server.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "server_ssh_profile"],
+      "writes": [
+        "s|fk|public.server_ssh_profile.server_ssh_profile_ssh_key_id_ssh_key_id_fkey",
+        "n|fk|public.server_ssh_profile.server_ssh_profile_ssh_key_id_ssh_key_id_fkey",
+        "e|fk|public.server_ssh_profile.server_ssh_profile_ssh_key_id_ssh_key_id_fkey",
+        "n|con|public.server_ssh_profile.server_ssh_profile_ssh_key_id_ssh_key_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.server_ssh_profile",
+        "n|sch|public",
+        "n|tbl|public.ssh_key",
+        "n|sch|public",
+        "n|col|public.server_ssh_profile.ssh_key_id",
+        "n|col|public.ssh_key.id",
+        "e|uniqueness|public.ssh_key.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "server_ssh_profile"],
+      "writes": [
+        "s|fk|public.server_ssh_profile.server_ssh_profile_jump_server_id_server_id_fkey",
+        "n|fk|public.server_ssh_profile.server_ssh_profile_jump_server_id_server_id_fkey",
+        "e|fk|public.server_ssh_profile.server_ssh_profile_jump_server_id_server_id_fkey",
+        "n|con|public.server_ssh_profile.server_ssh_profile_jump_server_id_server_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.server_ssh_profile",
+        "n|sch|public",
+        "n|tbl|public.server",
+        "n|sch|public",
+        "n|col|public.server_ssh_profile.jump_server_id",
+        "n|col|public.server.id",
+        "e|uniqueness|public.server.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "ssh_onboarding_session"],
+      "writes": [
+        "s|fk|public.ssh_onboarding_session.ssh_onboarding_session_created_by_user_id_user_id_fkey",
+        "n|fk|public.ssh_onboarding_session.ssh_onboarding_session_created_by_user_id_user_id_fkey",
+        "e|fk|public.ssh_onboarding_session.ssh_onboarding_session_created_by_user_id_user_id_fkey",
+        "n|con|public.ssh_onboarding_session.ssh_onboarding_session_created_by_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ssh_onboarding_session",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.ssh_onboarding_session.created_by_user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "ssh_onboarding_session"],
+      "writes": [
+        "s|fk|public.ssh_onboarding_session.ssh_onboarding_session_jump_server_id_server_id_fkey",
+        "n|fk|public.ssh_onboarding_session.ssh_onboarding_session_jump_server_id_server_id_fkey",
+        "e|fk|public.ssh_onboarding_session.ssh_onboarding_session_jump_server_id_server_id_fkey",
+        "n|con|public.ssh_onboarding_session.ssh_onboarding_session_jump_server_id_server_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ssh_onboarding_session",
+        "n|sch|public",
+        "n|tbl|public.server",
+        "n|sch|public",
+        "n|col|public.ssh_onboarding_session.jump_server_id",
+        "n|col|public.server.id",
+        "e|uniqueness|public.server.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "ssh_onboarding_session"],
+      "writes": [
+        "s|fk|public.ssh_onboarding_session.ssh_onboarding_session_temp_key_id_ssh_key_id_fkey",
+        "n|fk|public.ssh_onboarding_session.ssh_onboarding_session_temp_key_id_ssh_key_id_fkey",
+        "e|fk|public.ssh_onboarding_session.ssh_onboarding_session_temp_key_id_ssh_key_id_fkey",
+        "n|con|public.ssh_onboarding_session.ssh_onboarding_session_temp_key_id_ssh_key_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ssh_onboarding_session",
+        "n|sch|public",
+        "n|tbl|public.ssh_key",
+        "n|sch|public",
+        "n|col|public.ssh_onboarding_session.temp_key_id",
+        "n|col|public.ssh_key.id",
+        "e|uniqueness|public.ssh_key.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "server_operation_lock",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "server_ssh_job",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "server_ssh_profile",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ssh_ca_key",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ssh_gateway",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ssh_key",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ssh_onboarding_session",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_operation_lock",
+        "name": "server_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_operation_lock",
+        "name": "operation_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_operation_lock",
+        "name": "operation_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_operation_lock",
+        "name": "locked_by_user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_operation_lock",
+        "name": "expires_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_operation_lock",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "server_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'queued'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "stage",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "progress_payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "error_code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "error_message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "created_by_user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "started_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "completed_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "ssh_enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "host",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "port",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "22",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "username",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'blossom-ops'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "auth_strategy",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ca'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "ssh_key_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "privilege_profile",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'read_only'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "connection_mode",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'direct'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "jump_server_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "pinned_host_keys",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ready'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "detected_os",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "detected_arch",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "detected_firewall",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "security_audit_snapshot",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "last_connected_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "last_error_code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "last_error_message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "algorithm",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ssh-ed25519'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "public_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "fingerprint_sha256",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "private_key_ciphertext",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "key_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "key_version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "rotated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "revoked_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "base_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "egress_ip",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "token_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "token_prefix",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "last_seen_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "scope",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "algorithm",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ssh-ed25519'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "public_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "fingerprint_sha256",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "private_key_ciphertext",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "key_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "key_version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "rotated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "created_by_user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "host",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "port",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "22",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "username",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'blossom-ops'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "connection_mode",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'direct'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "jump_server_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "privilege_profile",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'read_only'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "auth_strategy",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ca'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "temp_key_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "setup_token_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "pinned_host_keys",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "expires_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "server_ssh_job_server_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "server_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_jump_server_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "jump_server_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_ssh_key_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "ssh_key_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "ssh_ca_key_single_active_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"status\" = 'active'",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "ssh_onboarding_session_expires_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_operation_lock",
+        "name": "server_operation_lock_server_id_server_id_fkey",
+        "nameExplicit": false,
+        "columns": ["server_id"],
+        "schemaTo": "public",
+        "tableTo": "server",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_operation_lock",
+        "name": "server_operation_lock_locked_by_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": ["locked_by_user_id"],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "server_ssh_job_server_id_server_id_fkey",
+        "nameExplicit": false,
+        "columns": ["server_id"],
+        "schemaTo": "public",
+        "tableTo": "server",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "server_ssh_job_created_by_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": ["created_by_user_id"],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_server_id_server_id_fkey",
+        "nameExplicit": false,
+        "columns": ["server_id"],
+        "schemaTo": "public",
+        "tableTo": "server",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_ssh_key_id_ssh_key_id_fkey",
+        "nameExplicit": false,
+        "columns": ["ssh_key_id"],
+        "schemaTo": "public",
+        "tableTo": "ssh_key",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_jump_server_id_server_id_fkey",
+        "nameExplicit": false,
+        "columns": ["jump_server_id"],
+        "schemaTo": "public",
+        "tableTo": "server",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "ssh_onboarding_session_created_by_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": ["created_by_user_id"],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "ssh_onboarding_session_jump_server_id_server_id_fkey",
+        "nameExplicit": false,
+        "columns": ["jump_server_id"],
+        "schemaTo": "public",
+        "tableTo": "server",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "ssh_onboarding_session_temp_key_id_ssh_key_id_fkey",
+        "nameExplicit": false,
+        "columns": ["temp_key_id"],
+        "schemaTo": "public",
+        "tableTo": "ssh_key",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_operation_lock",
+        "name": "server_operation_lock_pkey",
+        "columns": ["server_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "server_ssh_job_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_pkey",
+        "columns": ["server_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "ssh_ca_key_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "ssh_gateway_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "ssh_key_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "ssh_onboarding_session_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_operation_lock",
+        "name": "server_operation_lock_operation_id_key",
+        "nameExplicit": false,
+        "columns": ["operation_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "ssh_ca_key_fingerprint_sha256_key",
+        "nameExplicit": false,
+        "columns": ["fingerprint_sha256"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_gateway",
+        "name": "ssh_gateway_token_hash_key",
+        "nameExplicit": false,
+        "columns": ["token_hash"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "ssh_key_fingerprint_sha256_key",
+        "nameExplicit": false,
+        "columns": ["fingerprint_sha256"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "ssh_onboarding_session_setup_token_hash_key",
+        "nameExplicit": false,
+        "columns": ["setup_token_hash"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_job",
+        "name": "server_ssh_job_status_check",
+        "value": "\"status\" in ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'rolled_back')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_port_check",
+        "value": "\"port\" BETWEEN 1 AND 65535",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_auth_strategy_check",
+        "value": "\"auth_strategy\" in ('ca', 'static_key')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_static_key_check",
+        "value": "\"auth_strategy\" <> 'static_key' OR \"ssh_key_id\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_privilege_check",
+        "value": "\"privilege_profile\" in ('read_only', 'full_sudo')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_connection_mode_check",
+        "value": "\"connection_mode\" in ('browser_direct', 'direct', 'jump_agent', 'jump_ssh')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_jump_server_check",
+        "value": "\"connection_mode\" NOT IN ('jump_agent', 'jump_ssh') OR \"jump_server_id\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_not_self_jump_check",
+        "value": "\"jump_server_id\" IS NULL OR \"jump_server_id\" <> \"server_id\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server_ssh_profile",
+        "name": "server_ssh_profile_status_check",
+        "value": "\"status\" in ('ready', 'error', 'host_key_mismatch')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "ssh_ca_key_status_check",
+        "value": "\"status\" in ('active', 'previous', 'revoked')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_ca_key",
+        "name": "ssh_ca_key_version_check",
+        "value": "\"key_version\" >= 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "ssh_key_scope_check",
+        "value": "\"scope\" in ('per_server', 'shared')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_key",
+        "name": "ssh_key_version_check",
+        "value": "\"key_version\" >= 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "ssh_onboarding_session_port_check",
+        "value": "\"port\" BETWEEN 1 AND 65535",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "ssh_onboarding_session_connection_mode_check",
+        "value": "\"connection_mode\" in ('browser_direct', 'direct', 'jump_agent', 'jump_ssh')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "ssh_onboarding_session_jump_server_check",
+        "value": "\"connection_mode\" NOT IN ('jump_agent', 'jump_ssh') OR \"jump_server_id\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "ssh_onboarding_session_privilege_check",
+        "value": "\"privilege_profile\" in ('read_only', 'full_sudo')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ssh_onboarding_session",
+        "name": "ssh_onboarding_session_auth_strategy_check",
+        "value": "\"auth_strategy\" in ('ca', 'static_key')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

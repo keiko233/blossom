@@ -10,6 +10,7 @@ import {
 
 const base = {
   enabled: true,
+  lastSeenAt: new Date("2026-11-26T12:00:00Z"),
   transportMode: "ws",
   wsConnectedAt: new Date("2026-11-26T12:00:00Z"),
   agentCapabilities: ["telemetry-v2"],
@@ -30,6 +31,30 @@ describe("capabilityOf", () => {
 describe("liveStateOf", () => {
   it("reports a disabled server before transport state", () => {
     expect(liveStateOf({ ...base, enabled: false })).toBe("disabled");
+  });
+
+  it("reports a server no agent has reported from as agent_absent", () => {
+    expect(
+      liveStateOf({
+        ...base,
+        lastSeenAt: null,
+        transportMode: "http",
+        wsConnectedAt: null,
+        agentCapabilities: [],
+      }),
+    ).toBe("agent_absent");
+    expect(
+      liveStateOf({
+        ...base,
+        enabled: false,
+        lastSeenAt: null,
+        wsConnectedAt: null,
+      }),
+    ).toBe("disabled");
+    // A previously seen agent that went offline is a fallback, not absent.
+    expect(
+      liveStateOf({ ...base, transportMode: "http", wsConnectedAt: null }),
+    ).toBe("fallback");
   });
 
   it("reports HTTP fallback when the WebSocket is not connected", () => {

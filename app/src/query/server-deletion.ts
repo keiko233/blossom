@@ -8,6 +8,7 @@ import {
   oauthClientResource,
 } from "@/db/oauth-schema";
 import { node, server } from "@/db/proxy-schema";
+import { serverSshProfile } from "@/db/ssh-schema";
 
 export interface DeleteServerOptions {
   database?: Database;
@@ -38,6 +39,17 @@ export async function deleteServerRecord(
   if ((nodeCount?.count ?? 0) > 0) {
     throw new Error(
       "Server still has nodes; move or delete them before removing it.",
+    );
+  }
+
+  // The jump-host foreign key is RESTRICT; report it before the database does.
+  const [jumpCount] = await database
+    .select({ count: count() })
+    .from(serverSshProfile)
+    .where(eq(serverSshProfile.jumpServerId, serverId));
+  if ((jumpCount?.count ?? 0) > 0) {
+    throw new Error(
+      "Server is still an SSH jump host; reassign or remove the SSH profiles that route through it before removing it.",
     );
   }
 
