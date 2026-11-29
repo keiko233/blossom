@@ -328,7 +328,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-acme"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -345,7 +345,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-api-client"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -361,7 +361,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-config"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -386,7 +386,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-local-bridge"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -405,7 +405,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-logs"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "chrono",
  "getrandom 0.4.3",
@@ -420,7 +420,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-metering"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -441,7 +441,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-oauth"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-probe"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -482,7 +482,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-process"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "blossom-logs",
@@ -502,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-pty"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "libc",
@@ -513,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-service"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -533,7 +533,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-ssh-gateway"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -560,7 +560,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-ssh-tunnel"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "async-trait",
  "blossom-ws-core",
@@ -577,7 +577,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-telemetry"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "hex",
  "libc",
@@ -586,7 +586,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-ws-core"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -606,7 +606,7 @@ dependencies = [
 
 [[package]]
 name = "blossom-ws-v2"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -3477,7 +3477,7 @@ dependencies = [
 
 [[package]]
 name = "server-agent"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",

@@ -1,6 +1,132 @@
 # Changelog
 
 All notable changes to Blossom.
+## v1.9.0 - 2026-11-29
+
+### Added
+
+- Add page-top activity progress bar (#257)
+
+- Support SMTP and Cloudflare Workers Mail email providers (#259)
+
+- Add desktop workspace foundations, page chrome, skeletons and design standard (#261)
+
+- Add pure-TypeScript sing-box binary SRS codec and golden tests (#269)
+
+- Redesign server workspace with top tab bar and dedicated live tab (#263)
+
+- Redesign server terminal as full-bleed desktop workbench (#264)
+
+- Redesign server logs as editor-grade workbench with policy sheet (#265)
+
+- Build interactive React Flow topology workbench and layout engine (#266)
+
+- Add official sing-box rule-set import and custom SRS workbench (#267)
+
+- Migrate remaining admin routes to desktop chrome, StatStrip and skeletons (#268)
+
+- Add floating mobile navbar and show server list on index (#286)
+
+- Add runtime performance metrics to system status (#288)
+
+- Add floating mobile navbar to user portal (#291)
+
+- Restore scope cards across admin console (#293)
+
+- Add schema, crypto, anti-SSRF domain, and contracts foundation (#297)
+
+- Add blossom-ssh-gateway and blossom-local-bridge crates (#298)
+
+- Add opt-in blossom-ssh-tunnel crate for jump_agent (#301)
+
+- Add control-plane SSH CA, gateway auth, engines, and admin APIs (#302)
+
+- Add dual-track SSH onboarding wizard and unified terminal UI (#303)
+
+- Add host operations backend, dead-man switch, SFTP, firewall, and tunnel route (#304)
+
+- Add SFTP, firewall, hardening, agent installer, and SSH log UI (#305)
+
+
+### Changed
+
+- Split Rust code into crates workspace (#294)
+
+
+### Documentation
+
+- Require typed branches and conventional PR titles
+
+
+### Fixed
+
+- Wrap sr-only table in stacked bar chart to prevent scroll overflow (#273)
+
+- Prevent pane table headers from overlapping first rows (#275)
+
+- Make pane tables and toolbars responsive on mobile (#287)
+
+- Remove inline mobile server switcher (#290)
+
+
+### Maintenance
+
+- Add project-level coss ui skills (#256)
+
+- Update dependency @iconify/json to v2.2.561 (#246)
+
+- Update dependency vitest to v5.1.2 (#258)
+
+- Update rust crate clap to v4.6.10 (#247)
+
+- Update dependency @types/node to v26.6.10 (#270)
+
+- Update dependency @types/react to v19.3.3 (#271)
+
+- Update dependency @types/node to v26.6.11 (#272)
+
+- Update dependency @iconify/json to v2.2.562 (#274)
+
+- Update dependency oxlint to v1.95.0 (#243)
+
+- Update dependency @tanstack/react-form to v1.33.6 (#276)
+
+- Update orpc monorepo to v1.16.6 (#277)
+
+- Update react-email monorepo to v6.11.17 (#124)
+
+- Update dependency @neondatabase/serverless to v1.2.2 (#280)
+
+- Update dependency @rolldown/plugin-babel to v0.3.2 (#281)
+
+- Update orpc monorepo to v1.16.7 (#282)
+
+- Update dependency @iconify/json to v2.2.563 (#283)
+
+- Update dependency lint-staged to v17.6.3 (#284)
+
+- Add modern-web-guidance and TanStack skills (#292)
+
+- Update pnpm to v12.23.0 (#239)
+
+- Update better-auth monorepo to v1.7.29 (#285)
+
+- Update rust crate sha2 to v0.11.2 (#278)
+
+- Update commitlint monorepo to v21.3.0 (#295)
+
+- Update dependency vite to v8.4.0 (#300)
+
+- Update dependency lucide-react to v1.83.0 (#279)
+
+- Update dependency wrangler to v4.169.0 (#244)
+
+- Update dependency @cloudflare/vite-plugin to v1.70.2 (#260)
+
+- Update dependency resend to v6.41.0 (#299)
+
+- Fix Cargo paths in prepare workflow
+
 ## v1.8.0 - 2026-11-25
 
 ### Added
