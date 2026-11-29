@@ -19,7 +19,6 @@ export function pinnedHostKeyFromLine(
   const algorithm = parts[0];
   const encoded = parts[1];
   if (
-    parts.length > 2 ||
     !algorithm ||
     !encoded ||
     !(SSH_HOST_KEY_ALGORITHMS as readonly string[]).includes(algorithm) ||
