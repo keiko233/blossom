@@ -54,6 +54,17 @@ pub struct Inspection {
     pub interfaces: Vec<crate::codec::TelemetryInterface>,
 }
 
+impl Inspection {
+    pub fn into_snapshot(self, request_id: String) -> TelemetrySnapshot {
+        TelemetrySnapshot {
+            request_id,
+            partial: self.partial,
+            listeners: self.listeners,
+            interfaces: self.interfaces,
+        }
+    }
+}
+
 /// Blocking host sampler. The production implementation is Linux-only; tests
 /// substitute a deterministic measurement.
 pub trait HostSampler: Send + 'static {

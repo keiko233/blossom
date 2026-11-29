@@ -5,8 +5,7 @@
 use chrono::Utc;
 
 use crate::codec::{
-    TelemetryEnvironment, TelemetryInterface, TelemetryListener, TelemetryProtocol,
-    TelemetrySnapshot, TelemetryUsage,
+    TelemetryEnvironment, TelemetryInterface, TelemetryListener, TelemetryProtocol, TelemetryUsage,
 };
 use crate::telemetry::{HostSampler, Inspection, Measurement};
 use crate::telemetry_network::Tracker;
@@ -89,16 +88,5 @@ fn environment(value: &str) -> TelemetryEnvironment {
         "kubernetes" => TelemetryEnvironment::Kubernetes,
         "container" => TelemetryEnvironment::Container,
         _ => TelemetryEnvironment::Unknown,
-    }
-}
-
-impl Inspection {
-    pub fn into_snapshot(self, request_id: String) -> TelemetrySnapshot {
-        TelemetrySnapshot {
-            request_id,
-            partial: self.partial,
-            listeners: self.listeners,
-            interfaces: self.interfaces,
-        }
     }
 }
