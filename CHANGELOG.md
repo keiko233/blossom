@@ -1,6 +1,17 @@
 # Changelog
 
 All notable changes to Blossom.
+## v1.9.4 - 2026-11-29
+
+### Fixed
+
+- Fix Windows build and check workstation builds in CI (#313)
+
+
+### Maintenance
+
+- Update dependency @tanstack/react-virtual to v3.14.29 (#311)
+
 ## v1.9.3 - 2026-11-29
 
 ### Fixed
