@@ -13,7 +13,10 @@ import { fromInput, fromResult } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
 import { ensureAdmin } from "@/lib/ensure-admin";
 import { getServerEnv } from "@/lib/env";
-import { renderSshBootstrapScript } from "@/lib/ssh-bootstrap-script";
+import {
+  buildSshBootstrapCommand,
+  renderSshBootstrapScript,
+} from "@/lib/ssh-bootstrap-script";
 import { getSshCaPublicKeyExport } from "@/lib/ssh-ca";
 import { encryptSshSecret, sshCredentialMasterKey } from "@/lib/ssh-crypto";
 import { getSshEngine, getSshRuntimeCapabilities } from "@/lib/ssh-engine";
@@ -158,17 +161,24 @@ export const createSshOnboardingDraft = createServerFn({ method: "POST" })
         expiresAt,
       })
       .returning();
+    const controlPlaneUrl = getServerEnv().BETTER_AUTH_URL;
     const context = await bootstrapContext(row!);
     const bootstrapScript = renderSshBootstrapScript({
       draftId: row!.id,
       setupToken: setup.token,
-      controlPlaneUrl: getServerEnv().BETTER_AUTH_URL,
+      controlPlaneUrl,
       privilegeProfile: row!.privilegeProfile,
       ...context,
+    });
+    const { installUrl, command: bootstrapCommand } = buildSshBootstrapCommand({
+      controlPlaneUrl,
+      setupToken: setup.token,
     });
     return {
       draft: toOnboardingDraftDTO(row!),
       setupToken: setup.token,
+      installUrl,
+      bootstrapCommand,
       bootstrapScript,
     };
   });
@@ -197,13 +207,20 @@ export const generateSshOnboardingScript = createServerFn({ method: "POST" })
       .update(sshOnboardingSession)
       .set({ setupTokenHash: setup.hash })
       .where(eq(sshOnboardingSession.id, row.id));
+    const controlPlaneUrl = getServerEnv().BETTER_AUTH_URL;
     const context = await bootstrapContext(row);
+    const { installUrl, command: bootstrapCommand } = buildSshBootstrapCommand({
+      controlPlaneUrl,
+      setupToken: setup.token,
+    });
     return {
       setupToken: setup.token,
+      installUrl,
+      bootstrapCommand,
       bootstrapScript: renderSshBootstrapScript({
         draftId: row.id,
         setupToken: setup.token,
-        controlPlaneUrl: getServerEnv().BETTER_AUTH_URL,
+        controlPlaneUrl,
         privilegeProfile: row.privilegeProfile,
         ...context,
       }),

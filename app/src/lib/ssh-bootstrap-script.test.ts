@@ -1,6 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
-import { renderSshBootstrapScript } from "./ssh-bootstrap-script";
+import {
+  buildSshBootstrapCommand,
+  renderSshBootstrapScript,
+} from "./ssh-bootstrap-script";
 
 const base = {
   draftId: "draft-1",
@@ -9,12 +13,30 @@ const base = {
   caPublicKeys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKey"],
 };
 
+describe("buildSshBootstrapCommand", () => {
+  it("builds a one-line curl install command with .sh suffix", () => {
+    const result = buildSshBootstrapCommand({
+      controlPlaneUrl: "https://blossom.example.com/",
+      setupToken: "onb_12345678901234567890123456789012",
+    });
+    expect(result.installUrl).toBe(
+      "https://blossom.example.com/api/ssh/onboarding/install/onb_12345678901234567890123456789012.sh",
+    );
+    expect(result.command).toBe(
+      "curl -fsSL https://blossom.example.com/api/ssh/onboarding/install/onb_12345678901234567890123456789012.sh | sh",
+    );
+  });
+});
+
 describe("renderSshBootstrapScript", () => {
-  it("installs CA trust, principals and uploads host keys", () => {
+  it("installs CA trust, principals and uploads host keys without Python", () => {
     const script = renderSshBootstrapScript({
       ...base,
       privilegeProfile: "read_only",
     });
+    expect(script).toMatch(/^#!\/bin\/sh\n/);
+    expect(script).not.toContain("python");
+    expect(script).not.toContain("pipefail");
     expect(script).toContain("TrustedUserCAKeys");
     expect(script).toContain("AuthorizedPrincipalsFile");
     expect(script).toContain("blossom:draft-1");
@@ -25,6 +47,7 @@ describe("renderSshBootstrapScript", () => {
     expect(script).toContain("visudo -cf");
     expect(script).not.toContain("NOPASSWD: ALL");
     expect(script).toContain("NOPASSWD: /usr/sbin/sshd -T");
+    execFileSync("sh", ["-n"], { input: script });
   });
 
   it("renders root-equivalent sudo only for full_sudo", () => {
@@ -34,6 +57,7 @@ describe("renderSshBootstrapScript", () => {
     });
     expect(script).toContain("visudo -cf");
     expect(script).toContain("blossom-ops ALL=(ALL) NOPASSWD: ALL");
+    execFileSync("sh", ["-n"], { input: script });
   });
 
   it("installs one static key instead of CA trust when requested", () => {
@@ -45,6 +69,7 @@ describe("renderSshBootstrapScript", () => {
     expect(script).toContain("authorized_keys");
     expect(script).toContain("AAAAIStatic");
     expect(script).not.toContain("TrustedUserCAKeys");
+    execFileSync("sh", ["-n"], { input: script });
   });
 
   it("escapes single quotes in the control-plane URL and token context", () => {
@@ -54,5 +79,6 @@ describe("renderSshBootstrapScript", () => {
       privilegeProfile: "read_only",
     });
     expect(script).toContain(`'onb_'\\''quoted'\\'''`);
+    execFileSync("sh", ["-n"], { input: script });
   });
 });
