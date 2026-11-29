@@ -52,6 +52,7 @@ import {
   type ConnectionInstallerRequest,
 } from "./server-connection-installer";
 import { ServerConnectionSummary } from "./server-connection-summary";
+import { ServerSshPanel } from "./server-ssh-panel";
 import { TokenRevealDialog } from "./token-reveal-dialog";
 import { useServerList } from "./use-server-list";
 
@@ -363,6 +364,8 @@ export function ServerConnectionPanel({
       </PageToolbar>
 
       <PageContent>
+        <ServerSshPanel server={liveServer} />
+
         {identityQuery.isPending ? (
           <Card>
             <CardPanel>
