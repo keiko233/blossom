@@ -148,18 +148,60 @@ struct ManagedProcess {
     generation: u64,
 }
 
+fn is_executable_busy(mut err: &(dyn std::error::Error + 'static)) -> bool {
+    loop {
+        if let Some(io_err) = err.downcast_ref::<std::io::Error>()
+            && io_err.kind() == std::io::ErrorKind::ExecutableFileBusy
+        {
+            return true;
+        }
+        let Some(source) = err.source() else {
+            return false;
+        };
+        err = source;
+    }
+}
+
+/// Retries an async spawn/exec on transient `ETXTBSY` (`ExecutableFileBusy`),
+/// which Linux can raise when another thread in the process forks while a
+/// temporary executable is being written.
+async fn retry_executable_busy<T, E, F, Fut>(mut op: F) -> std::result::Result<T, E>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = std::result::Result<T, E>>,
+    E: std::error::Error + 'static,
+{
+    let mut attempts = 0;
+    loop {
+        match op().await {
+            Ok(value) => return Ok(value),
+            Err(err) if is_executable_busy(&err) && attempts < 5 => {
+                attempts += 1;
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            Err(err) => return Err(err),
+        }
+    }
+}
+
 async fn spawn_singbox(bin: &Path, config_path: &Path, logs: &LogStore) -> Result<ManagedProcess> {
     let config = config_path
         .to_str()
         .context("config path is not valid UTF-8")?;
     let cancel = CancellationToken::new();
-    let process = Command::new(bin)
-        .args(["run", "-c", config])
-        .cancel_on(cancel.clone())
-        .cancel_grace(SHUTDOWN_GRACE)
-        .start()
-        .await
-        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let process = retry_executable_busy(|| {
+        let cancel = cancel.clone();
+        async move {
+            Command::new(bin)
+                .args(["run", "-c", config])
+                .cancel_on(cancel)
+                .cancel_grace(SHUTDOWN_GRACE)
+                .start()
+                .await
+        }
+    })
+    .await
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
     Ok(ManagedProcess {
         process,
         cancel,
@@ -175,29 +217,19 @@ pub async fn check_config(bin: &Path, config_path: &Path) -> Result<()> {
 }
 
 async fn check_config_with_logs(bin: &Path, config_path: &Path, logs: &LogStore) -> Result<()> {
-    // Parallel tests write temporary scripts while sibling tests fork/exec,
-    // which can transiently raise ETXTBSY (ExecutableFileBusy) on Linux.
-    let mut attempts = 0;
-    let output = loop {
-        let result = tokio::time::timeout(
-            Duration::from_secs(15),
+    let output = tokio::time::timeout(
+        Duration::from_secs(15),
+        retry_executable_busy(|| {
             tokio::process::Command::new(bin)
                 .args(["check", "-c"])
                 .arg(config_path)
                 .kill_on_drop(true)
-                .output(),
-        )
-        .await
-        .context("sing-box check timed out")?;
-        match result {
-            Ok(output) => break output,
-            Err(err) if err.kind() == std::io::ErrorKind::ExecutableFileBusy && attempts < 5 => {
-                attempts += 1;
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-            Err(err) => return Err(err).context("failed to execute sing-box check"),
-        }
-    };
+                .output()
+        }),
+    )
+    .await
+    .context("sing-box check timed out")?
+    .context("failed to execute sing-box check")?;
     if output.status.success() {
         return Ok(());
     }
