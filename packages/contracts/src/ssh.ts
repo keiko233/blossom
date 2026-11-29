@@ -106,6 +106,12 @@ export const SSH_USER_CERT_MAX_TTL_SECONDS = 300;
 /** Upper bound for gateway session and local-bridge target tickets. */
 export const SSH_TICKET_MAX_TTL_SECONDS = 60;
 
+/**
+ * Header carrying the signed browser-to-gateway session ticket on gateway ->
+ * control-plane calls. The ticket itself never appears in a browser URL.
+ */
+export const SSH_GATEWAY_TICKET_HEADER = "x-blossom-ssh-ticket";
+
 /** Certificate principal mapped to `blossom-ops` by the bootstrap script. */
 export function sshPrincipalForServer(serverId: string): string {
   return `blossom:${serverId}`;
@@ -394,6 +400,30 @@ export const sshCaSignResponseSchema = z
     }
   });
 export type SshCaSignResponse = z.infer<typeof sshCaSignResponseSchema>;
+
+/**
+ * Periodic 30-second authority recheck from the gateway. The route also
+ * requires the same ticket header as `sign-cert` / `remote-sign`.
+ */
+export const sshGatewayRecheckRequestSchema = z
+  .object({
+    ticketJti: idSchema,
+    serverId: idSchema,
+  })
+  .strict();
+export type SshGatewayRecheckRequest = z.infer<
+  typeof sshGatewayRecheckRequestSchema
+>;
+
+export const sshGatewayRecheckResponseSchema = z
+  .object({
+    ok: z.boolean(),
+    reason: z.literal("authorization_revoked").optional(),
+  })
+  .strict();
+export type SshGatewayRecheckResponse = z.infer<
+  typeof sshGatewayRecheckResponseSchema
+>;
 
 // --- Engine primitives ---
 

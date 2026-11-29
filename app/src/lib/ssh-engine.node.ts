@@ -1,0 +1,267 @@
+import type {
+  SshChannel,
+  SshEngine,
+  SshExecOptions,
+  SshExecResult,
+  SshOpenSessionOptions,
+  SshPtyChannel,
+  SshSession,
+} from "@blossom/contracts/ssh";
+import { Readable, Writable } from "node:stream";
+import { Client, type ClientChannel } from "ssh2";
+
+import { decryptSshSecret, sshCredentialMasterKey } from "@/lib/ssh-crypto";
+import { SshEngineError } from "@/lib/ssh-engine-errors";
+import { sshFingerprintSha256 } from "@/lib/ssh-keygen";
+
+/**
+ * Phase 1b engine for Node/Docker deployments: `ssh2` in-process, no external
+ * relay. This module is only reachable through the `DEPLOY_TARGET=node` Vite
+ * alias; it must never be imported by a Cloudflare or Vercel bundle.
+ */
+
+interface OpenSshSessionOptions extends SshOpenSessionOptions {
+  /** Ephemeral bootstrap password; memory-only, never audited. */
+  password?: string;
+}
+
+function toSshChannel(channel: ClientChannel): SshChannel {
+  return {
+    readable: Readable.toWeb(channel) as unknown as ReadableStream<Uint8Array>,
+    writable: Writable.toWeb(channel) as unknown as WritableStream<Uint8Array>,
+    async close() {
+      channel.end();
+      channel.destroy();
+    },
+  };
+}
+
+function hostKeyFingerprint(key: Buffer): string {
+  return sshFingerprintSha256(key);
+}
+
+function connect(
+  client: Client,
+  config: Parameters<Client["connect"]>[0],
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onError = (error: Error) => {
+      client.removeListener("ready", onReady);
+      reject(
+        new SshEngineError(
+          /timed out/i.test(error.message)
+            ? "connect_timeout"
+            : /authentication/i.test(error.message)
+              ? "auth_failed"
+              : "connect_refused",
+          "Unable to establish the SSH connection",
+        ),
+      );
+    };
+    const onReady = () => {
+      client.removeListener("error", onError);
+      resolve();
+    };
+    client.once("error", onError);
+    client.once("ready", onReady);
+    client.connect(config);
+  });
+}
+
+/** Loads and decrypts a stored static key. */
+async function loadStaticPrivateKey(sshKeyId: string): Promise<string> {
+  const { db } = await import("@/db");
+  const { sshKey } = await import("@/db/ssh-schema");
+  const { eq } = await import("drizzle-orm");
+  const [row] = await db
+    .select()
+    .from(sshKey)
+    .where(eq(sshKey.id, sshKeyId))
+    .limit(1);
+  if (!row) {
+    throw new SshEngineError("auth_failed", "SSH key not found");
+  }
+  return decryptSshSecret(
+    row.privateKeyCiphertext,
+    { kind: "ssh_key", id: row.id, version: row.keyVersion },
+    sshCredentialMasterKey(),
+  );
+}
+
+export class NodeSshEngine implements SshEngine {
+  async openSession(options: OpenSshSessionOptions): Promise<SshSession> {
+    if (options.password) {
+      const client = new Client();
+      const pinned = options.pinnedHostKeys;
+      if (pinned.length === 0) {
+        throw new SshEngineError(
+          "host_key_mismatch",
+          "No host keys are pinned for this server",
+        );
+      }
+      await connect(client, {
+        host: options.host,
+        port: options.port,
+        username: options.username,
+        password: options.password,
+        tryKeyboard: false,
+        readyTimeout: options.connectTimeoutMs ?? 10_000,
+        algorithms: {
+          serverHostKey: [...new Set(pinned.map((key) => key.algorithm))],
+        },
+        hostVerifier: (key: Buffer) => {
+          const fingerprint = hostKeyFingerprint(key);
+          return pinned.some(
+            (pinnedKey) => pinnedKey.fingerprintSha256 === fingerprint,
+          );
+        },
+      });
+      return new NodeSshSession(client);
+    }
+    if (options.authStrategy === "ca") {
+      throw new SshEngineError(
+        "unsupported",
+        "The Node SSH engine requires static-key hosts; use the gateway engine for certificate authentication",
+      );
+    }
+    if (!options.sshKeyId) {
+      throw new SshEngineError("auth_failed", "Static key id is required");
+    }
+    const privateKey = await loadStaticPrivateKey(options.sshKeyId);
+    const pinned = options.pinnedHostKeys;
+    if (pinned.length === 0) {
+      throw new SshEngineError(
+        "host_key_mismatch",
+        "No host keys are pinned for this server",
+      );
+    }
+    const client = new Client();
+    await connect(client, {
+      host: options.host,
+      port: options.port,
+      username: options.username,
+      privateKey,
+      readyTimeout: options.connectTimeoutMs ?? 10_000,
+      algorithms: {
+        serverHostKey: [...new Set(pinned.map((key) => key.algorithm))],
+      },
+      hostVerifier: (key: Buffer) => {
+        const fingerprint = hostKeyFingerprint(key);
+        return pinned.some(
+          (pinnedKey) => pinnedKey.fingerprintSha256 === fingerprint,
+        );
+      },
+    });
+    return new NodeSshSession(client);
+  }
+}
+
+class NodeSshSession implements SshSession {
+  constructor(private readonly client: Client) {}
+
+  exec(command: string, options: SshExecOptions = {}): Promise<SshExecResult> {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error: Error | null, result?: SshExecResult) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (error) reject(error);
+        else resolve(result!);
+      };
+      const timer = setTimeout(
+        () =>
+          finish(new SshEngineError("connect_timeout", "SSH exec timed out")),
+        options.timeoutMs ?? 30_000,
+      );
+      this.client.exec(command, (error, channel) => {
+        if (error) {
+          finish(new SshEngineError("internal", "SSH exec failed"));
+          return;
+        }
+        const stdout: Uint8Array[] = [];
+        const stderr: Uint8Array[] = [];
+        channel.on("data", (chunk: Buffer) => stdout.push(chunk));
+        channel.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
+        channel.on("close", (code: number | null, signal: string | null) => {
+          finish(null, {
+            exitCode: code,
+            exitSignal: signal,
+            stdout: new Uint8Array(Buffer.concat(stdout)),
+            stderr: new Uint8Array(Buffer.concat(stderr)),
+          });
+        });
+        if (options.stdin !== undefined) channel.write(options.stdin);
+        channel.end();
+      });
+    });
+  }
+
+  openPty(cols: number, rows: number): Promise<SshPtyChannel> {
+    return new Promise((resolve, reject) => {
+      this.client.shell(
+        {
+          term: "xterm-256color",
+          cols,
+          rows,
+          width: cols * 8,
+          height: rows * 16,
+        },
+        (error, channel) => {
+          if (error) {
+            reject(new SshEngineError("internal", "PTY channel failed"));
+            return;
+          }
+          const base = toSshChannel(channel);
+          resolve({
+            ...base,
+            async resize(nextCols: number, nextRows: number) {
+              channel.setWindow(
+                nextRows,
+                nextCols,
+                nextRows * 16,
+                nextCols * 8,
+              );
+            },
+            exited: new Promise((done) => {
+              channel.on(
+                "close",
+                (code: number | null, signal: string | null) =>
+                  done({ exitCode: code, exitSignal: signal }),
+              );
+            }),
+          });
+        },
+      );
+    });
+  }
+
+  async openSftp(): Promise<SshChannel> {
+    throw new SshEngineError(
+      "unsupported",
+      "SFTP over the Node SSH engine is not implemented yet",
+    );
+  }
+
+  directTcpip(targetHost: string, targetPort: number): Promise<SshChannel> {
+    return new Promise((resolve, reject) => {
+      this.client.forwardOut(
+        "127.0.0.1",
+        0,
+        targetHost,
+        targetPort,
+        (error, channel) => {
+          if (error) {
+            reject(new SshEngineError("internal", "direct-tcpip failed"));
+            return;
+          }
+          resolve(toSshChannel(channel));
+        },
+      );
+    });
+  }
+
+  async close(): Promise<void> {
+    this.client.end();
+  }
+}

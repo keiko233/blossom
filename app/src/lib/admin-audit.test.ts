@@ -25,6 +25,8 @@ const ACTION_RE = /^[a-z]+\.[a-z]+(_[a-z]+)*$/;
 const ROUTE_AUDIT_ACTIONS: readonly string[] = [
   "server.pty_open",
   "server.pty_close",
+  "server.ssh_pty_open",
+  "server.ssh_pty_close",
   "server.logs_open",
   "server.logs_subscribe",
   "server.logs_search",
@@ -143,7 +145,11 @@ describe("every admin POST server function is audited and admin-gated", () => {
   });
 
   it("emits route-only audit actions from the terminal and log audit helpers", () => {
-    const source = ["../query/pty-audit.ts", "../query/log-audit.ts"]
+    const source = [
+      "../query/pty-audit.ts",
+      "../query/ssh-pty-audit.ts",
+      "../query/log-audit.ts",
+    ]
       .map((path) =>
         readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8"),
       )

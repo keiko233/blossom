@@ -95,6 +95,22 @@ const config = defineConfig(({ mode, command }) => {
             import.meta.url,
           ),
         ),
+        "@/lib/ssh-engine-factory": fileURLToPath(
+          new URL(
+            deployTarget === "node"
+              ? "./src/lib/ssh-engine-factory.node.ts"
+              : "./src/lib/ssh-engine-factory.ts",
+            import.meta.url,
+          ),
+        ),
+        "@/lib/admin-ssh-pty-relay": fileURLToPath(
+          new URL(
+            isCloudflare
+              ? "./src/lib/admin-ssh-pty-relay.cloudflare.ts"
+              : "./src/lib/admin-ssh-pty-relay.ts",
+            import.meta.url,
+          ),
+        ),
         "@/lib/email-transport": fileURLToPath(
           new URL(
             isCloudflare
