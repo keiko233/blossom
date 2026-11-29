@@ -45,6 +45,9 @@ pub const LOGS_RECORD_MAX_CHARS: usize = 4096;
 pub const LOGS_QUERY_MAX_CHARS: usize = 256;
 pub const LOGS_SEARCH_PAGE_MAX: usize = 100;
 pub const LOGS_CONTEXT_MAX_LINES: usize = 50;
+/// Opt-in `jump_agent` SSH tunnels over the dedicated binary data plane.
+/// Advertised only when `AGENT_SSH_JUMP_ENABLED=true`.
+pub const SSH_TUNNEL_CAPABILITY: &str = "ssh-tunnel-v1";
 /// JavaScript's `Number.MAX_SAFE_INTEGER`. Contract sequence numbers stay at
 /// or below it, so a control plane can carry them exactly.
 pub const MAX_SAFE_SEQ: u64 = 9_007_199_254_740_991;
@@ -101,6 +104,7 @@ const CONTROL_TYPES: &[&str] = &[
     "logs.search.cancel",
     "logs.context",
     "link_probe.request",
+    "tunnel.request",
 ];
 
 /// The side that produced a frame. The receiver is the other side.
@@ -219,6 +223,7 @@ pub enum Message {
     TelemetrySubscribe(TelemetrySubscribe),
     TelemetryUnsubscribe(TelemetryUnsubscribe),
     TelemetryInspect(TelemetryInspect),
+    TunnelRequest(TunnelRequest),
     Error(ErrorFrame),
     /// A well-formed frame of a type this codec does not know. Callers ignore it.
     Unknown(String),
@@ -396,6 +401,9 @@ pub fn decode(text: &str, sender: Sender, max_frame_bytes: usize) -> Result<Deco
         "telemetry.inspect" => Message::TelemetryInspect(
             checked(payload, TelemetryInspect::check).ok_or_else(invalid)?,
         ),
+        "tunnel.request" => {
+            Message::TunnelRequest(checked(payload, TunnelRequest::check).ok_or_else(invalid)?)
+        }
         "error" => Message::Error(checked(payload, ErrorFrame::check).ok_or_else(invalid)?),
         other => Message::Unknown(other.to_string()),
     };
@@ -1932,6 +1940,48 @@ impl PtyExit {
     }
 }
 
+/// `tunnel.request` (control plane to agent): open one `jump_agent` tunnel.
+///
+/// The agent dials a dedicated binary WebSocket to `/api/agent/tunnel/ws`
+/// presenting its own bearer plus `tunnelToken`; tunnel bytes never travel on
+/// this control session. `tunnelId` and `tunnelToken` are sent as HTTP header
+/// values, so both are restricted to header-safe visible ASCII.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TunnelRequest {
+    pub tunnel_id: String,
+    pub target_host: String,
+    pub target_port: u16,
+    pub tunnel_token: String,
+}
+
+impl TunnelRequest {
+    fn check(&self) -> bool {
+        let id_safe = self
+            .tunnel_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'));
+        bounded(&self.tunnel_id, 1, 128)
+            && id_safe
+            && bounded(&self.target_host, 1, 255)
+            && self.target_port != 0
+            && bounded(&self.tunnel_token, 16, 1024)
+            && self.tunnel_token.bytes().all(|b| b.is_ascii_graphic())
+    }
+}
+
+impl fmt::Debug for TunnelRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("TunnelRequest")
+            .field("tunnel_id", &self.tunnel_id)
+            .field("target_host", &self.target_host)
+            .field("target_port", &self.target_port)
+            .field("tunnel_token", &"<redacted>")
+            .finish()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode {
@@ -2457,6 +2507,76 @@ mod tests {
             ..both_ids
         };
         assert!(!neither.check());
+    }
+
+    fn tunnel_request_frame(payload: Value) -> String {
+        serde_json::json!({
+            "v": 2,
+            "type": "tunnel.request",
+            "ts": "2026-11-29T00:00:00.000Z",
+            "payload": payload,
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn tunnel_request_decodes_only_from_the_control_plane_and_redacts_its_token() {
+        let text = tunnel_request_frame(serde_json::json!({
+            "tunnelId": "tun_01J9Z",
+            "targetHost": "10.0.0.5",
+            "targetPort": 22,
+            "tunnelToken": "tt_0123456789abcdef",
+            "future": "ignored",
+        }));
+        let decoded = decode(&text, Sender::ControlPlane, MAX_FRAME_BYTES).unwrap();
+        let Message::TunnelRequest(request) = decoded.message else {
+            panic!("expected tunnel.request");
+        };
+        assert_eq!(request.tunnel_id, "tun_01J9Z");
+        assert_eq!(request.target_port, 22);
+        assert!(!format!("{request:?}").contains("tt_0123456789abcdef"));
+        assert_eq!(
+            decode(&text, Sender::Agent, MAX_FRAME_BYTES).unwrap_err(),
+            DecodeError::InvalidDirection("tunnel.request".to_string())
+        );
+    }
+
+    #[test]
+    fn tunnel_request_rejects_header_unsafe_or_out_of_range_fields() {
+        let valid = serde_json::json!({
+            "tunnelId": "tun-1",
+            "targetHost": "ssh.internal",
+            "targetPort": 22,
+            "tunnelToken": "tt_0123456789abcdef",
+        });
+        let cases = [
+            ("tunnelId", serde_json::json!("")),
+            ("tunnelId", serde_json::json!("bad id")),
+            ("tunnelId", serde_json::json!("x".repeat(129))),
+            ("targetHost", serde_json::json!("")),
+            ("targetPort", serde_json::json!(0)),
+            ("targetPort", serde_json::json!(65_536)),
+            ("tunnelToken", serde_json::json!("short")),
+            ("tunnelToken", serde_json::json!("token with spaces inside")),
+            (
+                "tunnelToken",
+                serde_json::json!("token\r\nInjected: header"),
+            ),
+        ];
+        for (field, value) in cases {
+            let mut payload = valid.clone();
+            payload[field] = value;
+            assert_eq!(
+                decode(
+                    &tunnel_request_frame(payload),
+                    Sender::ControlPlane,
+                    MAX_FRAME_BYTES
+                )
+                .unwrap_err(),
+                DecodeError::InvalidPayload("tunnel.request".to_string()),
+                "{field}"
+            );
+        }
     }
 
     #[test]
