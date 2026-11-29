@@ -39,6 +39,7 @@ async fn main() -> Result<()> {
     if let Some(command) = cli.command {
         return match command {
             cli::Command::Enroll(enroll) => blossom_oauth::run_enroll(&enroll).await,
+            #[cfg(unix)]
             cli::Command::ServiceControl(args) => blossom_service::run_control(args).await,
             // Standalone modes: no agent state, sing-box, or self-update.
             cli::Command::Gateway(args) => {

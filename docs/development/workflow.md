@@ -82,11 +82,11 @@ For multi-PR feature or refactoring work, run changes in isolated git worktrees 
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| [`test.yml`](../../.github/workflows/test.yml) | Pull requests, manual | Runs app tests and the Cloudflare, Node, and Vercel builds. Runs Agent tests, formatting, Clippy, Docker builds, and the managed-TLS lifecycle test. |
+| [`test.yml`](../../.github/workflows/test.yml) | Pull requests, manual | Runs app tests and the Cloudflare, Node, and Vercel builds. Runs Agent tests, formatting, Clippy, Docker builds, and the managed-TLS lifecycle test. Builds the Agent binary on macOS and Windows runners so workstation release builds cannot break unnoticed. |
 | [`publish.yml`](../../.github/workflows/publish.yml) | Manual on `main` | Bumps the unified version, prepends `CHANGELOG.md`, pushes the version commit and `vX.Y.Z` tag together, and creates a draft GitHub Release. |
 | [`release-ci.yml`](../../.github/workflows/release-ci.yml) | GitHub Release published | Validates the stable release tag against the manifests and builds from the tagged commit. |
 | [`docker.yml`](../../.github/workflows/docker.yml) | Called by Release CI | Builds and publishes the amd64 and arm64 app and Agent images to GHCR. |
-| [`server-agent-release.yml`](../../.github/workflows/server-agent-release.yml) | Called by Release CI | Runs Agent checks, builds static amd64 and arm64 binaries, and uploads both binaries and `SHA256SUMS` to the published release. |
+| [`server-agent-release.yml`](../../.github/workflows/server-agent-release.yml) | Called by Release CI | Runs Agent checks, builds static amd64 and arm64 Linux binaries plus macOS and Windows workstation binaries, and uploads them with `SHA256SUMS` to the published release. |
 
 Run **[Release] Prepare Draft Release** and choose `major`, `minor`, or `patch`. Review the draft on GitHub and click **Publish release** to start **[Release] Build Published Release**. The release page goes live immediately. Images and binaries become available as their jobs finish, so wait for Release CI to pass before deploying that version. If a build or upload fails, rerun the failed jobs from that Release CI run. The release must allow assets to be added after publication.
 

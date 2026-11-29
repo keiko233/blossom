@@ -98,21 +98,15 @@ jobs:
             runner: macos-15
             target: aarch64-apple-darwin
             extension: ""
-            experimental: false
           - asset: server-agent-darwin-amd64
             runner: macos-15-intel
             target: x86_64-apple-darwin
             extension: ""
-            experimental: false
-          # Windows stays non-blocking until the native-service crate
-          # (blossom-service) gates its Unix-only helper code on `cfg(unix)`.
           - asset: server-agent-windows-amd64
             runner: windows-latest
             target: x86_64-pc-windows-msvc
             extension: .exe
-            experimental: true
     runs-on: ${{ matrix.runner }}
-    continue-on-error: ${{ matrix.experimental }}
     steps:
       - uses: actions/checkout@v7
         with:

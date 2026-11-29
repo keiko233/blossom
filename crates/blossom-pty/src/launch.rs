@@ -81,10 +81,18 @@ pub fn resolve_shell(
 
 /// True for a regular file with at least one execute bit. Symlinks are followed.
 /// This is a cheap pre-check; the spawn itself is the authoritative test.
+/// Targets without execute bits accept any regular file.
 pub fn is_runnable_file(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path)
-        .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(path)
+            .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file())
+    }
 }
 
 pub fn check_working_dir(path: &Path) -> Result<(), PtyError> {
