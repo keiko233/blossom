@@ -4,6 +4,10 @@ import {
   type SshSftpEntry,
 } from "@blossom/contracts/ssh-host-ops";
 
+import { isSensitiveSftpPath } from "./ssh-sensitive-path";
+
+export { isSensitiveSftpPath } from "./ssh-sensitive-path";
+
 /**
  * A small SFTP v3 client (draft-ietf-secsh-filexfer-02) over the raw `sftp`
  * subsystem channel from `SshSession.openSftp()`. It always runs as the SSH
@@ -236,17 +240,6 @@ export function normalizeSftpPath(input: string, home: string): string {
     else segments.push(segment);
   }
   return `/${segments.join("/")}`;
-}
-
-/** Files whose edits can lock Blossom (or the operator) out of the host. */
-export function isSensitiveSftpPath(path: string): boolean {
-  return (
-    /\/\.ssh(\/(authorized_keys2?|config|rc|environment|id_[^/]+))?$/.test(
-      path,
-    ) ||
-    /^\/etc\/ssh(\/|$)/.test(path) ||
-    /^\/etc\/sudoers(\.d)?(\/|$)/.test(path)
-  );
 }
 
 const AUTHORIZED_KEY_LINE =

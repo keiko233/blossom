@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { StatusDot } from "@/components/ui/status-dot";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
@@ -65,6 +66,7 @@ function policyToneLabel(tone: Exclude<LogPolicyToolbarTone, null>): string {
 }
 
 export interface LogsToolbarProps {
+  sourceSwitcher?: React.ReactNode;
   following: boolean;
   followDisabled: boolean;
   controlsDisabled: boolean;
@@ -85,6 +87,7 @@ export interface LogsToolbarProps {
 }
 
 export function LogsToolbar({
+  sourceSwitcher,
   following,
   followDisabled,
   controlsDisabled,
@@ -105,6 +108,16 @@ export function LogsToolbar({
 }: LogsToolbarProps): React.ReactElement {
   return (
     <WorkbenchBar data-slot="logs-toolbar" aria-label={m.agent_logs_title()}>
+      {sourceSwitcher ? (
+        <>
+          {sourceSwitcher}
+          <Separator
+            orientation="vertical"
+            className="mx-1 my-auto h-4"
+            aria-hidden="true"
+          />
+        </>
+      ) : null}
       <Tooltip>
         <TooltipTrigger
           render={

@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { PauseIcon, PlayIcon, ScanSearchIcon } from "lucide-react";
 import type React from "react";
@@ -25,6 +25,7 @@ import { StatusDot } from "@/components/ui/status-dot";
 import { liveStateOf, streamTone } from "@/lib/server-live-state";
 import { m } from "@/paraglide/messages";
 import type { ServerDTO } from "@/query/servers";
+import { getSshProfile } from "@/query/ssh-profiles";
 
 import { LiveCharts, LiveChartsEmpty } from "./live-charts";
 import { LiveGauges } from "./live-gauges";
@@ -76,6 +77,20 @@ export function ServerLiveTab({
   const state = liveStateOf(server);
   const [paused, setPaused] = useState(false);
   const [waitingElapsed, setWaitingElapsed] = useState(false);
+  const profileQuery = useQuery({
+    queryKey: ["admin", "ssh-profile", server.id],
+    queryFn: () => getSshProfile({ data: { serverId: server.id } }),
+    retry: false,
+  });
+  const sshProfile = profileQuery.data;
+  const sshAvailable =
+    server.enabled &&
+    sshProfile?.sshEnabled === true &&
+    sshProfile.status === "ready";
+  const sshDirect = sshAvailable && sshProfile.connectionMode === "direct";
+  const agentSource =
+    state === "connected" || state === "fallback" || state === "legacy";
+  const sshFallback = state === "agent_absent" && sshAvailable;
 
   const live = useLiveMetrics({
     serverId: server.id,
@@ -139,6 +154,15 @@ export function ServerLiveTab({
             {live.protocol}
           </Badge>
         ) : null}
+        {agentSource ? (
+          <Badge size="sm" variant="secondary">
+            {m.server_live_source_agent()}
+          </Badge>
+        ) : sshFallback ? (
+          <Badge size="sm" variant="info">
+            {m.server_live_source_ssh()}
+          </Badge>
+        ) : null}
         <Badge size="sm" variant="outline">
           {transportLabel[state]()}
         </Badge>
@@ -169,14 +193,46 @@ export function ServerLiveTab({
         {state !== "connected" ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>{emptyReason[state]()}</EmptyTitle>
+              <EmptyTitle>
+                {sshFallback
+                  ? m.server_live_ssh_available_title()
+                  : emptyReason[state]()}
+              </EmptyTitle>
               <EmptyDescription>
-                {m.admin_server_ws_connection_hint()}
+                {sshFallback
+                  ? m.server_live_ssh_available_description()
+                  : m.admin_server_ws_connection_hint()}
               </EmptyDescription>
             </EmptyHeader>
-            <EmptyContent>
+            <EmptyContent className="flex-wrap">
+              {sshDirect ? (
+                <Button
+                  variant="outline"
+                  render={
+                    <Link
+                      to="/admin/servers/$serverId/logs"
+                      params={{ serverId: server.id }}
+                    />
+                  }
+                >
+                  {m.server_live_open_ssh_logs()}
+                </Button>
+              ) : null}
+              {sshAvailable ? (
+                <Button
+                  variant="outline"
+                  render={
+                    <Link
+                      to="/admin/servers/$serverId/terminal"
+                      params={{ serverId: server.id }}
+                    />
+                  }
+                >
+                  {m.server_live_open_ssh_terminal()}
+                </Button>
+              ) : null}
               <Button
-                variant="outline"
+                variant={sshFallback ? "ghost" : "outline"}
                 render={
                   <Link
                     to="/admin/servers/$serverId/connection"
