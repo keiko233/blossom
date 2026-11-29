@@ -165,8 +165,9 @@ case "$1" in
     exit 0
     ;;
   run)
+    cp "$3" "${FAKE_SINGBOX_LOG}.config.tmp"
+    mv -f "${FAKE_SINGBOX_LOG}.config.tmp" "${FAKE_SINGBOX_LOG}.config"
     echo "run $3" >> "$FAKE_SINGBOX_LOG"
-    cp "$3" "${FAKE_SINGBOX_LOG}.config"
     echo "synthetic-alpha INFO agent ready"
     echo "synthetic-warn WARN dial tcp refused" >&2
     echo "synthetic-secret ERROR authorization=Bearer topsecret-value" >&2
