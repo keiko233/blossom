@@ -21,6 +21,7 @@ blossom-process = { path = "../blossom-process" }
 blossom-pty = { path = "../blossom-pty" }
 blossom-service = { path = "../blossom-service" }
 blossom-ssh-gateway = { path = "../blossom-ssh-gateway" }
+blossom-ssh-tunnel = { path = "../blossom-ssh-tunnel" }
 blossom-ws-core = { path = "../blossom-ws-core" }
 blossom-ws-v2 = { path = "../blossom-ws-v2" }
 chrono = { workspace = true }

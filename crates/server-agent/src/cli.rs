@@ -18,6 +18,7 @@ use blossom_oauth as oauth;
 use blossom_pty as pty;
 use blossom_service as service;
 use blossom_ssh_gateway as gateway;
+use blossom_ssh_tunnel as ssh_tunnel;
 
 pub(crate) const AGENT_CAPABILITIES: &[&str] = &[
     #[cfg(target_os = "linux")]
@@ -311,6 +312,10 @@ pub(crate) struct Args {
         value_parser = pty::parse_working_dir
     )]
     pub(crate) pty_working_dir: PathBuf,
+
+    /// Opt-in `jump_agent` SSH tunnels (`AGENT_SSH_JUMP_*`).
+    #[command(flatten)]
+    pub(crate) ssh_jump: ssh_tunnel::SshJumpArgs,
 }
 
 /// The agent WebSocket protocol selected at start.
@@ -415,6 +420,11 @@ impl Args {
                 "--native-service-control cannot be combined with --pty-enabled: the privileged control socket authorizes callers by SO_PEERCRED alone, so a PTY shell running as the agent uid would gain native service control"
             ));
         }
+        if self.ssh_jump.ssh_jump_enabled && protocol != WsProtocol::V2 {
+            return Err(anyhow::anyhow!(
+                "--ssh-jump-enabled requires protocol v2: tunnel requests arrive only on the v2 control session"
+            ));
+        }
         if implicit_legacy {
             warn!(WS_DISABLED_DEPRECATION);
         }
@@ -458,6 +468,42 @@ mod tests {
             .lock()
             .expect("startup environment lock");
         parse_service_startup(arguments)
+    }
+
+    #[test]
+    fn ssh_jump_tunnels_are_off_by_default_and_require_v2() {
+        let _guard = SERVICE_STARTUP_ENV
+            .lock()
+            .expect("startup environment lock");
+        let cli = Cli::try_parse_from(["server-agent"]).expect("CLI parses");
+        assert!(!cli.service.ssh_jump.ssh_jump_enabled);
+
+        let enabled = parse_service_startup(&[
+            "--url",
+            "http://127.0.0.1:1/api",
+            "--token",
+            "agt_test",
+            "--ssh-jump-enabled",
+        ])
+        .expect("v2 accepts jump tunnels");
+        assert_eq!(enabled.protocol, WsProtocol::V2);
+
+        let error = parse_service_startup(&[
+            "--url",
+            "http://127.0.0.1:1/api",
+            "--token",
+            "agt_test",
+            "--ws-protocol",
+            "legacy",
+            "--ssh-jump-enabled",
+        ])
+        .err()
+        .expect("legacy refuses jump tunnels");
+        assert!(
+            error
+                .to_string()
+                .contains("--ssh-jump-enabled requires protocol v2")
+        );
     }
 
     #[test]

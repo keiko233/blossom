@@ -559,6 +559,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "blossom-ssh-tunnel"
+version = "1.8.0"
+dependencies = [
+ "async-trait",
+ "blossom-ws-core",
+ "clap",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-tungstenite",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "blossom-telemetry"
 version = "1.8.0"
 dependencies = [
@@ -3476,6 +3493,7 @@ dependencies = [
  "blossom-pty",
  "blossom-service",
  "blossom-ssh-gateway",
+ "blossom-ssh-tunnel",
  "blossom-ws-core",
  "blossom-ws-v2",
  "chrono",

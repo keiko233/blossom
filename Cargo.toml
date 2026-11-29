@@ -13,6 +13,7 @@ members = [
   "crates/blossom-pty",
   "crates/blossom-service",
   "crates/blossom-ssh-gateway",
+  "crates/blossom-ssh-tunnel",
   "crates/blossom-telemetry",
   "crates/blossom-ws-core",
   "crates/blossom-ws-v2",

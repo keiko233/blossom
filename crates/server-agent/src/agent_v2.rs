@@ -53,6 +53,8 @@ use blossom_probe::{LinkProbeOutcome, LinkProbeResult, MANAGED_LINK_PROBE_CAPABI
 use blossom_process::{AGENT_RESTART_EXIT_CODE, UpdateManager, supports_singbox_version};
 use blossom_process::{ProcessState, SingBoxManager, resolve_binary, singbox_version};
 use blossom_service::{ActiveState, NativeRuntime};
+use blossom_ssh_tunnel::{StaticBearer, TunnelConfig, TunnelManager, TunnelRequest};
+use blossom_ws_core::BearerSource;
 use blossom_ws_core::RandomJitter;
 use blossom_ws_core::WsCommand;
 use blossom_ws_core::{AgentWsFrame, frame_type};
@@ -60,7 +62,8 @@ use blossom_ws_core::{SensitiveHeader, WsTransportConfig, ws_url};
 use blossom_ws_v2::adapter::V2Connector;
 use blossom_ws_v2::codec::{
     AckStage, ConfigIdentifier, ConfigState, LOGS_SEARCH_CAPABILITY, LOGS_TAIL_CAPABILITY,
-    LogPolicyAck, RuntimeState, StatusError, UpdatePolicy, truncate_utf8_bytes,
+    LogPolicyAck, RuntimeState, SSH_TUNNEL_CAPABILITY, StatusError, UpdatePolicy,
+    truncate_utf8_bytes,
 };
 use blossom_ws_v2::link::{self, LinkOptions};
 use blossom_ws_v2::session::{
@@ -88,13 +91,16 @@ const V2_CAPABILITIES: &[&str] = &[
 ];
 const V2_PTY_CAPABILITY: &str = "pty-v2";
 
-fn v2_capabilities(pty_enabled: bool) -> Vec<String> {
+fn v2_capabilities(pty_enabled: bool, tunnels_enabled: bool) -> Vec<String> {
     let mut capabilities: Vec<String> = V2_CAPABILITIES
         .iter()
         .map(|capability| (*capability).to_string())
         .collect();
     if pty_enabled {
         capabilities.push(V2_PTY_CAPABILITY.to_string());
+    }
+    if tunnels_enabled {
+        capabilities.push(SSH_TUNNEL_CAPABILITY.to_string());
     }
     if telemetry::supported() {
         capabilities.push("telemetry-v2".to_string());
@@ -127,16 +133,25 @@ pub async fn run(
         bail!("protocol v2 is the WebSocket path and cannot run with --ws-enabled=false");
     }
     let url = ws_url(&startup.url)?;
-    let transport = match &startup.auth {
-        AuthMode::Static(token) => V2Connector::new(WsTransportConfig {
-            url: url.clone(),
-            token: SensitiveHeader::bearer(token)?,
-            connect_timeout: WS_CONNECT_TIMEOUT,
-        }),
+    let tunnel_config = TunnelConfig::from_args(&args.ssh_jump, &startup.url)?;
+    // Tunnel data-plane upgrades present the same bearer as the control
+    // session, so an OAuth agent shares one token provider for both.
+    let (transport, bearer): (V2Connector, Arc<dyn BearerSource>) = match &startup.auth {
+        AuthMode::Static(token) => {
+            let header = SensitiveHeader::bearer(token)?;
+            let transport = V2Connector::new(WsTransportConfig {
+                url: url.clone(),
+                token: header.clone(),
+                connect_timeout: WS_CONNECT_TIMEOUT,
+            });
+            (transport, Arc::new(StaticBearer::new(header)))
+        }
         AuthMode::OAuth(path) => {
             let provider =
                 Arc::new(OAuthTokenProvider::load(path, &startup.url, logs.clone()).await?);
-            V2Connector::with_bearer(url.clone(), provider, WS_CONNECT_TIMEOUT)
+            let transport =
+                V2Connector::with_bearer(url.clone(), provider.clone(), WS_CONNECT_TIMEOUT);
+            (transport, provider)
         }
     };
     info!("agent websocket protocol v2 selected; connecting to {url}");
@@ -230,7 +245,11 @@ pub async fn run(
     let mut published = Some(initial);
     let (pty_event_sender, mut pty_events) = tokio::sync::mpsc::channel(64);
     let (mut pty_manager, pty_enabled) = new_pty_manager(args, pty_event_sender);
-    let capabilities = v2_capabilities(pty_enabled);
+    let tunnels = tunnel_config.map(|config| {
+        info!("jump_agent SSH tunnels enabled; advertising {SSH_TUNNEL_CAPABILITY}");
+        TunnelManager::spawn(config, bearer)
+    });
+    let capabilities = v2_capabilities(pty_enabled, tunnels.is_some());
     {
         let sink = core.outbound.clone();
         updates.set_status_observer(std::sync::Arc::new(move |agent, singbox| {
@@ -393,6 +412,9 @@ pub async fn run(
                 }
             }
             Some(()) = core.disabled.recv() => {
+                if let Some(tunnels) = tunnels.as_ref() {
+                    tunnels.close_all();
+                }
                 apply_administrative_disable(
                     &mut config,
                     &mut manager,
@@ -575,6 +597,7 @@ pub async fn run(
                     Command::Pty(frame) => {
                         handle_pty_frame(frame, &mut pty_manager, core.outbound.as_ref());
                     }
+                    Command::Tunnel(request) => submit_tunnel(tunnels.as_ref(), request),
                 }
             }
             event = pty_events.recv() => {
@@ -654,11 +677,34 @@ pub async fn run(
         crate::send_pty_exit(core.outbound.as_ref(), exit);
     }
     acme.shutdown().await;
+    if let Some(tunnels) = tunnels {
+        tunnels.shutdown().await;
+    }
     if let Some(manager) = manager {
         manager.shutdown().await;
     }
     info!("agent stopped (websocket protocol v2)");
     Ok(())
+}
+
+/// Hands a control-plane `tunnel.request` to the tunnel manager. Requests are
+/// ignored when tunnels are disabled; the control plane only sends them to
+/// agents that advertise `ssh-tunnel-v1`.
+fn submit_tunnel(tunnels: Option<&TunnelManager>, request: blossom_ws_v2::codec::TunnelRequest) {
+    let Some(tunnels) = tunnels else {
+        debug!(tunnel_id = %request.tunnel_id, "ignoring tunnel.request: jump tunnels are disabled");
+        return;
+    };
+    let tunnel_id = request.tunnel_id.clone();
+    let request = TunnelRequest {
+        tunnel_id: request.tunnel_id,
+        target_host: request.target_host,
+        target_port: request.target_port,
+        tunnel_token: request.tunnel_token,
+    };
+    if let Err(error) = tunnels.submit(request) {
+        warn!(%tunnel_id, "tunnel.request not queued: {error}");
+    }
 }
 
 /// A positive disablement: stop the serving process, atomically replace the
@@ -1105,8 +1151,10 @@ mod tests {
         }
         assert!(V2_CAPABILITIES.contains(&"ws-v2"));
         assert!(V2_CAPABILITIES.contains(&"acme-v1"));
-        assert!(!v2_capabilities(false).contains(&"pty-v2".to_string()));
-        assert!(v2_capabilities(true).contains(&"pty-v2".to_string()));
+        assert!(!v2_capabilities(false, false).contains(&"pty-v2".to_string()));
+        assert!(v2_capabilities(true, false).contains(&"pty-v2".to_string()));
+        assert!(!v2_capabilities(true, false).contains(&"ssh-tunnel-v1".to_string()));
+        assert!(v2_capabilities(false, true).contains(&"ssh-tunnel-v1".to_string()));
         assert!(V2_CAPABILITIES.contains(&"log-policy-v1"));
         assert!(V2_CAPABILITIES.contains(&MANAGED_NETWORKING_CAPABILITY));
         assert!(V2_CAPABILITIES.contains(&MANAGED_LINK_PROBE_CAPABILITY));
