@@ -85,6 +85,8 @@ export const ADMIN_AUDIT_ACTIONS = [
   "server.backup_token_reset",
   "server.pty_open",
   "server.pty_close",
+  "server.ssh_pty_open",
+  "server.ssh_pty_close",
   "server.enrollment_grant_create",
   "server.onboarding_grant_create",
   "server.bootstrap_grant_create",
@@ -118,6 +120,22 @@ export const ADMIN_AUDIT_ACTIONS = [
   "redeem.batch_delete",
   "audit.purge",
   "settings.update",
+  "ssh.gateway_create",
+  "ssh.gateway_rotate_token",
+  "ssh.gateway_toggle",
+  "ssh.gateway_delete",
+  "ssh.key_generate",
+  "ssh.key_rotate",
+  "ssh.ca_generate",
+  "ssh.ca_rotate",
+  "ssh.onboarding_create",
+  "ssh.onboarding_script",
+  "ssh.onboarding_commit",
+  "ssh.onboarding_prune",
+  "ssh.profile_update",
+  "ssh.profile_toggle",
+  "ssh.ticket_mint",
+  "ssh.offboard",
 ] as const;
 
 export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];
@@ -138,6 +156,7 @@ export const ADMIN_AUDIT_ACTION_FAMILIES = [
   "audit",
   "settings",
   "managed",
+  "ssh",
 ] as const;
 
 export type AdminAuditActionFamily =
@@ -165,6 +184,10 @@ export const ADMIN_AUDIT_TARGET_TYPES = [
   "managed_rule_set_asset",
   "managed_rollout",
   "port_forward",
+  "ssh_gateway",
+  "ssh_key",
+  "ssh_ca_key",
+  "ssh_onboarding",
 ] as const;
 
 export type AdminAuditTargetType = (typeof ADMIN_AUDIT_TARGET_TYPES)[number];

@@ -86,8 +86,12 @@ describe("email environment", () => {
 });
 
 describe("SSH environment", () => {
-  const { SSH_CREDENTIAL_MASTER_KEY, SSH_GATEWAY_URL, SSH_ALLOW_TARGET_CIDRS } =
-    serverEnvSchema.shape;
+  const {
+    SSH_CREDENTIAL_MASTER_KEY,
+    SSH_GATEWAY_URL,
+    SSH_GATEWAY_TOKEN,
+    SSH_ALLOW_TARGET_CIDRS,
+  } = serverEnvSchema.shape;
   // 32 bytes of 0x00 and 0xff in unpadded base64url; test values only.
   const zeroKey = "A".repeat(43);
   const onesKey = `${"_".repeat(42)}w`;
@@ -136,5 +140,14 @@ describe("SSH environment", () => {
     expect(SSH_ALLOW_TARGET_CIDRS.safeParse("10.0.0.1/8").success).toBe(false);
     expect(SSH_ALLOW_TARGET_CIDRS.safeParse("0.0.0.0/0").success).toBe(false);
     expect(SSH_ALLOW_TARGET_CIDRS.safeParse("127.0.0.0/8").success).toBe(false);
+  });
+
+  it("accepts an optional gateway bearer token but no short values", () => {
+    expect(SSH_GATEWAY_TOKEN.parse(undefined)).toBeUndefined();
+    expect(SSH_GATEWAY_TOKEN.parse("")).toBeUndefined();
+    expect(SSH_GATEWAY_TOKEN.parse("sgg_test_token_123456")).toBe(
+      "sgg_test_token_123456",
+    );
+    expect(SSH_GATEWAY_TOKEN.safeParse("short").success).toBe(false);
   });
 });
