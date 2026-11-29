@@ -9,12 +9,15 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use anyhow::Result;
-use clap::{Parser, Subcommand};
+use clap::parser::ValueSource;
+use clap::{ArgMatches, CommandFactory as _, Parser, Subcommand};
 use tracing::warn;
 
+use blossom_local_bridge as local_bridge;
 use blossom_oauth as oauth;
 use blossom_pty as pty;
 use blossom_service as service;
+use blossom_ssh_gateway as gateway;
 
 pub(crate) const AGENT_CAPABILITIES: &[&str] = &[
     #[cfg(target_os = "linux")]
@@ -54,6 +57,32 @@ pub(crate) enum Command {
     /// operation; the agent never invokes this subcommand directly.
     #[command(hide = true)]
     ServiceControl(service::ServiceControlArgs),
+    /// Run the browser-facing SSH gateway. Reads only `GATEWAY_*`; never
+    /// launches sing-box, loads proxy config, or self-updates.
+    Gateway(gateway::GatewayArgs),
+    /// Run the loopback-only `browser_direct` bridge on an admin workstation.
+    /// Reads only `LOCAL_BRIDGE_*`; never launches sing-box or self-updates.
+    LocalBridge(local_bridge::LocalBridgeArgs),
+}
+
+/// Rejects agent flags given on the command line alongside a standalone
+/// mode, so `server-agent --token ... gateway` fails instead of silently
+/// ignoring the agent credential. Agent environment variables are refused by
+/// each mode's own configuration.
+pub(crate) fn reject_agent_flags(matches: &ArgMatches, mode: &str) -> Result<()> {
+    let given: Vec<String> = Cli::command()
+        .get_arguments()
+        .filter(|arg| matches.value_source(arg.get_id().as_str()) == Some(ValueSource::CommandLine))
+        .map(|arg| format!("--{}", arg.get_long().unwrap_or(arg.get_id().as_str())))
+        .collect();
+    if given.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow::anyhow!(
+            "agent flags {} cannot be combined with `server-agent {mode}`",
+            given.join(", ")
+        ))
+    }
 }
 
 #[derive(clap::Args)]
@@ -628,5 +657,56 @@ mod tests {
         assert!(!parse(&["--self-update=false"]).service.self_update);
         assert!(parse(&["--self-update=true"]).service.self_update);
         assert!(parse(&["--self-update"]).service.self_update);
+    }
+
+    #[test]
+    fn standalone_modes_parse_and_refuse_agent_flags() {
+        use super::{Command, reject_agent_flags};
+        use clap::{CommandFactory as _, FromArgMatches as _};
+
+        let bridge_args = [
+            "local-bridge",
+            "--control-plane-public-key",
+            "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+            "--allowed-origin",
+            "https://blossom.example.com",
+        ];
+        let mut argv = vec!["server-agent"];
+        argv.extend_from_slice(&bridge_args);
+        let matches = Cli::command()
+            .try_get_matches_from(&argv)
+            .expect("bridge parses");
+        reject_agent_flags(&matches, "local-bridge").expect("no agent flags given");
+        let cli = Cli::from_arg_matches(&matches).expect("bridge decodes");
+        assert!(matches!(cli.command, Some(Command::LocalBridge(_))));
+
+        let gateway_args = [
+            "gateway",
+            "--gateway-id",
+            "gw_test",
+            "--control-plane-url",
+            "https://blossom.example.com/api",
+            "--ticket-public-key",
+            "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+            "--allowed-origins",
+            "https://blossom.example.com",
+        ];
+        let mut argv = vec!["server-agent"];
+        argv.extend_from_slice(&gateway_args);
+        let matches = Cli::command()
+            .try_get_matches_from(&argv)
+            .expect("gateway parses");
+        reject_agent_flags(&matches, "gateway").expect("no agent flags given");
+        let cli = Cli::from_arg_matches(&matches).expect("gateway decodes");
+        assert!(matches!(cli.command, Some(Command::Gateway(_))));
+
+        let mut argv = vec!["server-agent", "--token", "agt_test", "--pty-enabled"];
+        argv.extend_from_slice(&gateway_args);
+        let matches = Cli::command()
+            .try_get_matches_from(&argv)
+            .expect("clap accepts the mix");
+        let error = reject_agent_flags(&matches, "gateway").expect_err("agent flags refused");
+        assert!(error.to_string().contains("--token"));
+        assert!(error.to_string().contains("--pty-enabled"));
     }
 }

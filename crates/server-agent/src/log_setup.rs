@@ -88,6 +88,16 @@ pub(crate) fn init(args: &Args) -> Result<(LogStore, Arc<LogPolicy>)> {
     Ok((logs, Arc::new(log_policy)))
 }
 
+/// Installs a plain stderr subscriber for the standalone `gateway` and
+/// `local-bridge` modes, which keep no retained agent log store.
+pub(crate) fn init_standalone(level: &str) -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_max_level(parse_level(level))
+        .with_writer(std::io::stderr)
+        .try_init()
+        .map_err(|error| anyhow::anyhow!("failed to install the log subscriber: {error}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::ReloadingFilter;

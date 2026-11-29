@@ -16,7 +16,7 @@ mod legacy;
 mod log_setup;
 
 use anyhow::Result;
-use clap::Parser as _;
+use clap::{CommandFactory as _, FromArgMatches as _};
 
 use blossom_logs::SecretScope;
 
@@ -34,11 +34,25 @@ pub(crate) const AGENT_BUILD_ID: &str = env!("AGENT_BUILD_ID");
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let cli = cli::Cli::parse();
+    let matches = cli::Cli::command().get_matches();
+    let cli = cli::Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
     if let Some(command) = cli.command {
         return match command {
             cli::Command::Enroll(enroll) => blossom_oauth::run_enroll(&enroll).await,
             cli::Command::ServiceControl(args) => blossom_service::run_control(args).await,
+            // Standalone modes: no agent state, sing-box, or self-update.
+            cli::Command::Gateway(args) => {
+                cli::reject_agent_flags(&matches, "gateway")?;
+                let _ = rustls::crypto::ring::default_provider().install_default();
+                log_setup::init_standalone(&args.log_level)?;
+                blossom_ssh_gateway::run(args).await
+            }
+            cli::Command::LocalBridge(args) => {
+                cli::reject_agent_flags(&matches, "local-bridge")?;
+                let _ = rustls::crypto::ring::default_provider().install_default();
+                log_setup::init_standalone(&args.log_level)?;
+                blossom_local_bridge::run(args).await
+            }
         };
     }
     let args = cli.service;

@@ -1,0 +1,24 @@
+[package]
+name = "blossom-local-bridge"
+version.workspace = true
+edition.workspace = true
+
+# Compile-time isolation: this crate must never depend on any proxy, agent, or
+# gateway crate. It runs on an admin workstation, not on a proxy server.
+[dependencies]
+anyhow = { workspace = true }
+base64 = { workspace = true }
+clap = { workspace = true }
+futures-util = { workspace = true }
+getrandom = { workspace = true }
+http = { workspace = true }
+ring = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-tungstenite = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
