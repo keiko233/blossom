@@ -36,4 +36,31 @@ describe("agent status", () => {
     const stale = { ...base, lastSeenAt: new Date(now - 91_000) };
     expect(deriveServerHealth(stale, now)).toBe("agent_offline");
   });
+
+  it("treats a cleanly stopped runtime with no active nodes as online when applied", () => {
+    const idle = {
+      ...base,
+      runtimeState: "stopped",
+      activeNodeIds: [],
+    };
+    expect(deriveServerHealth(idle, now)).toBe("online");
+    expect(deriveNodeHealth("unassigned", true, idle, now)).toBe("idle");
+  });
+
+  it("reports runtime_error when stopped with active nodes or unapplied config", () => {
+    expect(deriveServerHealth({ ...base, runtimeState: "stopped" }, now)).toBe(
+      "runtime_error",
+    );
+    expect(
+      deriveServerHealth(
+        {
+          ...base,
+          runtimeState: "stopped",
+          configState: "apply_failed",
+          activeNodeIds: [],
+        },
+        now,
+      ),
+    ).toBe("runtime_error");
+  });
 });
