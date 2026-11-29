@@ -1,4 +1,5 @@
 import { DatabaseDriver } from "@blossom/database/driver";
+import { formatCidr, parseSshAllowTargetCidrs } from "@blossom/domain/ssh-ssrf";
 import z from "zod";
 export {
   DatabaseDriver,
@@ -53,6 +54,58 @@ export const serverEnvSchema = z.object({
       },
     ),
   CERTIFICATE_MASTER_KEY: z.string().optional(),
+  // Encrypts persisted SSH CA and static private keys (`lib/ssh-crypto.ts`):
+  // exactly 32 random bytes in canonical unpadded base64url. Leaving it unset
+  // disables every feature that stores SSH key material.
+  SSH_CREDENTIAL_MASTER_KEY: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    z
+      .string()
+      .regex(
+        /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/,
+        "SSH_CREDENTIAL_MASTER_KEY must be 32 bytes encoded as unpadded base64url",
+      )
+      .optional(),
+  ),
+  // Base URL of a registered `server-agent gateway`. When set, SSH sessions
+  // run through the gateway engine on every deploy target.
+  SSH_GATEWAY_URL: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    z
+      .string()
+      .url()
+      .refine(
+        (val) => {
+          const url = new URL(val);
+          if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
+            return url.protocol === "http:" || url.protocol === "https:";
+          }
+          return url.protocol === "https:";
+        },
+        {
+          message:
+            "SSH_GATEWAY_URL must use https:// (localhost http is allowed for development)",
+        },
+      )
+      .optional(),
+  ),
+  // Private ranges (RFC 1918, CGNAT/Tailscale, ULA) SSH may dial, comma or
+  // whitespace separated. Loopback, link-local and metadata ranges can never
+  // be allowed. Parsed to canonical CIDR strings.
+  SSH_ALLOW_TARGET_CIDRS: z.preprocess(
+    (val) => (val === undefined || val === null ? "" : val),
+    z.string().transform((val, context) => {
+      try {
+        return parseSshAllowTargetCidrs(val).map(formatCidr);
+      } catch (error) {
+        context.addIssue({
+          code: "custom",
+          message: `SSH_ALLOW_TARGET_CIDRS: ${(error as Error).message}`,
+        });
+        return z.NEVER;
+      }
+    }),
+  ),
   ACME_EAB_KID: z.string().optional(),
   ACME_EAB_HMAC_KEY: z.string().optional(),
   CLOUDFLARE_DNS_API_TOKEN: z.string().optional(),

@@ -11,6 +11,7 @@ export type ServerLiveState =
   | "fallback"
   | "legacy"
   | "disabled"
+  | "agent_absent"
   | "unavailable";
 
 export type ServerLivePhase =
@@ -30,6 +31,8 @@ export type ServerLiveTone =
 
 export interface ServerLiveStateInput {
   enabled: boolean;
+  /** Null until an agent first reports; SSH-only servers stay null. */
+  lastSeenAt: Date | string | null;
   transportMode: string;
   wsConnectedAt: Date | string | null;
   agentCapabilities: readonly string[];
@@ -45,11 +48,14 @@ export function capabilityOf(
 }
 
 /**
- * Whether the live stream can connect. HTTP fallback cannot stream, so it is
- * reported separately from an agent that is connected but lacks telemetry.
+ * Whether the live stream can connect. A server no agent has ever reported
+ * from (such as an SSH-only server) is `agent_absent`, not an offline agent.
+ * HTTP fallback cannot stream, so it is reported separately from an agent
+ * that is connected but lacks telemetry.
  */
 export function liveStateOf(server: ServerLiveStateInput): ServerLiveState {
   if (!server.enabled) return "disabled";
+  if (!server.lastSeenAt && !server.wsConnectedAt) return "agent_absent";
   if (server.transportMode !== "ws" || !server.wsConnectedAt) {
     return "fallback";
   }

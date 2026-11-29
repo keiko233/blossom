@@ -84,3 +84,57 @@ describe("email environment", () => {
     expect(SMTP_SECURE.safeParse("yes").success).toBe(false);
   });
 });
+
+describe("SSH environment", () => {
+  const { SSH_CREDENTIAL_MASTER_KEY, SSH_GATEWAY_URL, SSH_ALLOW_TARGET_CIDRS } =
+    serverEnvSchema.shape;
+  // 32 bytes of 0x00 and 0xff in unpadded base64url; test values only.
+  const zeroKey = "A".repeat(43);
+  const onesKey = `${"_".repeat(42)}w`;
+
+  it("accepts only a canonical 32-byte base64url master key", () => {
+    expect(SSH_CREDENTIAL_MASTER_KEY.parse(undefined)).toBeUndefined();
+    expect(SSH_CREDENTIAL_MASTER_KEY.parse("")).toBeUndefined();
+    expect(SSH_CREDENTIAL_MASTER_KEY.parse(zeroKey)).toBe(zeroKey);
+    expect(SSH_CREDENTIAL_MASTER_KEY.parse(onesKey)).toBe(onesKey);
+    for (const invalid of [
+      "A".repeat(42),
+      "A".repeat(44),
+      `${"A".repeat(43)}=`,
+      `${"A".repeat(42)}B`,
+      `${"A".repeat(42)}+`,
+    ]) {
+      expect(
+        SSH_CREDENTIAL_MASTER_KEY.safeParse(invalid).success,
+        invalid,
+      ).toBe(false);
+    }
+  });
+
+  it("requires https for the gateway except on localhost", () => {
+    expect(SSH_GATEWAY_URL.parse("")).toBeUndefined();
+    expect(SSH_GATEWAY_URL.parse("https://gateway.example.com")).toBe(
+      "https://gateway.example.com",
+    );
+    expect(SSH_GATEWAY_URL.parse("http://localhost:8443")).toBe(
+      "http://localhost:8443",
+    );
+    expect(
+      SSH_GATEWAY_URL.safeParse("http://gateway.example.com").success,
+    ).toBe(false);
+    expect(SSH_GATEWAY_URL.safeParse("wss://gateway.example.com").success).toBe(
+      false,
+    );
+  });
+
+  it("parses the target allowlist into canonical CIDRs", () => {
+    expect(SSH_ALLOW_TARGET_CIDRS.parse(undefined)).toEqual([]);
+    expect(SSH_ALLOW_TARGET_CIDRS.parse("")).toEqual([]);
+    expect(
+      SSH_ALLOW_TARGET_CIDRS.parse("100.64.0.0/10, FD7A:115C:A1E0::/48"),
+    ).toEqual(["100.64.0.0/10", "fd7a:115c:a1e0::/48"]);
+    expect(SSH_ALLOW_TARGET_CIDRS.safeParse("10.0.0.1/8").success).toBe(false);
+    expect(SSH_ALLOW_TARGET_CIDRS.safeParse("0.0.0.0/0").success).toBe(false);
+    expect(SSH_ALLOW_TARGET_CIDRS.safeParse("127.0.0.0/8").success).toBe(false);
+  });
+});

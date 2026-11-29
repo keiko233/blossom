@@ -36,6 +36,7 @@ const transportLabel = {
   fallback: m.server_live_fallback,
   legacy: m.server_live_legacy,
   disabled: m.server_live_disabled,
+  agent_absent: m.server_live_agent_absent,
   unavailable: m.server_live_unavailable,
 };
 
@@ -43,6 +44,7 @@ const emptyReason = {
   fallback: m.server_live_fallback,
   legacy: m.server_live_legacy,
   disabled: m.server_live_disabled,
+  agent_absent: m.server_live_agent_absent,
   unavailable: m.server_live_unavailable,
 };
 

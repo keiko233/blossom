@@ -1775,6 +1775,7 @@
   "server_live_fallback": "HTTP fallback · live telemetry unavailable",
   "server_live_legacy": "WebSocket connected · this agent does not support telemetry",
   "server_live_disabled": "Server disabled",
+  "server_live_agent_absent": "No agent has connected · live telemetry needs an enrolled agent",
   "server_live_unavailable": "Live telemetry unavailable",
   "server_live_cpu": "CPU · procfs",
   "server_live_memory": "RAM · procfs",

@@ -32,6 +32,7 @@ const DOMAIN_MESSAGE_RE = new RegExp(
     "^Cannot demote yourself",
     "^confirmation|confirm.*required",
     "^Server still has nodes",
+    "^Server is still an SSH jump host",
     "^Path too long",
     "^Path traversal",
     "^Invalid path",
