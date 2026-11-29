@@ -98,3 +98,31 @@ jobs:
 
       - name: Test managed TLS lifecycle
         run: server-agent/scripts/test-managed-tls-docker.sh blossom/server-agent:managed-tls-test
+
+  # The release also ships macOS and Windows binaries (`build-workstation` in
+  # server-agent-release.yml). Linux tests cannot catch `cfg(unix)` or
+  # Linux-only code leaking into those builds, so compile them here on native
+  # runners, the same way the release does.
+  server-agent-workstation:
+    name: Server agent build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build binary
+        shell: bash
+        run: cargo build --locked -p server-agent --target "${{ matrix.target }}"
