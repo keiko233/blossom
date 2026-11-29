@@ -1,6 +1,19 @@
 # Changelog
 
 All notable changes to Blossom.
+## v1.9.1 - 2026-11-29
+
+### Added
+
+- Add one-line curl onboarding without Python (#307)
+
+
+### Fixed
+
+- Allow trailing comment in uploaded host public keys (#310)
+
+- Eliminate config race in fake sing-box test harness
+
 ## v1.9.0 - 2026-11-29
 
 ### Added
