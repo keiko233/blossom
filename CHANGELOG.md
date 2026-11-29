@@ -1,6 +1,19 @@
 # Changelog
 
 All notable changes to Blossom.
+## v1.9.5 - 2026-11-29
+
+### Fixed
+
+- Stack node address and port fields on mobile (#314)
+
+- Commit idle empty-inbound configs without starting sing-box (#315)
+
+
+### Maintenance
+
+- Update dependency wrangler to v4.169.1 (#308)
+
 ## v1.9.4 - 2026-11-29
 
 ### Fixed
