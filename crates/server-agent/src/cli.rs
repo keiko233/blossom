@@ -16,6 +16,7 @@ use tracing::warn;
 use blossom_local_bridge as local_bridge;
 use blossom_oauth as oauth;
 use blossom_pty as pty;
+#[cfg(unix)]
 use blossom_service as service;
 use blossom_ssh_gateway as gateway;
 use blossom_ssh_tunnel as ssh_tunnel;
@@ -55,7 +56,9 @@ pub(crate) enum Command {
     /// Redeem one enrollment grant and write a protected credential file.
     Enroll(oauth::EnrollArgs),
     /// Installer-owned local service lifecycle boundary. Hidden from ordinary
-    /// operation; the agent never invokes this subcommand directly.
+    /// operation; the agent never invokes this subcommand directly. The
+    /// helper is Unix-only.
+    #[cfg(unix)]
     #[command(hide = true)]
     ServiceControl(service::ServiceControlArgs),
     /// Run the browser-facing SSH gateway. Reads only `GATEWAY_*`; never
