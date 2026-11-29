@@ -39,9 +39,6 @@ import { Route as ApiMaintenanceManagedRolloutsRouteImport } from './routes/api/
 import { Route as ApiMaintenanceMigrateRouteImport } from './routes/api/maintenance/migrate'
 import { Route as ApiMaintenanceServerMetricsRouteImport } from './routes/api/maintenance/server-metrics'
 import { Route as ApiRpcSplatRouteImport } from './routes/api/rpc/$'
-import { Route as ApiSshGatewayRecheckRouteImport } from './routes/api/ssh-gateway/recheck'
-import { Route as ApiSshGatewayRemoteSignRouteImport } from './routes/api/ssh-gateway/remote-sign'
-import { Route as ApiSshGatewaySignCertRouteImport } from './routes/api/ssh-gateway/sign-cert'
 import { Route as ApiSubTokenRouteImport } from './routes/api/sub/$token'
 import { Route as adminAdminAccessIndexRouteImport } from './routes/(admin)/admin/access/index'
 import { Route as adminAdminAccessGroupsRouteRouteImport } from './routes/(admin)/admin/access/groups/route'
@@ -69,6 +66,10 @@ import { Route as ApiAgentEnrollmentRedeemRouteImport } from './routes/api/agent
 import { Route as ApiAgentGhcrTokenRouteImport } from './routes/api/agent/ghcr/token'
 import { Route as ApiAgentGithubSplatRouteImport } from './routes/api/agent/github/$'
 import { Route as ApiAgentInstallTokenRouteImport } from './routes/api/agent/install/$token'
+import { Route as ApiAgentTunnelWsRouteImport } from './routes/api/agent/tunnel/ws'
+import { Route as ApiGatewayV1AuthorityRouteImport } from './routes/api/gateway/v1/authority'
+import { Route as ApiGatewayV1CertificateRouteImport } from './routes/api/gateway/v1/certificate'
+import { Route as ApiGatewayV1SignRouteImport } from './routes/api/gateway/v1/sign'
 import { Route as ApiSshOnboardingHostKeysRouteImport } from './routes/api/ssh/onboarding/host-keys'
 import { Route as adminAdminAccessClientRulesIndexRouteImport } from './routes/(admin)/admin/access/client-rules/index'
 import { Route as adminAdminAccessGroupsIndexRouteImport } from './routes/(admin)/admin/access/groups/index'
@@ -108,6 +109,7 @@ import { Route as ApiAdminServersIdPtyWsRouteImport } from './routes/api/admin/s
 import { Route as ApiAdminServersIdInstallationScriptGrantIdRouteImport } from './routes/api/admin/servers/$id/installation/script/$grantId'
 import { Route as ApiAdminServersIdSshPtyStatusRouteImport } from './routes/api/admin/servers/$id/ssh/pty/status'
 import { Route as ApiAdminServersIdSshPtyWsRouteImport } from './routes/api/admin/servers/$id/ssh/pty/ws'
+import { Route as ApiAdminServersIdSshSftpOpRouteImport } from './routes/api/admin/servers/$id/ssh/sftp/$op'
 
 const adminRouteRoute = adminRouteRouteImport.update({
   id: '/(admin)',
@@ -273,21 +275,6 @@ const ApiRpcSplatRoute = ApiRpcSplatRouteImport.update({
   path: '/api/rpc/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiSshGatewayRecheckRoute = ApiSshGatewayRecheckRouteImport.update({
-  id: '/api/ssh-gateway/recheck',
-  path: '/api/ssh-gateway/recheck',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSshGatewayRemoteSignRoute = ApiSshGatewayRemoteSignRouteImport.update({
-  id: '/api/ssh-gateway/remote-sign',
-  path: '/api/ssh-gateway/remote-sign',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSshGatewaySignCertRoute = ApiSshGatewaySignCertRouteImport.update({
-  id: '/api/ssh-gateway/sign-cert',
-  path: '/api/ssh-gateway/sign-cert',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiSubTokenRoute = ApiSubTokenRouteImport.update({
   id: '/api/sub/$token',
   path: '/api/sub/$token',
@@ -441,6 +428,26 @@ const ApiAgentGithubSplatRoute = ApiAgentGithubSplatRouteImport.update({
 const ApiAgentInstallTokenRoute = ApiAgentInstallTokenRouteImport.update({
   id: '/api/agent/install/$token',
   path: '/api/agent/install/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAgentTunnelWsRoute = ApiAgentTunnelWsRouteImport.update({
+  id: '/api/agent/tunnel/ws',
+  path: '/api/agent/tunnel/ws',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGatewayV1AuthorityRoute = ApiGatewayV1AuthorityRouteImport.update({
+  id: '/api/gateway/v1/authority',
+  path: '/api/gateway/v1/authority',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGatewayV1CertificateRoute = ApiGatewayV1CertificateRouteImport.update({
+  id: '/api/gateway/v1/certificate',
+  path: '/api/gateway/v1/certificate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGatewayV1SignRoute = ApiGatewayV1SignRouteImport.update({
+  id: '/api/gateway/v1/sign',
+  path: '/api/gateway/v1/sign',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSshOnboardingHostKeysRoute =
@@ -674,6 +681,12 @@ const ApiAdminServersIdSshPtyWsRoute =
     path: '/api/admin/servers/$id/ssh/pty/ws',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAdminServersIdSshSftpOpRoute =
+  ApiAdminServersIdSshSftpOpRouteImport.update({
+    id: '/api/admin/servers/$id/ssh/sftp/$op',
+    path: '/api/admin/servers/$id/ssh/sftp/$op',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof staticIndexRoute
@@ -702,9 +715,6 @@ export interface FileRoutesByFullPath {
   '/api/maintenance/migrate': typeof ApiMaintenanceMigrateRoute
   '/api/maintenance/server-metrics': typeof ApiMaintenanceServerMetricsRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
-  '/api/ssh-gateway/recheck': typeof ApiSshGatewayRecheckRoute
-  '/api/ssh-gateway/remote-sign': typeof ApiSshGatewayRemoteSignRoute
-  '/api/ssh-gateway/sign-cert': typeof ApiSshGatewaySignCertRoute
   '/api/sub/$token': typeof ApiSubTokenRoute
   '/admin/': typeof adminAdminIndexRoute
   '/dashboard/': typeof userDashboardIndexRoute
@@ -730,6 +740,10 @@ export interface FileRoutesByFullPath {
   '/api/agent/ghcr/token': typeof ApiAgentGhcrTokenRoute
   '/api/agent/github/$': typeof ApiAgentGithubSplatRoute
   '/api/agent/install/$token': typeof ApiAgentInstallTokenRoute
+  '/api/agent/tunnel/ws': typeof ApiAgentTunnelWsRoute
+  '/api/gateway/v1/authority': typeof ApiGatewayV1AuthorityRoute
+  '/api/gateway/v1/certificate': typeof ApiGatewayV1CertificateRoute
+  '/api/gateway/v1/sign': typeof ApiGatewayV1SignRoute
   '/api/ssh/onboarding/host-keys': typeof ApiSshOnboardingHostKeysRoute
   '/admin/access/': typeof adminAdminAccessIndexRoute
   '/admin/networking/': typeof adminAdminNetworkingIndexRoute
@@ -774,6 +788,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/servers/$id/installation/script/$grantId': typeof ApiAdminServersIdInstallationScriptGrantIdRoute
   '/api/admin/servers/$id/ssh/pty/status': typeof ApiAdminServersIdSshPtyStatusRoute
   '/api/admin/servers/$id/ssh/pty/ws': typeof ApiAdminServersIdSshPtyWsRoute
+  '/api/admin/servers/$id/ssh/sftp/$op': typeof ApiAdminServersIdSshSftpOpRoute
 }
 export interface FileRoutesByTo {
   '/': typeof staticIndexRoute
@@ -796,9 +811,6 @@ export interface FileRoutesByTo {
   '/api/maintenance/migrate': typeof ApiMaintenanceMigrateRoute
   '/api/maintenance/server-metrics': typeof ApiMaintenanceServerMetricsRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
-  '/api/ssh-gateway/recheck': typeof ApiSshGatewayRecheckRoute
-  '/api/ssh-gateway/remote-sign': typeof ApiSshGatewayRemoteSignRoute
-  '/api/ssh-gateway/sign-cert': typeof ApiSshGatewaySignCertRoute
   '/api/sub/$token': typeof ApiSubTokenRoute
   '/admin': typeof adminAdminIndexRoute
   '/dashboard': typeof userDashboardIndexRoute
@@ -814,6 +826,10 @@ export interface FileRoutesByTo {
   '/api/agent/ghcr/token': typeof ApiAgentGhcrTokenRoute
   '/api/agent/github/$': typeof ApiAgentGithubSplatRoute
   '/api/agent/install/$token': typeof ApiAgentInstallTokenRoute
+  '/api/agent/tunnel/ws': typeof ApiAgentTunnelWsRoute
+  '/api/gateway/v1/authority': typeof ApiGatewayV1AuthorityRoute
+  '/api/gateway/v1/certificate': typeof ApiGatewayV1CertificateRoute
+  '/api/gateway/v1/sign': typeof ApiGatewayV1SignRoute
   '/api/ssh/onboarding/host-keys': typeof ApiSshOnboardingHostKeysRoute
   '/admin/access': typeof adminAdminAccessIndexRoute
   '/admin/networking': typeof adminAdminNetworkingIndexRoute
@@ -858,6 +874,7 @@ export interface FileRoutesByTo {
   '/api/admin/servers/$id/installation/script/$grantId': typeof ApiAdminServersIdInstallationScriptGrantIdRoute
   '/api/admin/servers/$id/ssh/pty/status': typeof ApiAdminServersIdSshPtyStatusRoute
   '/api/admin/servers/$id/ssh/pty/ws': typeof ApiAdminServersIdSshPtyWsRoute
+  '/api/admin/servers/$id/ssh/sftp/$op': typeof ApiAdminServersIdSshSftpOpRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -890,9 +907,6 @@ export interface FileRoutesById {
   '/api/maintenance/migrate': typeof ApiMaintenanceMigrateRoute
   '/api/maintenance/server-metrics': typeof ApiMaintenanceServerMetricsRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
-  '/api/ssh-gateway/recheck': typeof ApiSshGatewayRecheckRoute
-  '/api/ssh-gateway/remote-sign': typeof ApiSshGatewayRemoteSignRoute
-  '/api/ssh-gateway/sign-cert': typeof ApiSshGatewaySignCertRoute
   '/api/sub/$token': typeof ApiSubTokenRoute
   '/(admin)/admin/': typeof adminAdminIndexRoute
   '/(user)/dashboard/': typeof userDashboardIndexRoute
@@ -918,6 +932,10 @@ export interface FileRoutesById {
   '/api/agent/ghcr/token': typeof ApiAgentGhcrTokenRoute
   '/api/agent/github/$': typeof ApiAgentGithubSplatRoute
   '/api/agent/install/$token': typeof ApiAgentInstallTokenRoute
+  '/api/agent/tunnel/ws': typeof ApiAgentTunnelWsRoute
+  '/api/gateway/v1/authority': typeof ApiGatewayV1AuthorityRoute
+  '/api/gateway/v1/certificate': typeof ApiGatewayV1CertificateRoute
+  '/api/gateway/v1/sign': typeof ApiGatewayV1SignRoute
   '/api/ssh/onboarding/host-keys': typeof ApiSshOnboardingHostKeysRoute
   '/(admin)/admin/access/': typeof adminAdminAccessIndexRoute
   '/(admin)/admin/networking/': typeof adminAdminNetworkingIndexRoute
@@ -962,6 +980,7 @@ export interface FileRoutesById {
   '/api/admin/servers/$id/installation/script/$grantId': typeof ApiAdminServersIdInstallationScriptGrantIdRoute
   '/api/admin/servers/$id/ssh/pty/status': typeof ApiAdminServersIdSshPtyStatusRoute
   '/api/admin/servers/$id/ssh/pty/ws': typeof ApiAdminServersIdSshPtyWsRoute
+  '/api/admin/servers/$id/ssh/sftp/$op': typeof ApiAdminServersIdSshSftpOpRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -992,9 +1011,6 @@ export interface FileRouteTypes {
     | '/api/maintenance/migrate'
     | '/api/maintenance/server-metrics'
     | '/api/rpc/$'
-    | '/api/ssh-gateway/recheck'
-    | '/api/ssh-gateway/remote-sign'
-    | '/api/ssh-gateway/sign-cert'
     | '/api/sub/$token'
     | '/admin/'
     | '/dashboard/'
@@ -1020,6 +1036,10 @@ export interface FileRouteTypes {
     | '/api/agent/ghcr/token'
     | '/api/agent/github/$'
     | '/api/agent/install/$token'
+    | '/api/agent/tunnel/ws'
+    | '/api/gateway/v1/authority'
+    | '/api/gateway/v1/certificate'
+    | '/api/gateway/v1/sign'
     | '/api/ssh/onboarding/host-keys'
     | '/admin/access/'
     | '/admin/networking/'
@@ -1064,6 +1084,7 @@ export interface FileRouteTypes {
     | '/api/admin/servers/$id/installation/script/$grantId'
     | '/api/admin/servers/$id/ssh/pty/status'
     | '/api/admin/servers/$id/ssh/pty/ws'
+    | '/api/admin/servers/$id/ssh/sftp/$op'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1086,9 +1107,6 @@ export interface FileRouteTypes {
     | '/api/maintenance/migrate'
     | '/api/maintenance/server-metrics'
     | '/api/rpc/$'
-    | '/api/ssh-gateway/recheck'
-    | '/api/ssh-gateway/remote-sign'
-    | '/api/ssh-gateway/sign-cert'
     | '/api/sub/$token'
     | '/admin'
     | '/dashboard'
@@ -1104,6 +1122,10 @@ export interface FileRouteTypes {
     | '/api/agent/ghcr/token'
     | '/api/agent/github/$'
     | '/api/agent/install/$token'
+    | '/api/agent/tunnel/ws'
+    | '/api/gateway/v1/authority'
+    | '/api/gateway/v1/certificate'
+    | '/api/gateway/v1/sign'
     | '/api/ssh/onboarding/host-keys'
     | '/admin/access'
     | '/admin/networking'
@@ -1148,6 +1170,7 @@ export interface FileRouteTypes {
     | '/api/admin/servers/$id/installation/script/$grantId'
     | '/api/admin/servers/$id/ssh/pty/status'
     | '/api/admin/servers/$id/ssh/pty/ws'
+    | '/api/admin/servers/$id/ssh/sftp/$op'
   id:
     | '__root__'
     | '/(admin)'
@@ -1179,9 +1202,6 @@ export interface FileRouteTypes {
     | '/api/maintenance/migrate'
     | '/api/maintenance/server-metrics'
     | '/api/rpc/$'
-    | '/api/ssh-gateway/recheck'
-    | '/api/ssh-gateway/remote-sign'
-    | '/api/ssh-gateway/sign-cert'
     | '/api/sub/$token'
     | '/(admin)/admin/'
     | '/(user)/dashboard/'
@@ -1207,6 +1227,10 @@ export interface FileRouteTypes {
     | '/api/agent/ghcr/token'
     | '/api/agent/github/$'
     | '/api/agent/install/$token'
+    | '/api/agent/tunnel/ws'
+    | '/api/gateway/v1/authority'
+    | '/api/gateway/v1/certificate'
+    | '/api/gateway/v1/sign'
     | '/api/ssh/onboarding/host-keys'
     | '/(admin)/admin/access/'
     | '/(admin)/admin/networking/'
@@ -1251,6 +1275,7 @@ export interface FileRouteTypes {
     | '/api/admin/servers/$id/installation/script/$grantId'
     | '/api/admin/servers/$id/ssh/pty/status'
     | '/api/admin/servers/$id/ssh/pty/ws'
+    | '/api/admin/servers/$id/ssh/sftp/$op'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1271,14 +1296,15 @@ export interface RootRouteChildren {
   ApiMaintenanceMigrateRoute: typeof ApiMaintenanceMigrateRoute
   ApiMaintenanceServerMetricsRoute: typeof ApiMaintenanceServerMetricsRoute
   ApiRpcSplatRoute: typeof ApiRpcSplatRoute
-  ApiSshGatewayRecheckRoute: typeof ApiSshGatewayRecheckRoute
-  ApiSshGatewayRemoteSignRoute: typeof ApiSshGatewayRemoteSignRoute
-  ApiSshGatewaySignCertRoute: typeof ApiSshGatewaySignCertRoute
   ApiSubTokenRoute: typeof ApiSubTokenRoute
   ApiAgentEnrollmentRedeemRoute: typeof ApiAgentEnrollmentRedeemRoute
   ApiAgentGhcrTokenRoute: typeof ApiAgentGhcrTokenRoute
   ApiAgentGithubSplatRoute: typeof ApiAgentGithubSplatRoute
   ApiAgentInstallTokenRoute: typeof ApiAgentInstallTokenRoute
+  ApiAgentTunnelWsRoute: typeof ApiAgentTunnelWsRoute
+  ApiGatewayV1AuthorityRoute: typeof ApiGatewayV1AuthorityRoute
+  ApiGatewayV1CertificateRoute: typeof ApiGatewayV1CertificateRoute
+  ApiGatewayV1SignRoute: typeof ApiGatewayV1SignRoute
   ApiSshOnboardingHostKeysRoute: typeof ApiSshOnboardingHostKeysRoute
   ApiAdminServersIdStreamRoute: typeof ApiAdminServersIdStreamRoute
   ApiAdminCertificatesCertificateIdExportPartRoute: typeof ApiAdminCertificatesCertificateIdExportPartRoute
@@ -1289,6 +1315,7 @@ export interface RootRouteChildren {
   ApiAdminServersIdInstallationScriptGrantIdRoute: typeof ApiAdminServersIdInstallationScriptGrantIdRoute
   ApiAdminServersIdSshPtyStatusRoute: typeof ApiAdminServersIdSshPtyStatusRoute
   ApiAdminServersIdSshPtyWsRoute: typeof ApiAdminServersIdSshPtyWsRoute
+  ApiAdminServersIdSshSftpOpRoute: typeof ApiAdminServersIdSshSftpOpRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1517,27 +1544,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRpcSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/ssh-gateway/recheck': {
-      id: '/api/ssh-gateway/recheck'
-      path: '/api/ssh-gateway/recheck'
-      fullPath: '/api/ssh-gateway/recheck'
-      preLoaderRoute: typeof ApiSshGatewayRecheckRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/ssh-gateway/remote-sign': {
-      id: '/api/ssh-gateway/remote-sign'
-      path: '/api/ssh-gateway/remote-sign'
-      fullPath: '/api/ssh-gateway/remote-sign'
-      preLoaderRoute: typeof ApiSshGatewayRemoteSignRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/ssh-gateway/sign-cert': {
-      id: '/api/ssh-gateway/sign-cert'
-      path: '/api/ssh-gateway/sign-cert'
-      fullPath: '/api/ssh-gateway/sign-cert'
-      preLoaderRoute: typeof ApiSshGatewaySignCertRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/sub/$token': {
       id: '/api/sub/$token'
       path: '/api/sub/$token'
@@ -1725,6 +1731,34 @@ declare module '@tanstack/react-router' {
       path: '/api/agent/install/$token'
       fullPath: '/api/agent/install/$token'
       preLoaderRoute: typeof ApiAgentInstallTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/agent/tunnel/ws': {
+      id: '/api/agent/tunnel/ws'
+      path: '/api/agent/tunnel/ws'
+      fullPath: '/api/agent/tunnel/ws'
+      preLoaderRoute: typeof ApiAgentTunnelWsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gateway/v1/authority': {
+      id: '/api/gateway/v1/authority'
+      path: '/api/gateway/v1/authority'
+      fullPath: '/api/gateway/v1/authority'
+      preLoaderRoute: typeof ApiGatewayV1AuthorityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gateway/v1/certificate': {
+      id: '/api/gateway/v1/certificate'
+      path: '/api/gateway/v1/certificate'
+      fullPath: '/api/gateway/v1/certificate'
+      preLoaderRoute: typeof ApiGatewayV1CertificateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gateway/v1/sign': {
+      id: '/api/gateway/v1/sign'
+      path: '/api/gateway/v1/sign'
+      fullPath: '/api/gateway/v1/sign'
+      preLoaderRoute: typeof ApiGatewayV1SignRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ssh/onboarding/host-keys': {
@@ -1998,6 +2032,13 @@ declare module '@tanstack/react-router' {
       path: '/api/admin/servers/$id/ssh/pty/ws'
       fullPath: '/api/admin/servers/$id/ssh/pty/ws'
       preLoaderRoute: typeof ApiAdminServersIdSshPtyWsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/servers/$id/ssh/sftp/$op': {
+      id: '/api/admin/servers/$id/ssh/sftp/$op'
+      path: '/api/admin/servers/$id/ssh/sftp/$op'
+      fullPath: '/api/admin/servers/$id/ssh/sftp/$op'
+      preLoaderRoute: typeof ApiAdminServersIdSshSftpOpRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -2418,14 +2459,15 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMaintenanceMigrateRoute: ApiMaintenanceMigrateRoute,
   ApiMaintenanceServerMetricsRoute: ApiMaintenanceServerMetricsRoute,
   ApiRpcSplatRoute: ApiRpcSplatRoute,
-  ApiSshGatewayRecheckRoute: ApiSshGatewayRecheckRoute,
-  ApiSshGatewayRemoteSignRoute: ApiSshGatewayRemoteSignRoute,
-  ApiSshGatewaySignCertRoute: ApiSshGatewaySignCertRoute,
   ApiSubTokenRoute: ApiSubTokenRoute,
   ApiAgentEnrollmentRedeemRoute: ApiAgentEnrollmentRedeemRoute,
   ApiAgentGhcrTokenRoute: ApiAgentGhcrTokenRoute,
   ApiAgentGithubSplatRoute: ApiAgentGithubSplatRoute,
   ApiAgentInstallTokenRoute: ApiAgentInstallTokenRoute,
+  ApiAgentTunnelWsRoute: ApiAgentTunnelWsRoute,
+  ApiGatewayV1AuthorityRoute: ApiGatewayV1AuthorityRoute,
+  ApiGatewayV1CertificateRoute: ApiGatewayV1CertificateRoute,
+  ApiGatewayV1SignRoute: ApiGatewayV1SignRoute,
   ApiSshOnboardingHostKeysRoute: ApiSshOnboardingHostKeysRoute,
   ApiAdminServersIdStreamRoute: ApiAdminServersIdStreamRoute,
   ApiAdminCertificatesCertificateIdExportPartRoute:
@@ -2438,6 +2480,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiAdminServersIdInstallationScriptGrantIdRoute,
   ApiAdminServersIdSshPtyStatusRoute: ApiAdminServersIdSshPtyStatusRoute,
   ApiAdminServersIdSshPtyWsRoute: ApiAdminServersIdSshPtyWsRoute,
+  ApiAdminServersIdSshSftpOpRoute: ApiAdminServersIdSshSftpOpRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

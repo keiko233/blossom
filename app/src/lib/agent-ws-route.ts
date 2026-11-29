@@ -258,7 +258,7 @@ function disabledServerResponse(): Response {
  * response. A rejected upgrade therefore has to reject again from its
  * `upgrade` hook; otherwise crossws accepts a connection the route denied.
  */
-function rejectUpgrade(request: Request, response: Response): Response {
+export function rejectUpgrade(request: Request, response: Response): Response {
   const hooks = { upgrade: () => response };
   const upgraded = response as CrosswsResponse;
   upgraded.crossws = hooks;

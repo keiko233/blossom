@@ -3,6 +3,7 @@ import type {
   SshEngine,
   SshExecOptions,
   SshExecResult,
+  SshExecStream,
   SshOpenSessionOptions,
   SshPtyChannel,
   SshSession,
@@ -236,11 +237,36 @@ class NodeSshSession implements SshSession {
     });
   }
 
-  async openSftp(): Promise<SshChannel> {
-    throw new SshEngineError(
-      "unsupported",
-      "SFTP over the Node SSH engine is not implemented yet",
-    );
+  execStream(command: string): Promise<SshExecStream> {
+    return new Promise((resolve, reject) => {
+      this.client.exec(command, (error, channel) => {
+        if (error) {
+          reject(new SshEngineError("internal", "SSH exec failed"));
+          return;
+        }
+        resolve({
+          ...toSshChannel(channel),
+          exited: new Promise((done) => {
+            channel.on("close", (code: number | null, signal: string | null) =>
+              done({ exitCode: code, exitSignal: signal }),
+            );
+          }),
+        });
+      });
+    });
+  }
+
+  /** The raw `sftp` subsystem as the login user; no `sudo sftp-server`. */
+  openSftp(): Promise<SshChannel> {
+    return new Promise((resolve, reject) => {
+      this.client.subsys("sftp", (error, channel) => {
+        if (error) {
+          reject(new SshEngineError("internal", "SFTP subsystem failed"));
+          return;
+        }
+        resolve(toSshChannel(channel));
+      });
+    });
   }
 
   directTcpip(targetHost: string, targetPort: number): Promise<SshChannel> {

@@ -14,7 +14,7 @@ import { SshEngineError } from "@/lib/ssh-engine-errors";
  * Phase 1a engine: the control plane talks to a registered
  * `server-agent gateway` over authenticated HTTP/WS. The gateway owns the
  * actual SSH socket, provides a stable egress IP, and calls back into
- * `/api/ssh-gateway/*` for certificate signing and remote signatures.
+ * `/api/gateway/v1/*` for authority, certificate signing and remote signatures.
  *
  * The wire protocol here is intentionally small and versioned in the URL:
  *

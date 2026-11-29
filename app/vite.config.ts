@@ -111,6 +111,14 @@ const config = defineConfig(({ mode, command }) => {
             import.meta.url,
           ),
         ),
+        "@/lib/agent-tunnel-relay": fileURLToPath(
+          new URL(
+            isCloudflare
+              ? "./src/lib/agent-tunnel-relay.cloudflare.ts"
+              : "./src/lib/agent-tunnel-relay.ts",
+            import.meta.url,
+          ),
+        ),
         "@/lib/email-transport": fileURLToPath(
           new URL(
             isCloudflare
