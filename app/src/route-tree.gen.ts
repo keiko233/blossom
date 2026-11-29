@@ -91,6 +91,8 @@ import { Route as adminAdminOperationsSettingsIndexRouteImport } from './routes/
 import { Route as adminAdminOperationsTrafficIndexRouteImport } from './routes/(admin)/admin/operations/traffic/index'
 import { Route as adminAdminServersServerIdIndexRouteImport } from './routes/(admin)/admin/servers/$serverId/index'
 import { Route as adminAdminServersServerIdConnectionRouteImport } from './routes/(admin)/admin/servers/$serverId/connection'
+import { Route as adminAdminServersServerIdFilesRouteImport } from './routes/(admin)/admin/servers/$serverId/files'
+import { Route as adminAdminServersServerIdFirewallRouteImport } from './routes/(admin)/admin/servers/$serverId/firewall'
 import { Route as adminAdminServersServerIdLiveRouteImport } from './routes/(admin)/admin/servers/$serverId/live'
 import { Route as adminAdminServersServerIdLogsRouteImport } from './routes/(admin)/admin/servers/$serverId/logs'
 import { Route as adminAdminServersServerIdOutboundsRouteImport } from './routes/(admin)/admin/servers/$serverId/outbounds'
@@ -576,6 +578,18 @@ const adminAdminServersServerIdConnectionRoute =
     path: '/connection',
     getParentRoute: () => adminAdminServersServerIdRouteRoute,
   } as any)
+const adminAdminServersServerIdFilesRoute =
+  adminAdminServersServerIdFilesRouteImport.update({
+    id: '/files',
+    path: '/files',
+    getParentRoute: () => adminAdminServersServerIdRouteRoute,
+  } as any)
+const adminAdminServersServerIdFirewallRoute =
+  adminAdminServersServerIdFirewallRouteImport.update({
+    id: '/firewall',
+    path: '/firewall',
+    getParentRoute: () => adminAdminServersServerIdRouteRoute,
+  } as any)
 const adminAdminServersServerIdLiveRoute =
   adminAdminServersServerIdLiveRouteImport.update({
     id: '/live',
@@ -757,6 +771,8 @@ export interface FileRoutesByFullPath {
   '/admin/access/redeem/$batchId': typeof adminAdminAccessRedeemBatchIdRoute
   '/admin/access/users/$userId': typeof adminAdminAccessUsersUserIdRoute
   '/admin/servers/$serverId/connection': typeof adminAdminServersServerIdConnectionRoute
+  '/admin/servers/$serverId/files': typeof adminAdminServersServerIdFilesRoute
+  '/admin/servers/$serverId/firewall': typeof adminAdminServersServerIdFirewallRoute
   '/admin/servers/$serverId/live': typeof adminAdminServersServerIdLiveRoute
   '/admin/servers/$serverId/logs': typeof adminAdminServersServerIdLogsRoute
   '/admin/servers/$serverId/outbounds': typeof adminAdminServersServerIdOutboundsRoute
@@ -843,6 +859,8 @@ export interface FileRoutesByTo {
   '/admin/access/redeem/$batchId': typeof adminAdminAccessRedeemBatchIdRoute
   '/admin/access/users/$userId': typeof adminAdminAccessUsersUserIdRoute
   '/admin/servers/$serverId/connection': typeof adminAdminServersServerIdConnectionRoute
+  '/admin/servers/$serverId/files': typeof adminAdminServersServerIdFilesRoute
+  '/admin/servers/$serverId/firewall': typeof adminAdminServersServerIdFirewallRoute
   '/admin/servers/$serverId/live': typeof adminAdminServersServerIdLiveRoute
   '/admin/servers/$serverId/logs': typeof adminAdminServersServerIdLogsRoute
   '/admin/servers/$serverId/outbounds': typeof adminAdminServersServerIdOutboundsRoute
@@ -949,6 +967,8 @@ export interface FileRoutesById {
   '/(admin)/admin/access/redeem/$batchId': typeof adminAdminAccessRedeemBatchIdRoute
   '/(admin)/admin/access/users/$userId': typeof adminAdminAccessUsersUserIdRoute
   '/(admin)/admin/servers/$serverId/connection': typeof adminAdminServersServerIdConnectionRoute
+  '/(admin)/admin/servers/$serverId/files': typeof adminAdminServersServerIdFilesRoute
+  '/(admin)/admin/servers/$serverId/firewall': typeof adminAdminServersServerIdFirewallRoute
   '/(admin)/admin/servers/$serverId/live': typeof adminAdminServersServerIdLiveRoute
   '/(admin)/admin/servers/$serverId/logs': typeof adminAdminServersServerIdLogsRoute
   '/(admin)/admin/servers/$serverId/outbounds': typeof adminAdminServersServerIdOutboundsRoute
@@ -1053,6 +1073,8 @@ export interface FileRouteTypes {
     | '/admin/access/redeem/$batchId'
     | '/admin/access/users/$userId'
     | '/admin/servers/$serverId/connection'
+    | '/admin/servers/$serverId/files'
+    | '/admin/servers/$serverId/firewall'
     | '/admin/servers/$serverId/live'
     | '/admin/servers/$serverId/logs'
     | '/admin/servers/$serverId/outbounds'
@@ -1139,6 +1161,8 @@ export interface FileRouteTypes {
     | '/admin/access/redeem/$batchId'
     | '/admin/access/users/$userId'
     | '/admin/servers/$serverId/connection'
+    | '/admin/servers/$serverId/files'
+    | '/admin/servers/$serverId/firewall'
     | '/admin/servers/$serverId/live'
     | '/admin/servers/$serverId/logs'
     | '/admin/servers/$serverId/outbounds'
@@ -1244,6 +1268,8 @@ export interface FileRouteTypes {
     | '/(admin)/admin/access/redeem/$batchId'
     | '/(admin)/admin/access/users/$userId'
     | '/(admin)/admin/servers/$serverId/connection'
+    | '/(admin)/admin/servers/$serverId/files'
+    | '/(admin)/admin/servers/$serverId/firewall'
     | '/(admin)/admin/servers/$serverId/live'
     | '/(admin)/admin/servers/$serverId/logs'
     | '/(admin)/admin/servers/$serverId/outbounds'
@@ -1908,6 +1934,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof adminAdminServersServerIdConnectionRouteImport
       parentRoute: typeof adminAdminServersServerIdRouteRoute
     }
+    '/(admin)/admin/servers/$serverId/files': {
+      id: '/(admin)/admin/servers/$serverId/files'
+      path: '/files'
+      fullPath: '/admin/servers/$serverId/files'
+      preLoaderRoute: typeof adminAdminServersServerIdFilesRouteImport
+      parentRoute: typeof adminAdminServersServerIdRouteRoute
+    }
+    '/(admin)/admin/servers/$serverId/firewall': {
+      id: '/(admin)/admin/servers/$serverId/firewall'
+      path: '/firewall'
+      fullPath: '/admin/servers/$serverId/firewall'
+      preLoaderRoute: typeof adminAdminServersServerIdFirewallRouteImport
+      parentRoute: typeof adminAdminServersServerIdRouteRoute
+    }
     '/(admin)/admin/servers/$serverId/live': {
       id: '/(admin)/admin/servers/$serverId/live'
       path: '/live'
@@ -2269,6 +2309,8 @@ const adminAdminOperationsRouteRouteWithChildren =
 
 interface adminAdminServersServerIdRouteRouteChildren {
   adminAdminServersServerIdConnectionRoute: typeof adminAdminServersServerIdConnectionRoute
+  adminAdminServersServerIdFilesRoute: typeof adminAdminServersServerIdFilesRoute
+  adminAdminServersServerIdFirewallRoute: typeof adminAdminServersServerIdFirewallRoute
   adminAdminServersServerIdLiveRoute: typeof adminAdminServersServerIdLiveRoute
   adminAdminServersServerIdLogsRoute: typeof adminAdminServersServerIdLogsRoute
   adminAdminServersServerIdOutboundsRoute: typeof adminAdminServersServerIdOutboundsRoute
@@ -2285,6 +2327,9 @@ const adminAdminServersServerIdRouteRouteChildren: adminAdminServersServerIdRout
   {
     adminAdminServersServerIdConnectionRoute:
       adminAdminServersServerIdConnectionRoute,
+    adminAdminServersServerIdFilesRoute: adminAdminServersServerIdFilesRoute,
+    adminAdminServersServerIdFirewallRoute:
+      adminAdminServersServerIdFirewallRoute,
     adminAdminServersServerIdLiveRoute: adminAdminServersServerIdLiveRoute,
     adminAdminServersServerIdLogsRoute: adminAdminServersServerIdLogsRoute,
     adminAdminServersServerIdOutboundsRoute:
