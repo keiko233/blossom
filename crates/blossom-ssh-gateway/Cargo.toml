@@ -1,0 +1,33 @@
+[package]
+name = "blossom-ssh-gateway"
+version.workspace = true
+edition.workspace = true
+
+# Compile-time isolation: this crate must never depend on blossom-process,
+# blossom-config, blossom-metering, blossom-oauth, blossom-service, or
+# blossom-ws-v2. The gateway is a separate principal and shares no proxy state.
+[dependencies]
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+base64 = { workspace = true }
+clap = { workspace = true }
+futures-util = { workspace = true }
+getrandom = { workspace = true }
+http = { workspace = true }
+reqwest = { workspace = true }
+ring = { workspace = true }
+russh = { workspace = true }
+russh-sftp = { workspace = true }
+rustls = { workspace = true }
+rustls-pemfile = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-rustls = { workspace = true }
+tokio-tungstenite = { workspace = true }
+tracing = { workspace = true }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

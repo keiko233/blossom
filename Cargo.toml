@@ -4,6 +4,7 @@ members = [
   "crates/blossom-acme",
   "crates/blossom-api-client",
   "crates/blossom-config",
+  "crates/blossom-local-bridge",
   "crates/blossom-logs",
   "crates/blossom-metering",
   "crates/blossom-oauth",
@@ -11,6 +12,7 @@ members = [
   "crates/blossom-process",
   "crates/blossom-pty",
   "crates/blossom-service",
+  "crates/blossom-ssh-gateway",
   "crates/blossom-telemetry",
   "crates/blossom-ws-core",
   "crates/blossom-ws-v2",
@@ -46,11 +48,14 @@ reqwest = { version = "0.13.4", features = ["form", "json"] }
 ring = "0.17.14"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 rustls-pemfile = "2"
+russh = { version = "0.65.4", default-features = false, features = ["ring", "rsa"] }
+russh-sftp = "4.0.0"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.150"
 sha2 = "0.11"
 syn = "3.0.0"
 tar = "0.4.46"
+thiserror = "2.0.21"
 tokio = { version = "1.52.3", features = [
   "rt-multi-thread",
   "macros",
@@ -62,6 +67,7 @@ tokio = { version = "1.52.3", features = [
   "signal",
   "fs",
 ] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"] }
 tokio-stream = "0.1.18"
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 tokio-util = { version = "0.7.20", features = ["rt"] }
