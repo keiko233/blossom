@@ -160,6 +160,33 @@ pub struct CandidateConfig {
     /// local runtime re-derives fixed routes and peer credentials from the
     /// active config; endpoint details never enter this state.
     pub managed_probe_bindings: Vec<ManagedProbeBinding>,
+    /// True when the compiled config has at least one inbound, endpoint, or
+    /// non-stats service for `sing-box` to serve. When false, `sing-box` may
+    /// exit immediately on startup, so the agent treats it as cleanly idle.
+    pub has_listeners: bool,
+}
+
+/// Returns true when the compiled sing-box config has at least one inbound,
+/// endpoint, or control-plane service (excluding the agent-injected `api`
+/// service) for `sing-box` to serve.
+fn config_has_listeners(config: &serde_json::Map<String, serde_json::Value>) -> bool {
+    let has_inbounds = config
+        .get("inbounds")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|items| !items.is_empty());
+    let has_endpoints = config
+        .get("endpoints")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|items| !items.is_empty());
+    let has_other_services = config
+        .get("services")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|items| {
+            items
+                .iter()
+                .any(|item| item.get("type").and_then(serde_json::Value::as_str) != Some("api"))
+        });
+    has_inbounds || has_endpoints || has_other_services
 }
 
 /// Managed metadata an equal revision must still match before a re-apply can
@@ -393,6 +420,13 @@ impl ConfigManager {
 
     pub fn has_active_config(&self) -> bool {
         self.active_path.exists()
+    }
+
+    /// Returns true when the active sing-box config has listeners to serve.
+    pub fn active_has_listeners(&self) -> bool {
+        read_config_map(&self.active_path)
+            .map(|config| config_has_listeners(&config))
+            .unwrap_or(false)
     }
 
     pub fn observed_revision(&self) -> Option<&str> {
@@ -677,6 +711,7 @@ impl ConfigManager {
             log_level: self.log_policy.overlay(chrono::Utc::now()).effective,
             managed_fingerprint: None,
             managed_probe_bindings: Vec::new(),
+            has_listeners: false,
         })
     }
 
@@ -1075,6 +1110,7 @@ impl ConfigManager {
                     .as_ref()
                     .map(|managed| managed.probe_bindings.clone())
                     .unwrap_or_default(),
+                has_listeners: config_has_listeners(&config),
             },
         })
     }

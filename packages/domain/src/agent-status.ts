@@ -45,7 +45,19 @@ export function deriveServerHealth(
 ): ServerHealth {
   if (!server.enabled) return "disabled";
   if (!isAgentReachable(server, now)) return "agent_offline";
-  if (["stopped", "crash_loop"].includes(server.runtimeState)) {
+  if (server.runtimeState === "crash_loop") {
+    return "runtime_error";
+  }
+  if (server.runtimeState === "stopped") {
+    // An agent with no materialized inbounds leaves sing-box stopped cleanly
+    // once the empty-inbounds config is committed.
+    if (
+      server.configState === "applied" &&
+      server.appliedRevision !== null &&
+      server.activeNodeIds.length === 0
+    ) {
+      return "online";
+    }
     return "runtime_error";
   }
   if (["rejected", "apply_failed"].includes(server.configState)) {
