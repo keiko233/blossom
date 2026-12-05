@@ -12,9 +12,12 @@ import {
   QUOTA_WARNING_PERCENT,
   type ServerAttentionItem,
   summarizeServers,
+  summarizeTrafficAlerts,
 } from "@/lib/admin-overview";
 import { ensureAdmin } from "@/lib/ensure-admin";
+import type { ServerTrafficSummaryDTO } from "@/lib/server-traffic-schema";
 import { countPendingConfigChangesByServer } from "@/query/config-change";
+import { listServerTrafficSummariesImpl } from "@/query/server-traffic";
 
 /** TanStack Query key for the admin overview dashboard. */
 export const ADMIN_OVERVIEW_QUERY_KEY = ["admin", "overview"] as const;
@@ -45,11 +48,22 @@ export interface AdminOverview {
     expiringSoon: number;
     nearQuota: number;
   };
-  servers: { total: number; online: number; attention: number };
+  servers: {
+    total: number;
+    online: number;
+    attention: number;
+    /** Traffic quota alerts (a subset of `trafficServers`). */
+    trafficAlerts: number;
+  };
   nodes: { total: number; enabled: number };
   traffic: { last24hBytes: number; last30dBytes: number };
   /** Worst servers first, capped at `OVERVIEW_LIST_LIMIT`. */
   attentionServers: ServerAttentionItem[];
+  /**
+   * Servers with a non-`ok` quota state or a projection that exhausts before
+   * reset, worst first, capped at `OVERVIEW_LIST_LIMIT`.
+   */
+  trafficServers: ServerTrafficSummaryDTO[];
   /** Soonest expiry first, capped at `OVERVIEW_LIST_LIMIT`. */
   expiringSubscriptions: OverviewSubscriptionItem[];
   /** Highest usage first, capped at `OVERVIEW_LIST_LIMIT`. */
@@ -105,6 +119,7 @@ export const getAdminOverview = createServerFn({ method: "GET" }).handler(
       servers,
       expiringSubscriptions,
       nearQuotaSubscriptions,
+      trafficSummaries,
     ] = await Promise.all([
       db
         .select({
@@ -168,6 +183,7 @@ export const getAdminOverview = createServerFn({ method: "GET" }).handler(
           ),
         )
         .limit(OVERVIEW_LIST_LIMIT),
+      listServerTrafficSummariesImpl({ now }),
     ]);
 
     const pendingByServer = await countPendingConfigChangesByServer(
@@ -178,6 +194,7 @@ export const getAdminOverview = createServerFn({ method: "GET" }).handler(
       pendingByServer,
       now.getTime(),
     );
+    const trafficAlerts = summarizeTrafficAlerts(trafficSummaries);
 
     return {
       users: {
@@ -194,6 +211,7 @@ export const getAdminOverview = createServerFn({ method: "GET" }).handler(
         total: serverSummary.total,
         online: serverSummary.online,
         attention: serverSummary.attention.length,
+        trafficAlerts: trafficAlerts.count,
       },
       nodes: {
         total: nodeStats?.total ?? 0,
@@ -204,6 +222,7 @@ export const getAdminOverview = createServerFn({ method: "GET" }).handler(
         last30dBytes: Number(trafficStats?.last30d ?? 0),
       },
       attentionServers: serverSummary.attention.slice(0, OVERVIEW_LIST_LIMIT),
+      trafficServers: trafficAlerts.alerts,
       expiringSubscriptions,
       nearQuotaSubscriptions,
     };

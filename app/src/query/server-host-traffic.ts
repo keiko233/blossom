@@ -576,7 +576,7 @@ async function recordThresholdAudit(
 }
 
 /** A system-written audit row has no admin actor and carries no secrets. */
-async function recordSystemAudit(
+export async function recordSystemAudit(
   database: DbHandle,
   action: AdminAuditAction,
   serverId: string,
