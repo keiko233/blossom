@@ -4,6 +4,7 @@
 
 pub mod adapter;
 pub mod codec;
+pub mod host_traffic;
 pub mod link;
 mod logs;
 mod logs_jobs;
@@ -16,6 +17,8 @@ mod telemetry_linux;
 mod telemetry_network;
 pub mod traffic;
 
+#[cfg(test)]
+mod host_traffic_tests;
 #[cfg(test)]
 mod link_tests;
 #[cfg(test)]

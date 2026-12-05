@@ -9,7 +9,12 @@ Verified (code):
 - Default transport: protocol v2 over `GET <AGENT_URL>/agent/ws` with `Sec-WebSocket-Protocol: blossom-agent.v2`, for both an OAuth credential file and a static backup token. `AGENT_URL` **must include the `/api` prefix**, e.g. `https://blossom.example.com/api`. V2 carries configuration snapshots, status, and traffic; it makes no HTTP agent API calls and never falls back to them.
 - Explicit legacy transport (`AGENT_WS_PROTOCOL=legacy` or `--ws-protocol legacy`): config endpoint `GET <AGENT_URL>/agent/config/v3` (operation `getAgentConfigV3`), plus `POST /agent/heartbeat` and `POST /agent/traffic`. All authenticate with `Authorization: Bearer <agent token>`, resolved to exactly one server by hash. Use it only while an installation still needs the v1 WebSocket and HTTP polling.
 - Every transport serves the same v3 document. In v2 it arrives as a bounded snapshot. The document carries the server-managed polling intervals, desired agent/sing-box versions, and the sing-box config.
-- The v2 agent advertises `config-v3`, `managed-tls-v3`, `certificate-deployments-v1`, `atomic-config-rollback`, `connection-stream-traffic`, `acme-v1`, `log-policy-v1`, `ws-v2`, `traffic-v2`, log tail/search, and — on Linux — telemetry capabilities. It adds `pty-v2` only when the interactive terminal is enabled. A legacy agent continues to advertise `ws-v1`, `telemetry-v1`, and `pty-v1`.
+- The v2 agent advertises `config-v3`, `managed-tls-v3`, `certificate-deployments-v1`, `atomic-config-rollback`, `connection-stream-traffic`, `acme-v1`, `log-policy-v1`, `ws-v2`, `traffic-v2`, log tail/search, and — on Linux — telemetry plus `host-traffic-v1`. It adds `pty-v2` only when the interactive terminal is enabled. A legacy agent continues to advertise `ws-v1`, `telemetry-v1`, and `pty-v1`, never host traffic.
+
+### Host traffic (Linux, default on)
+
+The v2 agent reports host NIC byte deltas (`host_traffic.report`) every 60 seconds when it runs on Linux. It reads `/proc/net/dev`, `/proc/net/route`, `/proc/sys/kernel/random/boot_id` and `/sys/class/net`, seals each report under the state directory, and resends the exact same payload and `reportId` until the control plane acknowledges it. The control plane decides which interfaces are billed; the agent only classifies `isDefaultPhysical`. Set `AGENT_HOST_TRAFFIC_ENABLED=false` (or `--host-traffic-enabled=false`) to stop collection and stop advertising the capability. Other platforms never collect or advertise it.
+
 - Intervals come from the control plane per server (config poll 5–86400 s, heartbeat 5–300 s). `AGENT_INTERVAL` (default 60) is only the bootstrap value.
 - A candidate config is checked with `sing-box check` before it replaces the active one; the previous good config is kept and used for rollback and for startup.
 
@@ -250,6 +255,8 @@ The image declares `/data` as a volume. Do not mount only a subdirectory: mount 
 | `state/state.json`                                         | applied revision, active node IDs, certificate deployment records |
 | `state/certificates/<id>/generation-<n>/`                  | `fullchain.pem` and `private-key.pem`, files `0600`, directories `0700` |
 | `state/agent-update.json`, `state/*-update-failed.json`    | in-flight/failed update markers used for rollback and retry cooldown |
+| `state/host_traffic_checkpoint.json`                       | last-seen boot id and per-interface counters used for deltas |
+| `state/host_traffic_queue/*.json`                          | sealed host NIC reports awaiting `host_traffic.ack` (bounded, 7-day retention) |
 | `downloads/`                                               | bootstrap/update cache; safe to delete while the agent is stopped |
 
 Implications:

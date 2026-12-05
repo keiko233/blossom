@@ -12,13 +12,15 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::codec::{
-    AckStage, ConfigIdentifier, ConfigState, LogLevel, LogPolicyAck, LogPolicyDesired,
-    LogPolicySource, RuntimeState, TelemetryEnvironment, TelemetryInterface, TelemetryListener,
-    TelemetryProtocol, TelemetryUsage, TrafficEntry, TrafficReport, UpdatePolicy,
+    AckStage, ConfigIdentifier, ConfigState, HostTrafficInterface, HostTrafficReport, LogLevel,
+    LogPolicyAck, LogPolicyDesired, LogPolicySource, RuntimeState, TelemetryEnvironment,
+    TelemetryInterface, TelemetryListener, TelemetryProtocol, TelemetryUsage, TrafficEntry,
+    TrafficReport, UpdatePolicy,
 };
 use crate::session::{
-    ApplyOutcome, ApplyResult, Command, CorePorts, CoreStatus, HelloIdentity, SessionEnd,
-    SessionTiming, TrafficOutcome, TrafficPorts, TrafficRequest, Wire, channels, run,
+    ApplyOutcome, ApplyResult, Command, CorePorts, CoreStatus, HelloIdentity, HostTrafficOutcome,
+    HostTrafficPorts, HostTrafficRequest, SessionEnd, SessionTiming, TrafficOutcome, TrafficPorts,
+    TrafficRequest, Wire, channels, run,
 };
 use crate::telemetry::{HostSampler, Inspection, Measurement};
 use blossom_logs::{LogStore, RingLimits};
@@ -66,6 +68,7 @@ struct Harness {
     sent: mpsc::UnboundedReceiver<String>,
     core: CorePorts,
     traffic: TrafficPorts,
+    host_traffic: HostTrafficPorts,
     cancel: CancellationToken,
     task: JoinHandle<SessionEnd>,
 }
@@ -144,7 +147,7 @@ fn start_with_token_deadline(
     applied: Option<&str>,
     refresh_deadline: Option<tokio::time::Instant>,
 ) -> Harness {
-    let (mut session_ports, core, traffic) = channels(
+    let (mut session_ports, core, traffic, host_traffic) = channels(
         status_with(applied),
         UpdatePolicy {
             desired_agent_version: None,
@@ -179,6 +182,7 @@ fn start_with_token_deadline(
         sent,
         core,
         traffic,
+        host_traffic,
         cancel,
         task,
     }
@@ -1331,6 +1335,158 @@ fn report(report_id: &str) -> TrafficReport {
             downlink_bytes: 4096,
         }],
     }
+}
+
+fn host_report(report_id: &str) -> HostTrafficReport {
+    HostTrafficReport {
+        report_id: report_id.to_string(),
+        boot_id: "boot-a".to_string(),
+        window_started_at: chrono::DateTime::parse_from_rfc3339("2026-12-05T10:00:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc),
+        window_ended_at: chrono::DateTime::parse_from_rfc3339("2026-12-05T10:01:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc),
+        interfaces: vec![HostTrafficInterface {
+            name: "eth0".to_string(),
+            rx_bytes: 1024,
+            tx_bytes: 2048,
+            is_default_physical: true,
+        }],
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_traffic_report_completes_on_an_applied_or_duplicate_ack() {
+    for result in ["applied", "duplicate"] {
+        let mut harness = start(Some(D7));
+        expect_type(&mut harness, "hello").await;
+        harness.peer.send(Ok(welcome(D7, 30, None))).unwrap();
+        let (reply, outcome) = oneshot::channel();
+        harness
+            .host_traffic
+            .requests
+            .send(HostTrafficRequest {
+                report: host_report("ht-report-0001"),
+                reply,
+            })
+            .await
+            .unwrap();
+        let sent = expect_type(&mut harness, "host_traffic.report").await;
+        assert_eq!(sent["reportId"], "ht-report-0001");
+        assert_eq!(sent["bootId"], "boot-a");
+        assert_eq!(sent["interfaces"][0]["name"], "eth0");
+        harness
+            .peer
+            .send(Ok(peer_frame(
+                "host_traffic.ack",
+                json!({"reportId": "ht-report-0001", "result": result}),
+            )))
+            .unwrap();
+        assert_eq!(outcome.await.unwrap(), HostTrafficOutcome::Accepted);
+        harness.cancel.cancel();
+        let _ = harness.task.await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_conflicting_host_traffic_replay_is_rejected() {
+    let mut harness = start(Some(D7));
+    expect_type(&mut harness, "hello").await;
+    harness.peer.send(Ok(welcome(D7, 30, None))).unwrap();
+    let (reply, outcome) = oneshot::channel();
+    harness
+        .host_traffic
+        .requests
+        .send(HostTrafficRequest {
+            report: host_report("ht-report-0002"),
+            reply,
+        })
+        .await
+        .unwrap();
+    expect_type(&mut harness, "host_traffic.report").await;
+    harness
+        .peer
+        .send(Ok(peer_frame(
+            "host_traffic.ack",
+            json!({
+                "reportId": "ht-report-0002",
+                "result": "conflict",
+                "error": "different content",
+            }),
+        )))
+        .unwrap();
+    assert_eq!(
+        outcome.await.unwrap(),
+        HostTrafficOutcome::Conflict("different content".to_string())
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_ack_for_an_unknown_host_traffic_report_is_ignored() {
+    let mut harness = start(Some(D7));
+    expect_type(&mut harness, "hello").await;
+    harness.peer.send(Ok(welcome(D7, 30, None))).unwrap();
+    harness
+        .peer
+        .send(Ok(peer_frame(
+            "host_traffic.ack",
+            json!({"reportId": "ht-report-unknown", "result": "applied"}),
+        )))
+        .unwrap();
+    expect_silence(&mut harness).await;
+    harness.peer.send(Err(WsError::Closed)).unwrap();
+    let end = harness.task.await.unwrap();
+    assert!(
+        matches!(end, SessionEnd::Lost { welcomed: true, .. }),
+        "{end:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_session_without_a_host_traffic_collector_stays_open() {
+    let mut harness = start(Some(D7));
+    expect_type(&mut harness, "hello").await;
+    harness.peer.send(Ok(welcome(D7, 30, None))).unwrap();
+    // No host-traffic reporter is running in this harness, so dropping the
+    // sender simulates a disabled or non-Linux collector.
+    let (closed, receiver) = mpsc::channel(1);
+    drop(receiver);
+    harness.host_traffic.requests = closed;
+    expect_silence(&mut harness).await;
+    // A status change still travels: the closed channel is not a session end.
+    let mut changed = status_with(Some(D7));
+    changed.config_state = ConfigState::ApplyFailed;
+    harness.core.status.send(changed).unwrap();
+    let change = expect_type(&mut harness, "agent.status").await;
+    assert_eq!(change["reason"], "change");
+    harness.cancel.cancel();
+    assert_eq!(harness.task.await.unwrap(), SessionEnd::Cancelled);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_traffic_report_without_an_ack_is_released_when_the_session_ends() {
+    let mut harness = start(Some(D7));
+    expect_type(&mut harness, "hello").await;
+    harness.peer.send(Ok(welcome(D7, 30, None))).unwrap();
+    let (reply, outcome) = oneshot::channel();
+    harness
+        .host_traffic
+        .requests
+        .send(HostTrafficRequest {
+            report: host_report("ht-report-0003"),
+            reply,
+        })
+        .await
+        .unwrap();
+    expect_type(&mut harness, "host_traffic.report").await;
+    harness.peer.send(Err(WsError::Closed)).unwrap();
+    let end = harness.task.await.unwrap();
+    assert!(
+        matches!(end, SessionEnd::Lost { welcomed: true, .. }),
+        "{end:?}"
+    );
+    assert!(outcome.await.is_err(), "no acknowledgement means no reply");
 }
 
 #[tokio::test(start_paused = true)]

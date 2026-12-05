@@ -23,6 +23,21 @@ the control plane's coalesced interval, while `history` runs on its own
 minute-or-longer cadence, including when no admin viewer is connected. A
 replaced session starts with no subscriptions.
 
+Host NIC traffic deltas are a separate v2-only capability. On Linux the agent
+collects `/proc/net/dev` counters every 60 seconds, seals each report under
+`AGENT_STATE_DIR/host_traffic_queue/`, and advances
+`AGENT_STATE_DIR/host_traffic_checkpoint.json` only after the report is durable.
+It advertises `host-traffic-v1` only when the protocol is v2 and the collector
+is enabled; `AGENT_HOST_TRAFFIC_ENABLED=false` (or `--host-traffic-enabled=false`)
+opts out, and Windows/macOS builds never advertise it. Collection runs on a
+blocking thread. Reports are resent under the same `reportId` and payload until
+`host_traffic.ack` arrives; `applied`/`duplicate` release the file, `conflict`
+releases it as a permanently rejected report. The control plane applies the
+quota policy to the reported interface names; the agent reports every
+non-noise interface and never decides what is billed. A 15-second ack deadline
+leaves the batch queued for the next session. See
+[Agent WebSocket v2](agent-ws-v2.md#host-traffic).
+
 Network rates are sums of counter deltas across a stable, sorted set of
 non-loopback `/proc/net/dev` interfaces, divided by a monotonic elapsed
 window. The first observation, a counter reset, an interface-set change, a
@@ -61,7 +76,7 @@ Each crate under `crates/` uses a flat `src/` file layout aligned with `.agents/
 - The agent's build-time contract with the app is the OpenAPI document `openapi/spec.json`; at runtime it talks to the app over that API. `build.rs` reads it, rewrites OAS 3.1 nullable `anyOf: [T, {type: "null"}]` into OAS 3.0 `nullable: true` in memory, and runs progenitor to produce `OUT_DIR/codegen.rs`, included by `src/client.rs`. The generated code is never committed. A missing spec fails the build with a message pointing at `pnpm agent:spec`.
 - Method names come from the spec's `operationId`s (`get_agent_config_v3`, `agent_heartbeat`, `report_agent_traffic`). Renaming an `operationId` in the app breaks the agent build — that is the intended signal.
 - `--url`/`AGENT_URL` must include the `/api` prefix; spec paths are relative to it.
-- The agent advertises capabilities in `hello`/heartbeat. An explicit legacy agent keeps `AGENT_CAPABILITIES` in `main.rs` (`config-v3`, `managed-tls-v3`, `certificate-deployments-v1`, `atomic-config-rollback`, `connection-stream-traffic`, `ws-v1`, `telemetry-v1`, `acme-v1`, plus `pty-v1` only when `AGENT_PTY_ENABLED=true`). The default v2 agent advertises `V2_CAPABILITIES` in `agent_v2.rs` (`config-v3`, `managed-tls-v3`, `certificate-deployments-v1`, `atomic-config-rollback`, `connection-stream-traffic`, `acme-v1`, `log-policy-v1`, `ws-v2`, `traffic-v2`, log tail/search, plus `pty-v2` and Linux telemetry when available). Add a capability when the agent gains behaviour the control plane may want to depend on.
+- The agent advertises capabilities in `hello`/heartbeat. An explicit legacy agent keeps `AGENT_CAPABILITIES` in `main.rs` (`config-v3`, `managed-tls-v3`, `certificate-deployments-v1`, `atomic-config-rollback`, `connection-stream-traffic`, `ws-v1`, `telemetry-v1`, `acme-v1`, plus `pty-v1` only when `AGENT_PTY_ENABLED=true`). The default v2 agent advertises `V2_CAPABILITIES` in `agent_v2.rs` (`config-v3`, `managed-tls-v3`, `certificate-deployments-v1`, `atomic-config-rollback`, `connection-stream-traffic`, `acme-v1`, `log-policy-v1`, `ws-v2`, `traffic-v2`, log tail/search, plus `pty-v2`, `host-traffic-v1` on Linux when enabled, and Linux telemetry when available). The legacy transport never advertises `host-traffic-v1`. Add a capability when the agent gains behaviour the control plane may want to depend on.
 - The control plane registers the Task 08 `link_probe.request` / `link_probe.result` frames in
   `@blossom/contracts`. The shipped v2 agent advertises `managed-link-probe-v1`,
   decodes the shared `packages/contracts/fixtures/agent-ws-v2-link-probe.frames.json`

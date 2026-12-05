@@ -27,10 +27,10 @@ use tracing::{debug, info, warn};
 use crate::adapter::V2Connection;
 use crate::codec::{
     self, AckOutcome, AckStage, ConfigAck, ConfigGet, ConfigIdentifier, ConfigNotify, ConfigState,
-    DecodeError, ErrorCode, ErrorFrame, GetReason, Hello, Limits, LogPolicyAck, LogPolicyDesired,
-    LogPolicyGet, LogPolicyNotify, MAX_FRAME_BYTES, Message, RuntimeState, Sender, StatusError,
-    StatusReason, StatusReport, TelemetrySubscribe, TrafficReport, TrafficResult, TunnelRequest,
-    UpdatePolicy,
+    DecodeError, ErrorCode, ErrorFrame, GetReason, Hello, HostTrafficReport, HostTrafficResult,
+    Limits, LogPolicyAck, LogPolicyDesired, LogPolicyGet, LogPolicyNotify, MAX_FRAME_BYTES,
+    Message, RuntimeState, Sender, StatusError, StatusReason, StatusReport, TelemetrySubscribe,
+    TrafficReport, TrafficResult, TunnelRequest, UpdatePolicy,
 };
 use crate::logs;
 use crate::snapshot::{SnapshotAssembler, SnapshotError, SnapshotLimits, VerifiedSnapshot};
@@ -143,6 +143,17 @@ pub enum TrafficOutcome {
     Rejected(String),
 }
 
+/// What the control plane said about one host-traffic report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HostTrafficOutcome {
+    /// Recorded now, or recorded earlier under the same report id.
+    Accepted,
+    /// The report id was already used with different content, so nothing was applied.
+    Conflict(String),
+    /// The control plane refused the report's payload. Retrying cannot help.
+    Rejected(String),
+}
+
 /// At most two probes execute per session; a third request is answered
 /// `unsupported` without reaching the core.
 const MAX_SESSION_PROBES: usize = 2;
@@ -163,6 +174,14 @@ pub struct ProbeJob {
 pub struct TrafficRequest {
     pub report: TrafficReport,
     pub reply: oneshot::Sender<TrafficOutcome>,
+}
+
+/// One host-traffic report to send. The reply channel closes without a value
+/// when the session ends first, which means no acknowledgement arrived.
+#[derive(Debug)]
+pub struct HostTrafficRequest {
+    pub report: HostTrafficReport,
+    pub reply: oneshot::Sender<HostTrafficOutcome>,
 }
 
 /// A validated control-plane operation for the core. The session never runs
@@ -210,6 +229,7 @@ pub struct SessionPorts {
     policy: watch::Sender<UpdatePolicy>,
     refusals: mpsc::Sender<SnapshotRefusal>,
     traffic: mpsc::Receiver<TrafficRequest>,
+    host_traffic: mpsc::Receiver<HostTrafficRequest>,
     probe_jobs: mpsc::Sender<ProbeJob>,
     commands: mpsc::Sender<Command>,
     outbound: mpsc::Receiver<WsCommand>,
@@ -242,12 +262,19 @@ pub struct TrafficPorts {
     pub online: watch::Receiver<bool>,
 }
 
+/// The host-traffic task's end: it submits sealed reports and watches whether a
+/// session is connected to acknowledge them.
+pub struct HostTrafficPorts {
+    pub requests: mpsc::Sender<HostTrafficRequest>,
+    pub online: watch::Receiver<bool>,
+}
+
 /// Creates the bridge between the session, the core, and the traffic task.
 pub fn channels(
     initial_status: CoreStatus,
     initial_policy: UpdatePolicy,
     initial_log_acks: Vec<LogPolicyAck>,
-) -> (SessionPorts, CorePorts, TrafficPorts) {
+) -> (SessionPorts, CorePorts, TrafficPorts, HostTrafficPorts) {
     let (status_tx, status_rx) = watch::channel(initial_status);
     let (apply_tx, apply_rx) = mpsc::channel(1);
     let (results_tx, results_rx) = mpsc::channel(8);
@@ -256,12 +283,14 @@ pub fn channels(
     let (policy_tx, policy_rx) = watch::channel(initial_policy);
     let (refusals_tx, refusals_rx) = mpsc::channel(8);
     let (traffic_tx, traffic_rx) = mpsc::channel(1);
+    let (host_traffic_tx, host_traffic_rx) = mpsc::channel(1);
     let (probe_jobs_tx, probe_jobs_rx) = mpsc::channel(2);
     let (commands_tx, commands_rx) = mpsc::channel(16);
     let (outbound_sink, outbound_rx) = blossom_ws_core::command_channel(64);
     let (online_tx, online_rx) = watch::channel(false);
     let (disabled_tx, disabled_rx) = mpsc::channel(1);
     let core_online = online_tx.subscribe();
+    let host_online = online_tx.subscribe();
     (
         SessionPorts {
             status: status_rx,
@@ -272,6 +301,7 @@ pub fn channels(
             policy: policy_tx,
             refusals: refusals_tx,
             traffic: traffic_rx,
+            host_traffic: host_traffic_rx,
             probe_jobs: probe_jobs_tx,
             commands: commands_tx,
             outbound: outbound_rx,
@@ -296,6 +326,10 @@ pub fn channels(
         TrafficPorts {
             requests: traffic_tx,
             online: online_rx,
+        },
+        HostTrafficPorts {
+            requests: host_traffic_tx,
+            online: host_online,
         },
     )
 }
@@ -379,6 +413,7 @@ struct State {
     get_seq: u64,
     pending_apply: Option<ApplyJob>,
     waiters: HashMap<String, oneshot::Sender<TrafficOutcome>>,
+    host_waiters: HashMap<String, oneshot::Sender<HostTrafficOutcome>>,
     status_interval: Duration,
     status_due: Instant,
     last_seen: Instant,
@@ -543,6 +578,7 @@ async fn run_connection<W: Wire>(
         get_seq: 0,
         pending_apply: None,
         waiters: HashMap::new(),
+        host_waiters: HashMap::new(),
         status_interval: timing.default_status_interval,
         status_due: now + timing.default_status_interval,
         last_seen: now,
@@ -574,6 +610,7 @@ async fn run_connection<W: Wire>(
         policy,
         refusals,
         traffic,
+        host_traffic,
         probe_jobs,
         commands,
         outbound,
@@ -581,6 +618,7 @@ async fn run_connection<W: Wire>(
         failed,
         disabled,
     } = ports;
+    let mut host_traffic_open = true;
 
     loop {
         let liveness_deadline = state.last_seen + liveness_window(timing, state.status_interval);
@@ -704,6 +742,22 @@ async fn run_connection<W: Wire>(
                 let report_id = request.report.report_id.clone();
                 state.waiters.insert(report_id, request.reply);
                 if let Err(reason) = send(wire, "traffic.report", &request.report, None).await {
+                    return SessionEnd::Lost { reason, welcomed: true };
+                }
+            }
+            request = host_traffic.recv(), if state.welcomed && host_traffic_open => {
+                // The collector may be disabled for this process, in which case
+                // the sender is already gone and no report will ever arrive.
+                let Some(request) = request else {
+                    host_traffic_open = false;
+                    continue;
+                };
+                if request.reply.is_closed() {
+                    continue;
+                }
+                let report_id = request.report.report_id.clone();
+                state.host_waiters.insert(report_id, request.reply);
+                if let Err(reason) = send(wire, "host_traffic.report", &request.report, None).await {
                     return SessionEnd::Lost { reason, welcomed: true };
                 }
             }
@@ -1083,6 +1137,23 @@ async fn handle<W: Wire>(
                 let _ = waiter.send(outcome);
             }
         }
+        Message::HostTrafficAck(ack) => {
+            if let Some(waiter) = state.host_waiters.remove(&ack.report_id) {
+                let outcome = match ack.result {
+                    HostTrafficResult::Conflict => {
+                        HostTrafficOutcome::Conflict(ack.error.unwrap_or_else(|| {
+                            "host traffic report id reused with other content".into()
+                        }))
+                    }
+                    HostTrafficResult::Applied | HostTrafficResult::Duplicate => {
+                        HostTrafficOutcome::Accepted
+                    }
+                };
+                let _ = waiter.send(outcome);
+            } else {
+                debug!(report_id = %ack.report_id, "ignoring host_traffic.ack for an unknown report");
+            }
+        }
         Message::UpdateTrigger(trigger) => {
             require_welcome(state, wire, "update.trigger").await?;
             let _ = commands.try_send(Command::UpdateTrigger(trigger));
@@ -1140,6 +1211,11 @@ async fn handle<W: Wire>(
                     let _ = waiter.send(TrafficOutcome::Rejected(frame.message.clone()));
                 }
             }
+            ErrorCode::InvalidPayload if frame.r#type.as_deref() == Some("host_traffic.report") => {
+                for (_, waiter) in state.host_waiters.drain() {
+                    let _ = waiter.send(HostTrafficOutcome::Rejected(frame.message.clone()));
+                }
+            }
             other => {
                 warn!(code = ?other, "control plane rejected an agent frame: {}", frame.message)
             }
@@ -1149,6 +1225,7 @@ async fn handle<W: Wire>(
         | Message::ConfigGet(_)
         | Message::ConfigAck(_)
         | Message::TrafficReport(_)
+        | Message::HostTrafficReport(_)
         | Message::UpdateStatus(_)
         | Message::AcmeDnsPresent(_)
         | Message::AcmeDnsCleanup(_)

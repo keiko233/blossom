@@ -46,7 +46,8 @@ use blossom_logs::{LogPolicy, PolicyAction, PolicyRequest, SOURCES, Source as Po
 use blossom_logs::{LogStore, SecretScope};
 use blossom_metering::TrafficReporter;
 use blossom_metering::{
-    MeteringConfig, MeteringState, MeteringWorker, NativeMetering, TonicEventSource,
+    HostTrafficCollector, MeteringConfig, MeteringState, MeteringWorker, NativeMetering,
+    TonicEventSource,
 };
 use blossom_oauth::OAuthTokenProvider;
 use blossom_probe::{LinkProbeOutcome, LinkProbeResult, MANAGED_LINK_PROBE_CAPABILITY};
@@ -61,10 +62,11 @@ use blossom_ws_core::{AgentWsFrame, frame_type};
 use blossom_ws_core::{SensitiveHeader, WsTransportConfig, ws_url};
 use blossom_ws_v2::adapter::V2Connector;
 use blossom_ws_v2::codec::{
-    AckStage, ConfigIdentifier, ConfigState, LOGS_SEARCH_CAPABILITY, LOGS_TAIL_CAPABILITY,
-    LogPolicyAck, RuntimeState, SSH_TUNNEL_CAPABILITY, StatusError, UpdatePolicy,
-    truncate_utf8_bytes,
+    AckStage, ConfigIdentifier, ConfigState, HOST_TRAFFIC_CAPABILITY, LOGS_SEARCH_CAPABILITY,
+    LOGS_TAIL_CAPABILITY, LogPolicyAck, RuntimeState, SSH_TUNNEL_CAPABILITY, StatusError,
+    UpdatePolicy, truncate_utf8_bytes,
 };
+use blossom_ws_v2::host_traffic::run_host_reporter;
 use blossom_ws_v2::link::{self, LinkOptions};
 use blossom_ws_v2::session::{
     self, ApplyJob, ApplyOutcome, ApplyResult, Command, CoreStatus, HelloIdentity, LogPolicyJob,
@@ -91,7 +93,11 @@ const V2_CAPABILITIES: &[&str] = &[
 ];
 const V2_PTY_CAPABILITY: &str = "pty-v2";
 
-fn v2_capabilities(pty_enabled: bool, tunnels_enabled: bool) -> Vec<String> {
+fn v2_capabilities(
+    pty_enabled: bool,
+    tunnels_enabled: bool,
+    host_traffic_enabled: bool,
+) -> Vec<String> {
     let mut capabilities: Vec<String> = V2_CAPABILITIES
         .iter()
         .map(|capability| (*capability).to_string())
@@ -101,6 +107,9 @@ fn v2_capabilities(pty_enabled: bool, tunnels_enabled: bool) -> Vec<String> {
     }
     if tunnels_enabled {
         capabilities.push(SSH_TUNNEL_CAPABILITY.to_string());
+    }
+    if host_traffic_enabled {
+        capabilities.push(HOST_TRAFFIC_CAPABILITY.to_string());
     }
     if telemetry::supported() {
         capabilities.push("telemetry-v2".to_string());
@@ -234,7 +243,7 @@ pub async fn run(
     );
     let mut log_policy_errors = BTreeMap::new();
     let initial_log_acks = log_policy_acks(&log_policy, &log_policy_errors);
-    let (mut session_ports, mut core, traffic_ports) = session::channels(
+    let (mut session_ports, mut core, traffic_ports, host_traffic_ports) = session::channels(
         initial.clone(),
         UpdatePolicy {
             desired_agent_version: None,
@@ -249,7 +258,8 @@ pub async fn run(
         info!("jump_agent SSH tunnels enabled; advertising {SSH_TUNNEL_CAPABILITY}");
         TunnelManager::spawn(config, bearer)
     });
-    let capabilities = v2_capabilities(pty_enabled, tunnels.is_some());
+    let host_traffic = host_traffic_collector(args);
+    let capabilities = v2_capabilities(pty_enabled, tunnels.is_some(), host_traffic.is_some());
     {
         let sink = core.outbound.clone();
         updates.set_status_observer(std::sync::Arc::new(move |agent, singbox| {
@@ -362,6 +372,16 @@ pub async fn run(
             cancel.clone(),
         )))
     };
+
+    let host_traffic_task = host_traffic.map(|collector| {
+        info!("host NIC traffic collection enabled; advertising {HOST_TRAFFIC_CAPABILITY}");
+        tokio::spawn(run_host_reporter(
+            collector,
+            host_traffic_ports,
+            Duration::from_secs(args.v2_host_traffic_interval_seconds),
+            cancel.clone(),
+        ))
+    });
 
     let probation = Duration::from_millis(args.v2_probation_ms);
     let policy = AgentPolicy {
@@ -670,6 +690,9 @@ pub async fn run(
 
     cancel.cancel();
     let _ = link_task.await;
+    if let Some(host_traffic_task) = host_traffic_task {
+        let _ = host_traffic_task.await;
+    }
     if let Some(traffic_task) = traffic_task {
         let _ = traffic_task.await;
     }
@@ -685,6 +708,19 @@ pub async fn run(
     }
     info!("agent stopped (websocket protocol v2)");
     Ok(())
+}
+
+/// Opens the host-traffic collector only where it can work and is enabled.
+/// Other platforms compile the collector but never advertise the capability.
+fn host_traffic_collector(args: &Args) -> Option<HostTrafficCollector> {
+    if !args.host_traffic_enabled {
+        info!("host NIC traffic collection disabled by AGENT_HOST_TRAFFIC_ENABLED");
+        return None;
+    }
+    if !blossom_metering::host_traffic_supported() {
+        return None;
+    }
+    Some(HostTrafficCollector::new(&args.state_dir, Utc::now()))
 }
 
 /// Hands a control-plane `tunnel.request` to the tunnel manager. Requests are
@@ -1138,7 +1174,8 @@ mod tests {
     use blossom_config::managed::MANAGED_NETWORKING_CAPABILITY;
     use blossom_probe::MANAGED_LINK_PROBE_CAPABILITY;
     use blossom_ws_v2::codec::{
-        AckStage, ConfigState, LOGS_SEARCH_CAPABILITY, LOGS_TAIL_CAPABILITY,
+        AckStage, ConfigState, HOST_TRAFFIC_CAPABILITY, LOGS_SEARCH_CAPABILITY,
+        LOGS_TAIL_CAPABILITY,
     };
 
     #[test]
@@ -1151,10 +1188,14 @@ mod tests {
         }
         assert!(V2_CAPABILITIES.contains(&"ws-v2"));
         assert!(V2_CAPABILITIES.contains(&"acme-v1"));
-        assert!(!v2_capabilities(false, false).contains(&"pty-v2".to_string()));
-        assert!(v2_capabilities(true, false).contains(&"pty-v2".to_string()));
-        assert!(!v2_capabilities(true, false).contains(&"ssh-tunnel-v1".to_string()));
-        assert!(v2_capabilities(false, true).contains(&"ssh-tunnel-v1".to_string()));
+        assert!(!v2_capabilities(false, false, false).contains(&"pty-v2".to_string()));
+        assert!(v2_capabilities(true, false, false).contains(&"pty-v2".to_string()));
+        assert!(!v2_capabilities(true, false, false).contains(&"ssh-tunnel-v1".to_string()));
+        assert!(v2_capabilities(false, true, false).contains(&"ssh-tunnel-v1".to_string()));
+        assert!(
+            !v2_capabilities(false, false, false).contains(&HOST_TRAFFIC_CAPABILITY.to_string())
+        );
+        assert!(v2_capabilities(false, false, true).contains(&HOST_TRAFFIC_CAPABILITY.to_string()));
         assert!(V2_CAPABILITIES.contains(&"log-policy-v1"));
         assert!(V2_CAPABILITIES.contains(&MANAGED_NETWORKING_CAPABILITY));
         assert!(V2_CAPABILITIES.contains(&MANAGED_LINK_PROBE_CAPABILITY));

@@ -250,6 +250,27 @@ pub(crate) struct Args {
     )]
     pub(crate) v2_traffic_interval_seconds: u64,
 
+    /// How often v2 collects and flushes host NIC traffic deltas. A test
+    /// harness knob; the protocol default is 60 seconds.
+    #[arg(
+        long,
+        hide = true,
+        default_value_t = 60,
+        env = "AGENT_V2_HOST_TRAFFIC_INTERVAL_SECONDS",
+        value_parser = clap::value_parser!(u64).range(1..=3_600)
+    )]
+    pub(crate) v2_host_traffic_interval_seconds: u64,
+
+    /// Collect and report host NIC traffic deltas on protocol v2. Linux only;
+    /// the capability is not advertised on other platforms.
+    #[arg(
+        long,
+        default_value_t = true,
+        env = "AGENT_HOST_TRAFFIC_ENABLED",
+        value_parser = clap::builder::BoolishValueParser::new()
+    )]
+    pub(crate) host_traffic_enabled: bool,
+
     /// Address the ephemeral HTTP-01 responder binds while an http-01 job is
     /// active. It is closed again as soon as the order finishes.
     #[arg(long, default_value = "0.0.0.0:80", env = "AGENT_ACME_HTTP_BIND")]

@@ -10,6 +10,7 @@
 //! Outbound frames are stamped with a millisecond `ts`, which the contract
 //! requires. Payload structs are shared by both directions.
 
+use std::collections::HashSet;
 use std::fmt;
 
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -48,9 +49,15 @@ pub const LOGS_CONTEXT_MAX_LINES: usize = 50;
 /// Opt-in `jump_agent` SSH tunnels over the dedicated binary data plane.
 /// Advertised only when `AGENT_SSH_JUMP_ENABLED=true`.
 pub const SSH_TUNNEL_CAPABILITY: &str = "ssh-tunnel-v1";
+/// Host NIC traffic deltas (`host_traffic.report`). Advertised only on Linux
+/// when the collector is enabled.
+pub const HOST_TRAFFIC_CAPABILITY: &str = "host-traffic-v1";
 /// JavaScript's `Number.MAX_SAFE_INTEGER`. Contract sequence numbers stay at
 /// or below it, so a control plane can carry them exactly.
 pub const MAX_SAFE_SEQ: u64 = 9_007_199_254_740_991;
+/// Largest integer a JavaScript client represents exactly. Host-traffic byte
+/// deltas stay at or below it on the wire.
+pub const MAX_SAFE_INTEGER: u64 = MAX_SAFE_SEQ;
 
 const AGENT_TYPES: &[&str] = &[
     "hello",
@@ -58,6 +65,7 @@ const AGENT_TYPES: &[&str] = &[
     "config.get",
     "config.ack",
     "traffic.report",
+    "host_traffic.report",
     "update.status",
     "acme.dns_present",
     "acme.dns_cleanup",
@@ -85,6 +93,7 @@ const CONTROL_TYPES: &[&str] = &[
     "config.snapshot.end",
     "config.snapshot.error",
     "traffic.ack",
+    "host_traffic.ack",
     "log.policy.notify",
     "log.policy.snapshot",
     "telemetry.subscribe",
@@ -181,6 +190,7 @@ pub enum Message {
     ConfigGet(ConfigGet),
     ConfigAck(ConfigAck),
     TrafficReport(TrafficReport),
+    HostTrafficReport(HostTrafficReport),
     UpdateStatus(UpdateStatusPayload),
     AcmeDnsPresent(AcmeDnsPresent),
     AcmeDnsCleanup(AcmeDnsCleanup),
@@ -207,6 +217,7 @@ pub enum Message {
     SnapshotEnd(SnapshotEnd),
     SnapshotError(SnapshotError),
     TrafficAck(TrafficAck),
+    HostTrafficAck(HostTrafficAck),
     UpdateTrigger(UpdateTriggerPayload),
     AcmeIssue(AcmeIssuePayload),
     AcmeDnsAck(AcmeDnsAckPayload),
@@ -295,6 +306,9 @@ pub fn decode(text: &str, sender: Sender, max_frame_bytes: usize) -> Result<Deco
         "traffic.report" => {
             Message::TrafficReport(checked(payload, TrafficReport::check).ok_or_else(invalid)?)
         }
+        "host_traffic.report" => Message::HostTrafficReport(
+            checked(payload, HostTrafficReport::check).ok_or_else(invalid)?,
+        ),
         "update.status" => {
             Message::UpdateStatus(checked(payload, update_status_ok).ok_or_else(invalid)?)
         }
@@ -366,6 +380,9 @@ pub fn decode(text: &str, sender: Sender, max_frame_bytes: usize) -> Result<Deco
         }
         "traffic.ack" => {
             Message::TrafficAck(checked(payload, TrafficAck::check).ok_or_else(invalid)?)
+        }
+        "host_traffic.ack" => {
+            Message::HostTrafficAck(checked(payload, HostTrafficAck::check).ok_or_else(invalid)?)
         }
         "update.trigger" => {
             Message::UpdateTrigger(checked(payload, update_trigger_ok).ok_or_else(invalid)?)
@@ -1003,6 +1020,89 @@ impl TrafficAck {
     fn check(&self) -> bool {
         bounded(&self.report_id, 8, 128) && self.error.as_ref().is_none_or(|e| bounded(e, 1, 1024))
     }
+}
+
+/// One interface delta in `host_traffic.report`. The name grammar is the
+/// kernel's `IFNAMSIZ - 1` bound; bytes are safe-integer deltas.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostTrafficInterface {
+    pub name: String,
+    pub rx_bytes: u64,
+    pub tx_bytes: u64,
+    pub is_default_physical: bool,
+}
+
+impl HostTrafficInterface {
+    fn check(&self) -> bool {
+        host_interface_name_ok(&self.name)
+            && self.rx_bytes <= MAX_SAFE_INTEGER
+            && self.tx_bytes <= MAX_SAFE_INTEGER
+    }
+}
+
+/// `host_traffic.report` (agent to control plane). Sealed from the durable
+/// collector queue and resent byte-for-byte under the same `reportId` until
+/// `host_traffic.ack`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostTrafficReport {
+    pub report_id: String,
+    pub boot_id: String,
+    pub window_started_at: DateTime<Utc>,
+    pub window_ended_at: DateTime<Utc>,
+    pub interfaces: Vec<HostTrafficInterface>,
+}
+
+impl HostTrafficReport {
+    fn check(&self) -> bool {
+        report_id_ok(&self.report_id)
+            && bounded(&self.boot_id, 1, 128)
+            && self.window_ended_at >= self.window_started_at
+            && self.interfaces.len() <= 64
+            && self.interfaces.iter().all(HostTrafficInterface::check)
+            && self
+                .interfaces
+                .iter()
+                .map(|interface| interface.name.as_str())
+                .collect::<HashSet<_>>()
+                .len()
+                == self.interfaces.len()
+    }
+}
+
+/// `host_traffic.ack` (control plane to agent), sent only after the durable
+/// write commits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostTrafficAck {
+    pub report_id: String,
+    pub result: HostTrafficResult,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HostTrafficResult {
+    Applied,
+    Duplicate,
+    Conflict,
+}
+
+impl HostTrafficAck {
+    fn check(&self) -> bool {
+        report_id_ok(&self.report_id) && self.error.as_ref().is_none_or(|e| bounded(e, 1, 1024))
+    }
+}
+
+/// Interface names match `[A-Za-z0-9._:@-]{1,15}`. The collector already
+/// filters names outside this grammar before sealing.
+pub(crate) fn host_interface_name_ok(name: &str) -> bool {
+    bounded(name, 1, 15)
+        && name.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b':' | b'@' | b'-')
+        })
 }
 
 /// A buffer generation, carried as a decimal `u64` string because JavaScript
@@ -2048,10 +2148,17 @@ mod tests {
             match expect {
                 "ok" => {
                     let decoded = result.unwrap_or_else(|error| panic!("{name}: {error}"));
-                    assert!(
-                        !matches!(decoded.message, Message::Unknown(_)),
-                        "{name}: a known type decoded as unknown"
-                    );
+                    let fixture_type = entry["frame"]["type"].as_str().unwrap_or_default();
+                    // A shared fixture for a type this build does not implement
+                    // yet is additive, not a failure. A fixture for a type the
+                    // codec knows must decode to its typed payload.
+                    if AGENT_TYPES.contains(&fixture_type) || CONTROL_TYPES.contains(&fixture_type)
+                    {
+                        assert!(
+                            !matches!(decoded.message, Message::Unknown(_)),
+                            "{name}: a known type decoded as unknown"
+                        );
+                    }
                 }
                 "unknown" => {
                     let decoded = result.unwrap_or_else(|error| panic!("{name}: {error}"));
@@ -2063,6 +2170,84 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn host_traffic_fixtures_decode_in_their_contract_direction() {
+        let document: Value = serde_json::from_str(FIXTURES).unwrap();
+        let frames = document["frames"].as_array().unwrap();
+        let mut reports = 0;
+        let mut acks = 0;
+        let mut saw_valid_report = false;
+        let mut saw_rejected_report = false;
+        let mut saw_valid_ack = false;
+        let mut saw_rejected_ack = false;
+        for entry in frames {
+            let fixture_type = entry["frame"]["type"].as_str().unwrap_or_default();
+            if !matches!(fixture_type, "host_traffic.report" | "host_traffic.ack") {
+                continue;
+            }
+            let sender = sender_of(entry["sender"].as_str().unwrap());
+            let text = serde_json::to_string(&entry["frame"]).unwrap();
+            let expect = entry["expect"].as_str().unwrap();
+            let result = decode(&text, sender, MAX_FRAME_BYTES);
+            match (fixture_type, expect) {
+                ("host_traffic.report", "ok") => {
+                    reports += 1;
+                    saw_valid_report = true;
+                    let decoded = result.unwrap();
+                    let Message::HostTrafficReport(report) = decoded.message else {
+                        panic!("host_traffic.report decoded to another type");
+                    };
+                    let encoded = encode("host_traffic.report", &report, None).unwrap();
+                    let round_trip = decode(&encoded, Sender::Agent, MAX_FRAME_BYTES).unwrap();
+                    assert_eq!(round_trip.message, Message::HostTrafficReport(report));
+                    assert_eq!(
+                        decode(&encoded, Sender::ControlPlane, MAX_FRAME_BYTES).unwrap_err(),
+                        DecodeError::InvalidDirection("host_traffic.report".to_string())
+                    );
+                }
+                ("host_traffic.report", code) => {
+                    reports += 1;
+                    saw_rejected_report = true;
+                    assert_eq!(
+                        result.unwrap_err().code(),
+                        code,
+                        "host_traffic.report fixture {expect}"
+                    );
+                }
+                ("host_traffic.ack", "ok") => {
+                    acks += 1;
+                    saw_valid_ack = true;
+                    let decoded = result.unwrap();
+                    let Message::HostTrafficAck(ack) = decoded.message else {
+                        panic!("host_traffic.ack decoded to another type");
+                    };
+                    let encoded = encode("host_traffic.ack", &ack, None).unwrap();
+                    let round_trip =
+                        decode(&encoded, Sender::ControlPlane, MAX_FRAME_BYTES).unwrap();
+                    assert_eq!(round_trip.message, Message::HostTrafficAck(ack));
+                    assert_eq!(
+                        decode(&encoded, Sender::Agent, MAX_FRAME_BYTES).unwrap_err(),
+                        DecodeError::InvalidDirection("host_traffic.ack".to_string())
+                    );
+                }
+                ("host_traffic.ack", code) => {
+                    acks += 1;
+                    saw_rejected_ack = true;
+                    assert_eq!(
+                        result.unwrap_err().code(),
+                        code,
+                        "host_traffic.ack fixture {expect}"
+                    );
+                }
+                (other, _) => panic!("unexpected host traffic fixture type {other}"),
+            }
+        }
+        assert!(reports >= 8, "host traffic report fixtures shrank");
+        assert!(acks >= 4, "host traffic ack fixtures shrank");
+        assert!(saw_valid_report && saw_rejected_report);
+        assert!(saw_valid_ack && saw_rejected_ack);
     }
 
     #[test]
