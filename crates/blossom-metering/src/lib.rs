@@ -4,6 +4,7 @@
 mod accountant;
 mod checkpoint;
 mod filter;
+mod host_traffic;
 mod import;
 mod meter;
 mod native;
@@ -22,6 +23,13 @@ pub use accountant::{
 };
 pub use checkpoint::InstanceKey;
 pub use filter::{InboundClassification, InboundKind};
+#[cfg(target_os = "linux")]
+pub use host_traffic::LinuxHostProbe;
+pub use host_traffic::{
+    HostCheckpoint, HostInterfaceDelta, HostProbe, HostProbeError, HostReportSink, HostSendOutcome,
+    HostTrafficBatch, HostTrafficCollector, HostTrafficError, SystemHostProbe,
+    UnsupportedHostProbe, new_host_report_id, supported as host_traffic_supported,
+};
 pub use import::LegacyImport;
 pub use meter::{
     BaselineReason, Commit, DeferredReason, Expired, ImportError, Recovery, RuntimeMeter,
