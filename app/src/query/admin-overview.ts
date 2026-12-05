@@ -17,7 +17,7 @@ import {
 import { ensureAdmin } from "@/lib/ensure-admin";
 import type { ServerTrafficSummaryDTO } from "@/lib/server-traffic-schema";
 import { countPendingConfigChangesByServer } from "@/query/config-change";
-import { listServerTrafficSummariesImpl } from "@/query/server-traffic";
+import { listServerTrafficSummariesImpl } from "@/query/server-traffic-service";
 
 /** TanStack Query key for the admin overview dashboard. */
 export const ADMIN_OVERVIEW_QUERY_KEY = ["admin", "overview"] as const;
@@ -54,6 +54,8 @@ export interface AdminOverview {
     attention: number;
     /** Traffic quota alerts (a subset of `trafficServers`). */
     trafficAlerts: number;
+    /** Servers with any quota configured; 0 means the feature is unused. */
+    trafficQuotaTotal: number;
   };
   nodes: { total: number; enabled: number };
   traffic: { last24hBytes: number; last30dBytes: number };
@@ -212,6 +214,7 @@ export const getAdminOverview = createServerFn({ method: "GET" }).handler(
         online: serverSummary.online,
         attention: serverSummary.attention.length,
         trafficAlerts: trafficAlerts.count,
+        trafficQuotaTotal: trafficSummaries.length,
       },
       nodes: {
         total: nodeStats?.total ?? 0,

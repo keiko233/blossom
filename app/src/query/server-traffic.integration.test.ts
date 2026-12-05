@@ -77,7 +77,7 @@ import {
   saveServerTrafficQuotaImpl,
   setServerTrafficBypassImpl,
   suspendServerTrafficImpl,
-} from "./server-traffic";
+} from "./server-traffic-service";
 import { applyServerTrafficSuspensionChange } from "./server-traffic-state";
 
 const admin = new pg.Pool({ connectionString: pgUrl, max: 4 });
@@ -770,9 +770,11 @@ describe.skipIf(!pgUrl)("server traffic admin functions", () => {
 
     const overview = await getAdminOverview();
     expect(overview.servers.trafficAlerts).toBe(1);
+    expect(overview.servers.trafficQuotaTotal).toBe(1);
     expect(overview.trafficServers).toHaveLength(1);
     expect(overview.trafficServers[0]).toMatchObject({
       serverId: "srv-admin-traffic",
+      serverName: "srv-admin-traffic",
       state: "exhausted",
     });
   });

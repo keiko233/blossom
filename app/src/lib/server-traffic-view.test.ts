@@ -198,6 +198,7 @@ describe("buildServerTrafficView", () => {
         currentPeriodEnd: null,
       }),
       daily: [],
+      serverName: "srv-1",
       now: NOW,
     });
 
@@ -340,11 +341,13 @@ describe("buildServerTrafficSummary", () => {
         suspendReason: "quota_exhausted",
       }),
       daily: [daily("2026-12-05", 100)],
+      serverName: "srv-1",
       now: NOW,
     });
 
     expect(result).toMatchObject({
       serverId: "srv-1",
+      serverName: "srv-1",
       state: "suspended_quota",
       quotaBytes: 1_000,
       usedBytes: 1_500,

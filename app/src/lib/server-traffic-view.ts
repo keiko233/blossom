@@ -41,6 +41,11 @@ export interface ServerTrafficViewInput extends QuotaViewInput {
   cycles: readonly ServerTrafficCycle[];
 }
 
+/** The summary joins the server name so the overview needs no second read. */
+export interface ServerTrafficSummaryInput extends QuotaViewInput {
+  serverName: string;
+}
+
 function dayBilledBytes(
   row: Pick<ServerHostTrafficDaily, "rxBytes" | "txBytes">,
   quota: Pick<ServerTrafficQuota, "billingMode" | "multiplier">,
@@ -226,7 +231,7 @@ export function buildServerTrafficView(
 
 /** Builds the compact row used by the server list and overview warning card. */
 export function buildServerTrafficSummary(
-  input: QuotaViewInput,
+  input: ServerTrafficSummaryInput,
 ): ServerTrafficSummaryDTO {
   const { quota, daily, now } = input;
   const usedBytes = effectiveUsedBytes({
@@ -241,6 +246,7 @@ export function buildServerTrafficSummary(
 
   return {
     serverId: quota.serverId,
+    serverName: input.serverName,
     state: deriveState(quota, usedBytes, evaluation),
     quotaBytes: quota.quotaBytes,
     usedBytes,

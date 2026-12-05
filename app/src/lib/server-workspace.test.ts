@@ -59,6 +59,38 @@ describe("serverWorkspaceStatus", () => {
       serverWorkspaceStatus({ ...base, runtimeState: "crash_loop" }, NOW),
     ).toBe("runtime_error");
   });
+
+  it("reports a reachable quota-suspended server as traffic suspended", () => {
+    expect(serverWorkspaceStatus(base, NOW, "suspended_quota")).toBe(
+      "traffic_suspended",
+    );
+    expect(serverWorkspaceStatus(base, NOW, "suspended_manual")).toBe(
+      "traffic_suspended",
+    );
+  });
+
+  it("keeps a healthy or disabled verdict for other quota states", () => {
+    expect(serverWorkspaceStatus(base, NOW, "warning")).toBe("online");
+    expect(serverWorkspaceStatus(base, NOW, "exhausted")).toBe("online");
+    // A disabled server is still disabled; the quota state does not matter.
+    expect(
+      serverWorkspaceStatus(
+        { ...base, enabled: false },
+        NOW,
+        "suspended_quota",
+      ),
+    ).toBe("disabled");
+  });
+
+  it("keeps an offline agent offline even when its quota is suspended", () => {
+    expect(
+      serverWorkspaceStatus(
+        { ...base, lastSeenAt: new Date(NOW - 10 * 60_000) },
+        NOW,
+        "suspended_quota",
+      ),
+    ).toBe("agent_offline");
+  });
 });
 
 describe("filterServersByQuery", () => {

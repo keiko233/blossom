@@ -1,10 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
-import { count, desc, eq } from "drizzle-orm";
+import { count, desc, eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { db, getDatabaseDriver } from "@/db";
 import { node, server } from "@/db/proxy-schema";
+import { serverTrafficQuota } from "@/db/server-traffic-schema";
 import { fromInput, fromResult } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
 import {
@@ -46,30 +47,45 @@ export interface ServerListItem extends ServerDTO {
    * is offline — the subscription gate holds back those changes indefinitely.
    */
   pendingConfigChanges: number;
+  /** A quota policy suspended this server; the traffic read decides it. */
+  trafficSuspended: boolean;
 }
 
 export const listServers = createServerFn({ method: "GET" }).handler(
   async () => {
     await ensureAdmin();
     const [servers, nodeCounts] = await Promise.all([
-      db.select().from(server).orderBy(desc(server.createdAt)),
+      db
+        .select({
+          server,
+          trafficSuspended: sql<boolean>`exists (
+            select 1 from ${serverTrafficQuota}
+            where ${serverTrafficQuota.serverId} = ${server.id}
+              and ${serverTrafficQuota.suspendedAt} is not null
+          )`,
+        })
+        .from(server)
+        .orderBy(desc(server.createdAt)),
       db
         .select({ serverId: node.serverId, count: count() })
         .from(node)
         .groupBy(node.serverId),
     ]);
     const pendingCounts = await countPendingConfigChangesByServer(
-      servers.map((row) => row.id),
+      servers.map((row) => row.server.id),
     );
 
     const countByServer = new Map(
       nodeCounts.map((row) => [row.serverId, row.count]),
     );
-    const result: ServerListItem[] = servers.map((row) => ({
-      ...toServerDTO(row),
-      nodeCount: countByServer.get(row.id) ?? 0,
-      pendingConfigChanges: pendingCounts.get(row.id) ?? 0,
-    }));
+    const result: ServerListItem[] = servers.map(
+      ({ server: row, trafficSuspended }) => ({
+        ...toServerDTO(row),
+        nodeCount: countByServer.get(row.id) ?? 0,
+        pendingConfigChanges: pendingCounts.get(row.id) ?? 0,
+        trafficSuspended,
+      }),
+    );
     return result;
   },
 );

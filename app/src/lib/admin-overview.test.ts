@@ -190,6 +190,7 @@ function makeTraffic(
 ): ServerTrafficSummaryDTO {
   return {
     serverId,
+    serverName: serverId,
     state: "ok",
     quotaBytes: 100,
     usedBytes: 50,

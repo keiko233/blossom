@@ -22,7 +22,7 @@ vi.mock("@/lib/admin-audit", () => ({
 vi.mock("@/lib/ensure-admin", () => ({ ensureAdmin: vi.fn() }));
 vi.mock("@/db", () => ({ db: {} }));
 
-import { resolveSavePeriod } from "./server-traffic";
+import { resolveSavePeriod } from "./server-traffic-service";
 
 const NOW = new Date("2026-12-05T12:00:00.000Z");
 

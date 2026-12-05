@@ -203,6 +203,8 @@ export interface ServerTrafficDTO {
  */
 export interface ServerTrafficSummaryDTO {
   serverId: string;
+  /** Denormalised for the overview card; the servers list joins its own. */
+  serverName: string;
   state: ServerTrafficState;
   quotaBytes: number;
   usedBytes: number;
