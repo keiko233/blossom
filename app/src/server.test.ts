@@ -73,6 +73,7 @@ describe("server scheduled handler", () => {
       [
         "/api/maintenance/server-metrics",
         "/api/maintenance/managed-rollouts",
+        "/api/maintenance/server-traffic",
         "/api/maintenance/certificates",
       ].map((path) => ({
         path,
