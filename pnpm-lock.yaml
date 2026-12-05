@@ -334,7 +334,7 @@ importers:
         version: 11.0.35
       ioredis:
         specifier: ^6.0.0
-        version: 6.1.0(supports-color@10.2.2)
+        version: 6.1.1(supports-color@10.2.2)
       lodash-es:
         specifier: ^4.18.1
         version: 4.18.1
@@ -4307,8 +4307,8 @@ packages:
     resolution: {integrity: sha512-IBTdIkzZNOpqm7q3dRqJvMaldXjDHWkEDfrwGEQTs5eaQMWV+djAhR+wahyNNMAa+qpbDUhBMVt4ZKNwpPm7xQ==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  ioredis@6.1.0:
-    resolution: {integrity: sha512-0ooWUoxEiWEcCA0FFBsmCnYHnjiFgWPQwA144NxpQzLIVkW20JUjAoKtMg+7spFn+6OAI68XwpcLcGKW5xe4UA==}
+  ioredis@6.1.1:
+    resolution: {integrity: sha512-aLLXoW/hhTysX3B2DFhVRZSaJ2J58xWDh7Z96Eyvph8sYQI7TBTzQ2emR7dqdHO+2+JpfVJut5zaXHYFJQRhVQ==}
     engines: {node: '>=20.0.0'}
 
   ip-address@10.7.5:
@@ -9069,7 +9069,7 @@ snapshots:
 
   ini@6.0.0: {}
 
-  ioredis@6.1.0(supports-color@10.2.2):
+  ioredis@6.1.1(supports-color@10.2.2):
     dependencies:
       '@ioredis/commands': 2.4.0
       debug: 4.4.3(supports-color@10.2.2)
