@@ -37,6 +37,14 @@ import type { ResolvedNode, ServerSummary } from "@/query/subscription-access";
  *                        → subscription stays ineligible until applied
  *  - server enabled      → its nodes stay hidden until applied; server
  *                          disabled hides them immediately (safe direction)
+ *  - traffic resume      → a server traffic resume records `enabled: false`
+ *                          because the applied state was the empty suspended
+ *                          config, so its nodes and any relayed entrance stay
+ *                          hidden until applied. A traffic suspension records
+ *                          `enabled: true`: the agent's applied state was
+ *                          serving, and hiding is immediate through the
+ *                          serving queries, but the revision bump still drives
+ *                          the empty compile.
  *
  * Certificate rotations are intentionally absent: they change the agent's
  * desired state (driven by the revision hash, not the gate) but never the
@@ -74,6 +82,15 @@ export interface CredentialChangePrevRow {
 
 export interface ServerChangePrevRow {
   enabled: boolean;
+  /**
+   * Present only on traffic suspension/resume records. Not read by the gate;
+   * it documents the episode and makes the recorded transition idempotent.
+   */
+  trafficTransition?: "suspended" | "resumed";
+  /** ISO timestamp that identifies one committed transition episode. */
+  trafficTransitionAt?: string;
+  /** Why the transition happened; both reasons gate identically. */
+  trafficTransitionReason?: "quota_exhausted" | "manual";
 }
 
 /**

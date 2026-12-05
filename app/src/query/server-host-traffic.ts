@@ -12,6 +12,11 @@ import { server } from "@/db/proxy-schema";
 import { serverHostTrafficReport } from "@/db/server-traffic-schema";
 import type { AdminAuditAction } from "@/lib/admin-audit";
 import {
+  applyServerTrafficSuspensionChange,
+  type ApplyServerTrafficSuspensionChangeInput,
+  type ApplyServerTrafficSuspensionChangeResult,
+} from "@/query/server-traffic-state";
+import {
   billedUsageSql,
   rollServerTrafficPeriodIfDue,
 } from "@/query/server-traffic-store";
@@ -64,6 +69,18 @@ export interface RecordHostTrafficInput {
   credentialFence: SQL;
   report: AgentWsV2HostTrafficReportPayload;
   now: Date;
+}
+
+export type ServerTrafficTransition = (
+  input: ApplyServerTrafficSuspensionChangeInput,
+) => Promise<ApplyServerTrafficSuspensionChangeResult>;
+
+export interface RecordHostTrafficOptions {
+  /**
+   * Test seam for the post-commit suspension/resume bookkeeping. Defaults to
+   * the real publish-gate transition.
+   */
+  transition?: ServerTrafficTransition;
 }
 
 interface HostTrafficRow {
@@ -153,8 +170,9 @@ function reportDay(windowEndedAt: string): string {
 /**
  * Applies one fenced host traffic report. A due quota period is rolled over
  * first so an agent that reports after `current_period_end` starts the new
- * cycle instead of crediting the archived one. The rollover's `resumed` flag
- * is returned for PR 3's post-resume publish gate; nothing else acts on it.
+ * cycle instead of crediting the archived one. A resumed rollover and a new
+ * suspension each record their publish-gate transition after the committed
+ * statement; those follow-ups can never change the ingest outcome.
  *
  * Everything that changes quota state, the idempotency ledger and the daily
  * totals is ONE data-modifying statement, so it is atomic on `node-postgres`
@@ -165,8 +183,10 @@ function reportDay(windowEndedAt: string): string {
 export async function recordHostTraffic(
   input: RecordHostTrafficInput,
   database: DbHandle = db,
+  options: RecordHostTrafficOptions = {},
 ): Promise<HostTrafficOutcome> {
   const { serverId, wsSessionId, report, now } = input;
+  const transition = options.transition ?? applyServerTrafficSuspensionChange;
   const nowIso = now.toISOString();
   const contentHash = computeHostTrafficReportHash(report);
   const interfacesJson = JSON.stringify(
@@ -373,6 +393,9 @@ export async function recordHostTraffic(
     if (!row) {
       throw new Error("host traffic statement returned no row");
     }
+    if (resumed) {
+      await runTrafficTransition(transition, database, serverId, "resumed");
+    }
     if (Number(row.fenced) === 0) {
       return { result: "fenced", resumed };
     }
@@ -414,6 +437,7 @@ export async function recordHostTraffic(
         usedBytes,
         quotaBytes,
         suspendedNow,
+        transition,
       );
 
       return {
@@ -460,6 +484,7 @@ async function postCommit(
   usedBytes: number,
   quotaBytes: number,
   suspendedNow: boolean,
+  transition: ServerTrafficTransition,
 ): Promise<void> {
   if (crossedThreshold !== null) {
     try {
@@ -475,8 +500,6 @@ async function postCommit(
     }
   }
   if (!suspendedNow) return;
-  // PR 3: record the publish-gate config change and push `config.notify` to
-  // this server and its linked relay servers, after this commit.
   try {
     await recordSystemAudit(database, "server.traffic_suspend", serverId, {
       serverId,
@@ -486,6 +509,35 @@ async function postCommit(
     });
   } catch (error) {
     logAuditFailure("suspend", serverId, error);
+  }
+  await runTrafficTransition(transition, database, serverId, "suspended");
+}
+
+/**
+ * Records a committed quota transition and pushes `config.notify` to every
+ * affected server. The transition helper only ever reads the already
+ * committed quota row; a failure here is logged with the server id and a
+ * bounded message and can never change the ingest result or the ack.
+ */
+async function runTrafficTransition(
+  transition: ServerTrafficTransition,
+  database: DbHandle,
+  serverId: string,
+  change: "suspended" | "resumed",
+): Promise<void> {
+  try {
+    await transition({
+      serverId,
+      change,
+      reason: "quota_exhausted",
+      database,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message.slice(0, 200) : "unknown error";
+    console.warn(
+      `[server-host-traffic] ${change} transition failed for ${serverId}: ${message}`,
+    );
   }
 }
 

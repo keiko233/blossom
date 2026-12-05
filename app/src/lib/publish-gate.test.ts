@@ -12,6 +12,7 @@ import {
   type GateInput,
   type NodeChangePrevRow,
   type PendingConfigChange,
+  type ServerChangePrevRow,
 } from "./publish-gate";
 
 const NOW = new Date("2026-08-09T00:00:00Z");
@@ -410,6 +411,93 @@ describe("applyPublishGate", () => {
     expect(result.nodes).toHaveLength(0);
   });
 
+  describe("traffic suspension transitions", () => {
+    const resumePrevRow = {
+      enabled: false,
+      trafficTransition: "resumed",
+      trafficTransitionAt: "2026-12-05T12:00:00.000Z",
+      trafficTransitionReason: "quota_exhausted",
+    } satisfies ServerChangePrevRow;
+
+    it("withholds a resumed server's nodes until the agent applies it", () => {
+      const node = makeResolved(makeNode("n1", "srv-a"));
+      const result = applyPublishGate(
+        makeInput({
+          nodes: [node],
+          pending: [
+            pending({
+              kind: "server",
+              subjectId: "srv-a",
+              serverId: "srv-a",
+              prevRow: resumePrevRow,
+            }),
+          ],
+        }),
+      );
+      expect(result.nodes).toHaveLength(0);
+    });
+
+    it("treats manual and quota resumes identically", () => {
+      const node = makeResolved(makeNode("n1", "srv-a"));
+      const manual = applyPublishGate(
+        makeInput({
+          nodes: [node],
+          pending: [
+            pending({
+              kind: "server",
+              subjectId: "srv-a",
+              serverId: "srv-a",
+              prevRow: {
+                ...resumePrevRow,
+                trafficTransitionReason: "manual",
+              } satisfies ServerChangePrevRow,
+            }),
+          ],
+        }),
+      );
+      const quota = applyPublishGate(
+        makeInput({
+          nodes: [node],
+          pending: [
+            pending({
+              kind: "server",
+              subjectId: "srv-a",
+              serverId: "srv-a",
+              prevRow: resumePrevRow,
+            }),
+          ],
+        }),
+      );
+      expect(manual.nodes).toEqual(quota.nodes);
+      expect(manual.nodes).toHaveLength(0);
+    });
+
+    it("does not withhold unrelated nodes for a suspend record", () => {
+      // A suspend is a removal: the serving queries already drop the suspended
+      // server's nodes, while this record only bumps the revision seq.
+      const unrelated = makeResolved(makeNode("n2", "srv-b"));
+      const result = applyPublishGate(
+        makeInput({
+          nodes: [unrelated],
+          pending: [
+            pending({
+              kind: "server",
+              subjectId: "srv-a",
+              serverId: "srv-a",
+              prevRow: {
+                enabled: true,
+                trafficTransition: "suspended",
+                trafficTransitionAt: "2026-12-05T12:00:00.000Z",
+                trafficTransitionReason: "quota_exhausted",
+              } satisfies ServerChangePrevRow,
+            }),
+          ],
+        }),
+      );
+      expect(result.nodes).toEqual([unrelated]);
+    });
+  });
+
   it("ignores certificate changes (no client-facing difference)", () => {
     const node = makeResolved(makeNode("n1", "srv-a"));
     const result = applyPublishGate(
@@ -482,6 +570,64 @@ describe("applyPublishGate", () => {
               kind: "port_forward",
               subjectId: "forward-1",
               serverId: "srv-transit",
+            }),
+          ],
+        }),
+      );
+      expect(result.nodes).toHaveLength(0);
+    });
+
+    it("withholds a resumed exit's relay until both linked changes apply", () => {
+      const relay = makeRelay();
+      const prevRow = {
+        enabled: false,
+        trafficTransition: "resumed",
+        trafficTransitionAt: "2026-12-05T12:00:00.000Z",
+        trafficTransitionReason: "quota_exhausted",
+      } satisfies ServerChangePrevRow;
+      const gated = applyPublishGate(
+        makeInput({
+          nodes: [relay],
+          pending: [
+            pending({
+              kind: "server",
+              subjectId: "srv-exit",
+              serverId: "srv-exit",
+              prevRow,
+            }),
+            pending({
+              kind: "server",
+              subjectId: "srv-exit",
+              serverId: "srv-transit",
+              prevRow,
+            }),
+          ],
+        }),
+      );
+      expect(gated.nodes).toHaveLength(0);
+
+      const applied = applyPublishGate(makeInput({ nodes: [relay] }));
+      expect(applied.nodes).toHaveLength(1);
+    });
+
+    it("hides a suspended exit's relay immediately", () => {
+      // The exit node disappears from the serving query on suspension; the
+      // gate must not resurrect a relay if the transit side is still there.
+      const relay = makeRelay();
+      const result = applyPublishGate(
+        makeInput({
+          nodes: [relay],
+          pending: [
+            pending({
+              kind: "server",
+              subjectId: "srv-exit",
+              serverId: "srv-exit",
+              prevRow: {
+                enabled: true,
+                trafficTransition: "suspended",
+                trafficTransitionAt: "2026-12-05T12:00:00.000Z",
+                trafficTransitionReason: "quota_exhausted",
+              } satisfies ServerChangePrevRow,
             }),
           ],
         }),
