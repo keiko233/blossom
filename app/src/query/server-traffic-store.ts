@@ -1,0 +1,247 @@
+import {
+  isPeriodElapsed,
+  resolvePeriod,
+  type ResetConfig,
+} from "@blossom/domain/server-traffic";
+import { and, asc, eq, isNotNull, lte, type SQL, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+
+import { type Database, db } from "@/db";
+import { serverTrafficQuota } from "@/db/server-traffic-schema";
+
+/*
+ * Server-only storage for per-server host traffic quota periods. Imported by
+ * the maintenance route, never by browser code.
+ */
+
+type DbHandle = Database;
+
+/**
+ * Runs one raw statement and returns its rows. The two drivers share the
+ * `rows` result shape, but their typed `execute` overloads do not unify.
+ */
+async function executeRows<T>(database: DbHandle, query: SQL): Promise<T[]> {
+  const executor = database as unknown as {
+    execute: (statement: SQL) => Promise<{ rows: unknown[] }>;
+  };
+  const result = await executor.execute(query);
+  return result.rows as T[];
+}
+
+/** Outcome of one guarded period rollover attempt. */
+export interface RollResult {
+  status: "not_due" | "rolled" | "missing" | "conflict";
+  resumed: boolean;
+}
+
+/** Bounded scheduler sweep outcome. `resumedServerIds` feeds the PR 3 gate. */
+export interface ServerTrafficSweepResult {
+  scanned: number;
+  rolled: number;
+  resumedServerIds: string[];
+  errors: number;
+}
+
+/**
+ * Archives and resets one server's quota period when its stored end has
+ * elapsed. The guarded data-modifying CTE is the entire rollover, so it is
+ * atomic on both `node-postgres` and `neon-http`; a concurrent roller that
+ * loses the guard archives and resets nothing.
+ */
+export async function rollServerTrafficPeriodIfDue(
+  serverId: string,
+  now: Date,
+  database: DbHandle = db,
+): Promise<RollResult> {
+  const [observed] = await database
+    .select({
+      resetPeriod: serverTrafficQuota.resetPeriod,
+      resetDay: serverTrafficQuota.resetDay,
+      resetTimezone: serverTrafficQuota.resetTimezone,
+      currentPeriodStart: serverTrafficQuota.currentPeriodStart,
+      currentPeriodEnd: serverTrafficQuota.currentPeriodEnd,
+    })
+    .from(serverTrafficQuota)
+    .where(eq(serverTrafficQuota.serverId, serverId));
+
+  if (!observed) return { status: "missing", resumed: false };
+  if (!isPeriodElapsed(observed.currentPeriodEnd, now)) {
+    return { status: "not_due", resumed: false };
+  }
+
+  const config: ResetConfig = {
+    resetPeriod: observed.resetPeriod,
+    resetDay: observed.resetDay,
+    resetTimezone: observed.resetTimezone,
+  };
+  // Resolving at `now` jumps an offline agent straight to the period that
+  // contains it; only the single stored period is archived, never empty ones.
+  const next = resolvePeriod(config, now, observed.currentPeriodStart);
+  if (next.end === null) return { status: "not_due", resumed: false };
+
+  const observedStart = observed.currentPeriodStart.toISOString();
+  const nextStart = next.start.toISOString();
+  const nextEnd = next.end.toISOString();
+  const nowIso = now.toISOString();
+  const cycleId = randomUUID();
+
+  // `billed_bytes` mirrors `effectiveUsedBytes`: bill by mode, apply the
+  // multiplier and round, add the signed adjustment, then floor at zero.
+  const rows = await executeRows<{ rolled: number; resumed: boolean }>(
+    database,
+    sql`
+      WITH due AS (
+        SELECT
+          q.server_id,
+          q.current_period_start,
+          q.current_period_end,
+          q.quota_bytes,
+          q.billing_mode,
+          q.multiplier,
+          q.period_rx_bytes,
+          q.period_tx_bytes,
+          q.adjustment_bytes,
+          q.auto_resume_on_reset,
+          q.suspend_reason,
+          GREATEST(
+            0,
+            ROUND(
+              (CASE q.billing_mode
+                WHEN 'outbound' THEN q.period_tx_bytes
+                WHEN 'inbound' THEN q.period_rx_bytes
+                WHEN 'max_direction' THEN
+                  GREATEST(q.period_rx_bytes, q.period_tx_bytes)
+                ELSE q.period_rx_bytes + q.period_tx_bytes
+              END)::numeric * q.multiplier::numeric
+            )::bigint + q.adjustment_bytes
+          ) AS billed_bytes
+        FROM server_traffic_quota q
+        WHERE q.server_id = ${serverId}::text
+          AND q.current_period_start = ${observedStart}::timestamp
+          AND q.current_period_end IS NOT NULL
+          AND q.current_period_end <= ${nowIso}::timestamp
+        FOR UPDATE
+      ),
+      archived AS (
+        INSERT INTO server_traffic_cycle (
+          id, server_id, period_start, period_end, rx_bytes, tx_bytes,
+          adjustment_bytes, billed_bytes, quota_bytes, billing_mode,
+          multiplier, exhausted, close_reason
+        )
+        SELECT
+          ${cycleId}::text,
+          due.server_id,
+          due.current_period_start,
+          due.current_period_end,
+          due.period_rx_bytes,
+          due.period_tx_bytes,
+          due.adjustment_bytes,
+          due.billed_bytes,
+          due.quota_bytes,
+          due.billing_mode,
+          due.multiplier,
+          due.billed_bytes >= due.quota_bytes,
+          'rollover'
+        FROM due
+        ON CONFLICT (server_id, period_start) DO NOTHING
+        RETURNING 1
+      ),
+      updated AS (
+        UPDATE server_traffic_quota q
+        SET
+          current_period_start = ${nextStart}::timestamp,
+          current_period_end = ${nextEnd}::timestamp,
+          period_rx_bytes = 0,
+          period_tx_bytes = 0,
+          adjustment_bytes = 0,
+          bypass_until_period_end = false,
+          last_alert_threshold = null,
+          suspended_at = CASE
+            WHEN q.suspend_reason = 'quota_exhausted'
+              AND q.auto_resume_on_reset
+            THEN null
+            ELSE q.suspended_at
+          END,
+          suspend_reason = CASE
+            WHEN q.suspend_reason = 'quota_exhausted'
+              AND q.auto_resume_on_reset
+            THEN null
+            ELSE q.suspend_reason
+          END,
+          updated_at = ${nowIso}::timestamp
+        FROM due
+        WHERE q.server_id = due.server_id
+        RETURNING (
+          due.suspend_reason = 'quota_exhausted'
+          AND due.auto_resume_on_reset
+        ) AS resumed
+      )
+      SELECT
+        (SELECT count(*)::int FROM updated) AS rolled,
+        COALESCE((SELECT bool_or(resumed) FROM updated), false) AS resumed
+    `,
+  );
+
+  const outcome = rows[0];
+  if (!outcome || Number(outcome.rolled) === 0) {
+    return { status: "conflict", resumed: false };
+  }
+  return { status: "rolled", resumed: Boolean(outcome.resumed) };
+}
+
+/**
+ * Rolls up to `limit` elapsed quota periods, oldest end first, one server at
+ * a time. A failure on one server is logged and counted without aborting the
+ * sweep. Post-resume publish-gate and push work belongs to PR 3.
+ */
+export async function sweepServerTrafficPeriods(
+  options: { limit: number; now: Date },
+  database: DbHandle = db,
+): Promise<ServerTrafficSweepResult> {
+  const due = await database
+    .select({ serverId: serverTrafficQuota.serverId })
+    .from(serverTrafficQuota)
+    .where(
+      and(
+        isNotNull(serverTrafficQuota.currentPeriodEnd),
+        lte(serverTrafficQuota.currentPeriodEnd, options.now),
+      ),
+    )
+    .orderBy(asc(serverTrafficQuota.currentPeriodEnd))
+    .limit(options.limit);
+
+  const result: ServerTrafficSweepResult = {
+    scanned: due.length,
+    rolled: 0,
+    resumedServerIds: [],
+    errors: 0,
+  };
+
+  for (const { serverId } of due) {
+    try {
+      const outcome = await rollServerTrafficPeriodIfDue(
+        serverId,
+        options.now,
+        database,
+      );
+      if (outcome.status === "rolled") {
+        result.rolled += 1;
+        if (outcome.resumed) result.resumedServerIds.push(serverId);
+      }
+    } catch (error) {
+      result.errors += 1;
+      // The server id and bounded error message only: no query, stack,
+      // credential, or traffic payload.
+      console.error(
+        `[server-traffic] rollover failed for ${serverId}: ${
+          error instanceof Error ? error.message : "unknown error"
+        }`,
+      );
+    }
+  }
+
+  // PR 3 hooks the post-resume publish gate and WS notification for
+  // `resumedServerIds` here, after this sweep has committed.
+
+  return result;
+}

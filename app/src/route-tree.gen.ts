@@ -38,6 +38,7 @@ import { Route as ApiMaintenanceCertificatesRouteImport } from './routes/api/mai
 import { Route as ApiMaintenanceManagedRolloutsRouteImport } from './routes/api/maintenance/managed-rollouts'
 import { Route as ApiMaintenanceMigrateRouteImport } from './routes/api/maintenance/migrate'
 import { Route as ApiMaintenanceServerMetricsRouteImport } from './routes/api/maintenance/server-metrics'
+import { Route as ApiMaintenanceServerTrafficRouteImport } from './routes/api/maintenance/server-traffic'
 import { Route as ApiRpcSplatRouteImport } from './routes/api/rpc/$'
 import { Route as ApiSubTokenRouteImport } from './routes/api/sub/$token'
 import { Route as adminAdminAccessIndexRouteImport } from './routes/(admin)/admin/access/index'
@@ -271,6 +272,12 @@ const ApiMaintenanceServerMetricsRoute =
   ApiMaintenanceServerMetricsRouteImport.update({
     id: '/api/maintenance/server-metrics',
     path: '/api/maintenance/server-metrics',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiMaintenanceServerTrafficRoute =
+  ApiMaintenanceServerTrafficRouteImport.update({
+    id: '/api/maintenance/server-traffic',
+    path: '/api/maintenance/server-traffic',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiRpcSplatRoute = ApiRpcSplatRouteImport.update({
@@ -735,6 +742,7 @@ export interface FileRoutesByFullPath {
   '/api/maintenance/managed-rollouts': typeof ApiMaintenanceManagedRolloutsRoute
   '/api/maintenance/migrate': typeof ApiMaintenanceMigrateRoute
   '/api/maintenance/server-metrics': typeof ApiMaintenanceServerMetricsRoute
+  '/api/maintenance/server-traffic': typeof ApiMaintenanceServerTrafficRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
   '/api/sub/$token': typeof ApiSubTokenRoute
   '/admin/': typeof adminAdminIndexRoute
@@ -834,6 +842,7 @@ export interface FileRoutesByTo {
   '/api/maintenance/managed-rollouts': typeof ApiMaintenanceManagedRolloutsRoute
   '/api/maintenance/migrate': typeof ApiMaintenanceMigrateRoute
   '/api/maintenance/server-metrics': typeof ApiMaintenanceServerMetricsRoute
+  '/api/maintenance/server-traffic': typeof ApiMaintenanceServerTrafficRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
   '/api/sub/$token': typeof ApiSubTokenRoute
   '/admin': typeof adminAdminIndexRoute
@@ -933,6 +942,7 @@ export interface FileRoutesById {
   '/api/maintenance/managed-rollouts': typeof ApiMaintenanceManagedRolloutsRoute
   '/api/maintenance/migrate': typeof ApiMaintenanceMigrateRoute
   '/api/maintenance/server-metrics': typeof ApiMaintenanceServerMetricsRoute
+  '/api/maintenance/server-traffic': typeof ApiMaintenanceServerTrafficRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
   '/api/sub/$token': typeof ApiSubTokenRoute
   '/(admin)/admin/': typeof adminAdminIndexRoute
@@ -1040,6 +1050,7 @@ export interface FileRouteTypes {
     | '/api/maintenance/managed-rollouts'
     | '/api/maintenance/migrate'
     | '/api/maintenance/server-metrics'
+    | '/api/maintenance/server-traffic'
     | '/api/rpc/$'
     | '/api/sub/$token'
     | '/admin/'
@@ -1139,6 +1150,7 @@ export interface FileRouteTypes {
     | '/api/maintenance/managed-rollouts'
     | '/api/maintenance/migrate'
     | '/api/maintenance/server-metrics'
+    | '/api/maintenance/server-traffic'
     | '/api/rpc/$'
     | '/api/sub/$token'
     | '/admin'
@@ -1237,6 +1249,7 @@ export interface FileRouteTypes {
     | '/api/maintenance/managed-rollouts'
     | '/api/maintenance/migrate'
     | '/api/maintenance/server-metrics'
+    | '/api/maintenance/server-traffic'
     | '/api/rpc/$'
     | '/api/sub/$token'
     | '/(admin)/admin/'
@@ -1334,6 +1347,7 @@ export interface RootRouteChildren {
   ApiMaintenanceManagedRolloutsRoute: typeof ApiMaintenanceManagedRolloutsRoute
   ApiMaintenanceMigrateRoute: typeof ApiMaintenanceMigrateRoute
   ApiMaintenanceServerMetricsRoute: typeof ApiMaintenanceServerMetricsRoute
+  ApiMaintenanceServerTrafficRoute: typeof ApiMaintenanceServerTrafficRoute
   ApiRpcSplatRoute: typeof ApiRpcSplatRoute
   ApiSubTokenRoute: typeof ApiSubTokenRoute
   ApiAgentEnrollmentRedeemRoute: typeof ApiAgentEnrollmentRedeemRoute
@@ -1575,6 +1589,13 @@ declare module '@tanstack/react-router' {
       path: '/api/maintenance/server-metrics'
       fullPath: '/api/maintenance/server-metrics'
       preLoaderRoute: typeof ApiMaintenanceServerMetricsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/maintenance/server-traffic': {
+      id: '/api/maintenance/server-traffic'
+      path: '/api/maintenance/server-traffic'
+      fullPath: '/api/maintenance/server-traffic'
+      preLoaderRoute: typeof ApiMaintenanceServerTrafficRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/rpc/$': {
@@ -2524,6 +2545,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMaintenanceManagedRolloutsRoute: ApiMaintenanceManagedRolloutsRoute,
   ApiMaintenanceMigrateRoute: ApiMaintenanceMigrateRoute,
   ApiMaintenanceServerMetricsRoute: ApiMaintenanceServerMetricsRoute,
+  ApiMaintenanceServerTrafficRoute: ApiMaintenanceServerTrafficRoute,
   ApiRpcSplatRoute: ApiRpcSplatRoute,
   ApiSubTokenRoute: ApiSubTokenRoute,
   ApiAgentEnrollmentRedeemRoute: ApiAgentEnrollmentRedeemRoute,

@@ -8,6 +8,7 @@ export { AgentSessionDO } from "@/durable-objects/agent-session";
 const MAINTENANCE_PATHS = [
   "/api/maintenance/server-metrics",
   "/api/maintenance/managed-rollouts",
+  "/api/maintenance/server-traffic",
   "/api/maintenance/certificates",
 ] as const;
 
