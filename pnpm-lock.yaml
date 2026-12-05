@@ -416,7 +416,7 @@ importers:
         version: 10.6.0
       '@iconify/json':
         specifier: ^2.2.549
-        version: 2.2.563
+        version: 2.2.566
       '@inlang/paraglide-js':
         specifier: ^3.0.0
         version: 3.2.2(typescript@7.0.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -1227,8 +1227,8 @@ packages:
     peerDependencies:
       hono: ^4 || ^5.0.0-0
 
-  '@iconify/json@2.2.563':
-    resolution: {integrity: sha512-kWI3J+eizpkjJV4U97KrTNe5IEfadSwPATyR/ktfT9db7WhSvsUNMc1+mkX0MkjcVuYHTCmuUwx7BwuJxjmADQ==}
+  '@iconify/json@2.2.566':
+    resolution: {integrity: sha512-GKQdrhysx+zWEbK4Q4Ch0waeO26PU/YPPhwt3qnyuWXks7OXwXg5/eo8eNCRWmGtJ5P6mXuB7qJaDn9vvNfFDw==}
 
   '@iconify/types@2.0.0':
     resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
@@ -6434,7 +6434,7 @@ snapshots:
     dependencies:
       hono: 4.13.14
 
-  '@iconify/json@2.2.563':
+  '@iconify/json@2.2.566':
     dependencies:
       '@iconify/types': 2.0.0
       pathe: 2.0.3
