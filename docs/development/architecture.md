@@ -149,11 +149,14 @@ retention. A scheduler can call `GET` or `POST
 $MAINTENANCE_TOKEN`; batch size and batch count are clamped. The same token
 authenticates `GET` or `POST /api/maintenance/managed-rollouts`, which runs a
 bounded managed-rollout sweep (limit clamped to 50) and delivers its
-post-commit follow-ups; it is a no-op while managed activation is disabled. No
-platform scheduler is configured in this repository: Node deployments need an
-external systemd timer, CronJob or equivalent; Vercel Cron can call either route
-with its secret; Cloudflare needs an operator-added Cron Trigger or external
-scheduler.
+post-commit follow-ups; it is a no-op while managed activation is disabled.
+The same token authenticates `GET` or `POST /api/maintenance/server-traffic`,
+which rolls elapsed quota periods, archives one cycle row per stored period,
+resets live counters and clears only automatic quota suspensions; its limit is
+clamped to 200. No platform scheduler is configured in this repository: Node
+deployments need an external systemd timer, CronJob or equivalent; Vercel Cron
+can call any of these routes with its secret; Cloudflare needs an
+operator-added Cron Trigger or external scheduler.
 
 ## Runtimes and deploy targets
 
