@@ -41,7 +41,7 @@ openapiv3 = "2.2"
 portable-pty = "0.9.0"
 prettyplease = "0.3.0"
 processkit = "3.3.4"
-progenitor = "0.16.0"
+progenitor = "0.17.0"
 progenitor-client = "0.17.0"
 prost = "0.14"
 rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "pem", "ring", "zeroize"] }
