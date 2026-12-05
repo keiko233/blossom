@@ -141,6 +141,17 @@ byte-for-byte unchanged.
 - **Absence of `traffic.ack` proves nothing.** A report that was replaced before its write does not commit. But a write can commit and its acknowledgement can be lost, on a dropped socket or a replaced session, so the agent cannot tell from a missing ack whether the rows exist. Keep the report on disk and resend the **same** `reportId` and payload on the next session until a `traffic.ack` arrives. The ledger deduplicates the replay and answers `duplicate` with the original counts.
 - Keep the report queue on disk until its `traffic.ack` arrives. Traffic collection must not wait on the socket.
 
+### Host traffic
+
+- `host_traffic.report` `{reportId, bootId, windowStartedAt, windowEndedAt, interfaces}` is sent only by an agent that advertises `host-traffic-v1` (Linux only). `reportId` matches `[A-Za-z0-9._-]{8,128}`, `bootId` is the trimmed kernel boot id (1–128 characters), `windowEndedAt` must not precede `windowStartedAt`, and `interfaces` is at most 64 entries with unique names of 1–15 characters matching `[A-Za-z0-9._:@-]+`.
+- `host_traffic.ack` `{reportId, result, error?}` is sent only after the durable write commits.
+  - `applied`: recorded now. A server without a quota row also answers `applied` and discards the data.
+  - `duplicate`: recorded earlier. Treat it as success.
+  - `conflict`: the same `reportId` was already used with different content. The report was not applied. Drop the batch and log the error.
+- `rxBytes`/`txBytes` are non-negative safe-integer **deltas** since the previous sealed report, not raw kernel counters. A first-seen interface, a counter reset and a changed `bootId` rebaseline rather than subtract across boots.
+- `isDefaultPhysical` is the agent's classification. The control plane bills `interfaceMode = auto` entries with `isDefaultPhysical = true` and `interfaceMode = explicit` entries whose `name` is in `monitoredInterfaces`; the agent reports every non-noise interface and never applies the quota policy.
+- **Absence of `host_traffic.ack` proves nothing.** Keep every sealed report on disk and resend the **same** `reportId` and payload byte-for-byte on the next session until an ack arrives; the ledger deduplicates the replay and answers `duplicate`.
+
 ## Operations
 
 The admin update, certificate, and terminal surfaces use the same typed payloads as v1, carried in v2 envelopes. The control plane only sends these to the current session, and each agent-to-control write is fenced or bound to that session.

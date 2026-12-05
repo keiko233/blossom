@@ -2,9 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
+  AGENT_WS_V2_HOST_TRAFFIC_CAPABILITY,
   AGENT_WS_V2_LIMITS,
   AGENT_WS_V2_SUBPROTOCOL,
   agentWsV2ConfigAckPayloadSchema,
+  agentWsV2HostTrafficAckPayloadSchema,
+  agentWsV2HostTrafficReportPayloadSchema,
   agentWsV2HelloPayloadSchema,
   agentWsV2SnapshotBeginPayloadSchema,
   agentWsV2TrafficReportPayloadSchema,
@@ -214,6 +217,195 @@ describe("agent WebSocket v2 payloads", () => {
         chunkCount: 129,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("host traffic v2 frames", () => {
+  const REPORT = {
+    reportId: "ht-20261205T100000Z-000001",
+    bootId: "6f1c8f9e-2a44-4a3f-9a1c-2f6d3b0b6a11",
+    windowStartedAt: "2026-12-05T10:00:00.000Z",
+    windowEndedAt: "2026-12-05T10:01:00.000Z",
+    interfaces: [
+      { name: "eth0", rxBytes: 12345, txBytes: 6789, isDefaultPhysical: true },
+      { name: "eth1", rxBytes: 0, txBytes: 0, isDefaultPhysical: false },
+    ],
+  };
+
+  function interfaces(count: number) {
+    return Array.from({ length: count }, (_, index) => ({
+      name: `eth${index}`,
+      rxBytes: 0,
+      txBytes: 0,
+      isDefaultPhysical: false,
+    }));
+  }
+
+  it("advertises the host-traffic-v1 capability", () => {
+    expect(AGENT_WS_V2_HOST_TRAFFIC_CAPABILITY).toBe("host-traffic-v1");
+  });
+
+  it("accepts at most 64 interfaces and requires unique names", () => {
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse({
+        ...REPORT,
+        interfaces: interfaces(64),
+      }).success,
+    ).toBe(true);
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse({
+        ...REPORT,
+        interfaces: interfaces(65),
+      }).success,
+    ).toBe(false);
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse({
+        ...REPORT,
+        interfaces: [REPORT.interfaces[0], REPORT.interfaces[0]],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("bounds report and boot ids at 128 characters", () => {
+    const reportId = "a".repeat(128);
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse({
+        ...REPORT,
+        reportId,
+      }).success,
+    ).toBe(true);
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse({
+        ...REPORT,
+        reportId: `${reportId}a`,
+      }).success,
+    ).toBe(false);
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse({
+        ...REPORT,
+        bootId: "b".repeat(128),
+      }).success,
+    ).toBe(true);
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse({
+        ...REPORT,
+        bootId: "b".repeat(129),
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts safe-integer bytes and rejects larger or fractional values", () => {
+    const withBytes = (rxBytes: number, txBytes: number) => ({
+      ...REPORT,
+      interfaces: [{ name: "eth0", rxBytes, txBytes, isDefaultPhysical: true }],
+    });
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse(
+        withBytes(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER),
+      ).success,
+    ).toBe(true);
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse(
+        withBytes(Number.MAX_SAFE_INTEGER + 1, 0),
+      ).success,
+    ).toBe(false);
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse(withBytes(1.5, 0))
+        .success,
+    ).toBe(false);
+  });
+
+  it("requires the window to end at or after it starts", () => {
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse({
+        ...REPORT,
+        windowEndedAt: REPORT.windowStartedAt,
+      }).success,
+    ).toBe(true);
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse({
+        ...REPORT,
+        windowEndedAt: "2026-12-05T09:59:59.999Z",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("bounds interface names", () => {
+    const withName = (name: string) => ({
+      ...REPORT,
+      interfaces: [{ name, rxBytes: 0, txBytes: 0, isDefaultPhysical: true }],
+    });
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse(
+        withName("abcdefghijklmno"),
+      ).success,
+    ).toBe(true);
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse(
+        withName("abcdefghijklmnop"),
+      ).success,
+    ).toBe(false);
+    expect(
+      agentWsV2HostTrafficReportPayloadSchema.safeParse(withName("eth 0"))
+        .success,
+    ).toBe(false);
+  });
+
+  it("validates ack results and the optional error bound", () => {
+    for (const result of ["applied", "duplicate", "conflict"] as const) {
+      expect(
+        agentWsV2HostTrafficAckPayloadSchema.safeParse({
+          reportId: REPORT.reportId,
+          result,
+        }).success,
+      ).toBe(true);
+    }
+    expect(
+      agentWsV2HostTrafficAckPayloadSchema.safeParse({
+        reportId: REPORT.reportId,
+        result: "failed",
+      }).success,
+    ).toBe(false);
+    expect(
+      agentWsV2HostTrafficAckPayloadSchema.safeParse({
+        reportId: REPORT.reportId,
+        result: "conflict",
+        error: "x".repeat(1024),
+      }).success,
+    ).toBe(true);
+    expect(
+      agentWsV2HostTrafficAckPayloadSchema.safeParse({
+        reportId: REPORT.reportId,
+        result: "conflict",
+        error: "x".repeat(1025),
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects a host_traffic.ack sent by the agent", () => {
+    const text = encodeAgentWsV2Frame(
+      createAgentWsV2Frame(
+        "host_traffic.ack",
+        { reportId: REPORT.reportId, result: "applied" },
+        { ts: TS },
+      ),
+    );
+    expect(parseAgentWsV2Frame(text, "agent")).toEqual({
+      ok: false,
+      code: "invalid-direction",
+      type: "host_traffic.ack",
+    });
+  });
+
+  it("rejects a host_traffic.report sent by the control plane", () => {
+    const text = encodeAgentWsV2Frame(
+      createAgentWsV2Frame("host_traffic.report", REPORT, { ts: TS }),
+    );
+    expect(parseAgentWsV2Frame(text, "control-plane")).toEqual({
+      ok: false,
+      code: "invalid-direction",
+      type: "host_traffic.report",
+    });
   });
 });
 

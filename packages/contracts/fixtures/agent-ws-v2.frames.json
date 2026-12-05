@@ -146,6 +146,53 @@
       }
     },
     {
+      "name": "agent host traffic report with two interfaces",
+      "sender": "agent",
+      "expect": "ok",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.report",
+        "ts": "2026-12-05T10:01:00.000Z",
+        "payload": {
+          "reportId": "ht-20261205T100000Z-000001",
+          "bootId": "6f1c8f9e-2a44-4a3f-9a1c-2f6d3b0b6a11",
+          "windowStartedAt": "2026-12-05T10:00:00.000Z",
+          "windowEndedAt": "2026-12-05T10:01:00.000Z",
+          "interfaces": [
+            {
+              "name": "eth0",
+              "rxBytes": 12345,
+              "txBytes": 6789,
+              "isDefaultPhysical": true
+            },
+            {
+              "name": "eth1",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "agent host traffic report with no interfaces",
+      "sender": "agent",
+      "expect": "ok",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.report",
+        "ts": "2026-12-05T10:02:00.000Z",
+        "payload": {
+          "reportId": "ht-20261205T100100Z-000002",
+          "bootId": "6f1c8f9e-2a44-4a3f-9a1c-2f6d3b0b6a11",
+          "windowStartedAt": "2026-12-05T10:01:00.000Z",
+          "windowEndedAt": "2026-12-05T10:02:00.000Z",
+          "interfaces": []
+        }
+      }
+    },
+    {
       "name": "control telemetry subscription for a coalesced live stream",
       "sender": "control-plane",
       "expect": "ok",
@@ -521,6 +568,49 @@
       }
     },
     {
+      "name": "control host traffic.ack applied",
+      "sender": "control-plane",
+      "expect": "ok",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.ack",
+        "ts": "2026-12-05T10:01:00.500Z",
+        "payload": {
+          "reportId": "ht-20261205T100000Z-000001",
+          "result": "applied"
+        }
+      }
+    },
+    {
+      "name": "control host traffic.ack duplicate",
+      "sender": "control-plane",
+      "expect": "ok",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.ack",
+        "ts": "2026-12-05T10:01:00.600Z",
+        "payload": {
+          "reportId": "ht-20261205T100000Z-000001",
+          "result": "duplicate"
+        }
+      }
+    },
+    {
+      "name": "control host traffic.ack conflict with an error",
+      "sender": "control-plane",
+      "expect": "ok",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.ack",
+        "ts": "2026-12-05T10:01:00.700Z",
+        "payload": {
+          "reportId": "ht-20261205T100000Z-000001",
+          "result": "conflict",
+          "error": "host traffic report id was already used with different content"
+        }
+      }
+    },
+    {
       "name": "control error for a replaced session",
       "sender": "control-plane",
       "expect": "ok",
@@ -623,6 +713,533 @@
         "type": "traffic.report",
         "ts": "2026-11-19T00:01:00.000Z",
         "payload": { "entries": [] }
+      }
+    },
+    {
+      "name": "reject: host traffic report with negative bytes",
+      "sender": "agent",
+      "expect": "invalid-payload",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.report",
+        "ts": "2026-12-05T10:01:00.000Z",
+        "payload": {
+          "reportId": "ht-20261205T100000Z-000001",
+          "bootId": "6f1c8f9e-2a44-4a3f-9a1c-2f6d3b0b6a11",
+          "windowStartedAt": "2026-12-05T10:00:00.000Z",
+          "windowEndedAt": "2026-12-05T10:01:00.000Z",
+          "interfaces": [
+            {
+              "name": "eth0",
+              "rxBytes": -1,
+              "txBytes": 0,
+              "isDefaultPhysical": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject: host traffic report repeating an interface name",
+      "sender": "agent",
+      "expect": "invalid-payload",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.report",
+        "ts": "2026-12-05T10:01:00.000Z",
+        "payload": {
+          "reportId": "ht-20261205T100000Z-000001",
+          "bootId": "6f1c8f9e-2a44-4a3f-9a1c-2f6d3b0b6a11",
+          "windowStartedAt": "2026-12-05T10:00:00.000Z",
+          "windowEndedAt": "2026-12-05T10:01:00.000Z",
+          "interfaces": [
+            {
+              "name": "eth0",
+              "rxBytes": 1,
+              "txBytes": 2,
+              "isDefaultPhysical": true
+            },
+            {
+              "name": "eth0",
+              "rxBytes": 3,
+              "txBytes": 4,
+              "isDefaultPhysical": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject: host traffic report with 65 interfaces",
+      "sender": "agent",
+      "expect": "invalid-payload",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.report",
+        "ts": "2026-12-05T10:01:00.000Z",
+        "payload": {
+          "reportId": "ht-20261205T100000Z-000001",
+          "bootId": "6f1c8f9e-2a44-4a3f-9a1c-2f6d3b0b6a11",
+          "windowStartedAt": "2026-12-05T10:00:00.000Z",
+          "windowEndedAt": "2026-12-05T10:01:00.000Z",
+          "interfaces": [
+            {
+              "name": "eth0",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth1",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth2",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth3",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth4",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth5",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth6",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth7",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth8",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth9",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth10",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth11",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth12",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth13",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth14",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth15",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth16",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth17",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth18",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth19",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth20",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth21",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth22",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth23",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth24",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth25",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth26",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth27",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth28",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth29",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth30",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth31",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth32",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth33",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth34",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth35",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth36",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth37",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth38",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth39",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth40",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth41",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth42",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth43",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth44",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth45",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth46",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth47",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth48",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth49",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth50",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth51",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth52",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth53",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth54",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth55",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth56",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth57",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth58",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth59",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth60",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth61",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth62",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth63",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            },
+            {
+              "name": "eth64",
+              "rxBytes": 0,
+              "txBytes": 0,
+              "isDefaultPhysical": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject: host traffic report with a bad report id",
+      "sender": "agent",
+      "expect": "invalid-payload",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.report",
+        "ts": "2026-12-05T10:01:00.000Z",
+        "payload": {
+          "reportId": "bad report id",
+          "bootId": "6f1c8f9e-2a44-4a3f-9a1c-2f6d3b0b6a11",
+          "windowStartedAt": "2026-12-05T10:00:00.000Z",
+          "windowEndedAt": "2026-12-05T10:01:00.000Z",
+          "interfaces": []
+        }
+      }
+    },
+    {
+      "name": "reject: host traffic report whose window runs backwards",
+      "sender": "agent",
+      "expect": "invalid-payload",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.report",
+        "ts": "2026-12-05T10:01:00.000Z",
+        "payload": {
+          "reportId": "ht-20261205T100000Z-000001",
+          "bootId": "6f1c8f9e-2a44-4a3f-9a1c-2f6d3b0b6a11",
+          "windowStartedAt": "2026-12-05T10:01:00.000Z",
+          "windowEndedAt": "2026-12-05T10:00:00.000Z",
+          "interfaces": []
+        }
+      }
+    },
+    {
+      "name": "reject: host traffic ack sent by the agent",
+      "sender": "agent",
+      "expect": "invalid-direction",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.ack",
+        "ts": "2026-12-05T10:01:00.500Z",
+        "payload": {
+          "reportId": "ht-20261205T100000Z-000001",
+          "result": "applied"
+        }
+      }
+    },
+    {
+      "name": "reject: host traffic report sent by the control plane",
+      "sender": "control-plane",
+      "expect": "invalid-direction",
+      "frame": {
+        "v": 2,
+        "type": "host_traffic.report",
+        "ts": "2026-12-05T10:01:00.000Z",
+        "payload": {
+          "reportId": "ht-20261205T100000Z-000001",
+          "bootId": "6f1c8f9e-2a44-4a3f-9a1c-2f6d3b0b6a11",
+          "windowStartedAt": "2026-12-05T10:00:00.000Z",
+          "windowEndedAt": "2026-12-05T10:01:00.000Z",
+          "interfaces": []
+        }
       }
     },
     {
