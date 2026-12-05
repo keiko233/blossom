@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CheckCircle2Icon, RefreshCwIcon, ScrollTextIcon } from "lucide-react";
+import {
+  CheckCircle2Icon,
+  GaugeIcon,
+  RefreshCwIcon,
+  ScrollTextIcon,
+} from "lucide-react";
 
 import {
   PageContent,
@@ -28,11 +33,13 @@ import {
 } from "@/components/ui/card";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Meter, MeterIndicator, MeterTrack } from "@/components/ui/meter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusDot } from "@/components/ui/status-dot";
 import {
@@ -48,6 +55,16 @@ import {
   type ServerAttentionItem,
 } from "@/lib/admin-overview";
 import { formatBytes, formatDate } from "@/lib/format";
+import {
+  serverTrafficStateContent,
+  trafficMeterToneClass,
+  trafficPercentText,
+  trafficProjectionText,
+  trafficResetText,
+  trafficUsedSummary,
+} from "@/lib/server-traffic-display";
+import type { ServerTrafficSummaryDTO } from "@/lib/server-traffic-schema";
+import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
 import { ADMIN_AUDIT_QUERY_KEY, listAdminAudit } from "@/query/admin-audit";
 import {
@@ -122,6 +139,7 @@ function DashboardContent({
     servers,
     nodes,
     traffic,
+    trafficServers,
     attentionServers,
     expiringSubscriptions,
     nearQuotaSubscriptions,
@@ -129,7 +147,7 @@ function DashboardContent({
 
   return (
     <PageContent>
-      <StatStrip columns={5}>
+      <StatStrip columns={6}>
         <StatStripItem
           label={m.admin_overview_stat_users()}
           value={users.total}
@@ -175,10 +193,30 @@ function DashboardContent({
             bytes: formatBytes(traffic.last30dBytes),
           })}
         />
+        <StatStripItem
+          href="/admin/servers"
+          label={m.admin_overview_traffic_stat()}
+          value={servers.trafficAlerts}
+          detail={
+            servers.trafficAlerts > 0
+              ? m.admin_overview_traffic_stat_detail({
+                  count: servers.trafficQuotaTotal,
+                })
+              : servers.trafficQuotaTotal > 0
+                ? m.admin_overview_traffic_empty_all()
+                : m.admin_overview_traffic_stat_detail_none()
+          }
+          tone={servers.trafficAlerts > 0 ? "warning" : undefined}
+        />
       </StatStrip>
 
       <div className={dashboardGridClassName}>
         <div className="flex min-w-0 flex-col gap-6">
+          <TrafficAlertsSection
+            hasQuotas={servers.trafficQuotaTotal > 0}
+            items={trafficServers}
+            total={servers.trafficAlerts}
+          />
           <ServersAttentionSection
             hasServers={servers.total > 0}
             items={attentionServers}
@@ -209,9 +247,17 @@ function DashboardContent({
 function DashboardSkeleton() {
   return (
     <PageContent>
-      <StatStripSkeleton items={5} />
+      <StatStripSkeleton items={6} />
       <div className={dashboardGridClassName}>
         <div className="flex min-w-0 flex-col gap-6">
+          <Card className="min-w-0 overflow-hidden">
+            <CardHeader className="border-b py-4">
+              <Skeleton className="h-4 w-36" />
+            </CardHeader>
+            <CardPanel className="p-0">
+              <TableSkeleton columns={3} rows={3} />
+            </CardPanel>
+          </Card>
           <Card className="min-w-0 overflow-hidden">
             <CardHeader className="border-b py-4">
               <Skeleton className="h-4 w-40" />
@@ -424,6 +470,192 @@ function ServerHealth({ item }: { item: ServerAttentionItem }) {
         </Badge>
       ) : null}
     </div>
+  );
+}
+
+function TrafficAlertsSection({
+  hasQuotas,
+  items,
+  total,
+}: {
+  hasQuotas: boolean;
+  items: ServerTrafficSummaryDTO[];
+  total: number;
+}) {
+  return (
+    <Card className="min-w-0 overflow-hidden" render={<section />}>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="text-sm font-semibold">
+          {m.admin_overview_traffic_title()}
+        </CardTitle>
+        <CardAction className="self-center">
+          <Button
+            size="sm"
+            variant="ghost"
+            render={<Link to="/admin/servers" />}
+          >
+            {m.admin_overview_servers_view_all()}
+          </Button>
+        </CardAction>
+      </CardHeader>
+
+      {items.length === 0 ? (
+        <CardPanel className="py-8">
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                {hasQuotas ? <CheckCircle2Icon /> : <GaugeIcon />}
+              </EmptyMedia>
+              <EmptyTitle>
+                {hasQuotas
+                  ? m.admin_overview_traffic_empty_all()
+                  : m.admin_overview_traffic_empty_none_title()}
+              </EmptyTitle>
+              <EmptyDescription>
+                {hasQuotas
+                  ? m.admin_overview_traffic_empty_all_description()
+                  : m.admin_overview_traffic_empty_none_description()}
+              </EmptyDescription>
+            </EmptyHeader>
+            {hasQuotas ? null : (
+              <EmptyContent>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  render={<Link to="/admin/servers" />}
+                >
+                  {m.admin_overview_traffic_empty_action()}
+                </Button>
+              </EmptyContent>
+            )}
+          </Empty>
+        </CardPanel>
+      ) : (
+        <>
+          <CardPanel className="p-0">
+            <Table className="[&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{m.admin_page_dashboard_col_server()}</TableHead>
+                  <TableHead>{m.admin_page_dashboard_col_status()}</TableHead>
+                  <TableHead className="hidden md:table-cell">
+                    {m.admin_overview_traffic_col_usage()}
+                  </TableHead>
+                  <TableHead className="w-12">
+                    <span className="sr-only">
+                      {m.admin_page_dashboard_open()}
+                    </span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => (
+                  <TrafficAlertRow key={item.serverId} summary={item} />
+                ))}
+              </TableBody>
+            </Table>
+          </CardPanel>
+          <TruncationNote shown={items.length} total={total} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function TrafficAlertRow({ summary }: { summary: ServerTrafficSummaryDTO }) {
+  const content = serverTrafficStateContent[summary.state];
+  const projection = trafficProjectionText(summary);
+  return (
+    <TableRow>
+      <TableCell className="max-md:whitespace-normal">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Link
+            className="font-medium hover:underline"
+            params={{ serverId: summary.serverId }}
+            to="/admin/servers/$serverId/overview"
+          >
+            {summary.serverName}
+          </Link>
+          <span className="text-xs text-muted-foreground tabular-nums md:hidden">
+            {trafficPercentText(summary)}
+          </span>
+          <div className="flex w-32 flex-col gap-1 md:hidden">
+            <Meter
+              aria-label={m.admin_overview_traffic_meter_label({
+                server: summary.serverName,
+              })}
+              className="gap-0"
+              getAriaValueText={() => trafficPercentText(summary)}
+              max={100}
+              value={Math.min(100, Math.max(0, summary.usedPercent))}
+            >
+              <MeterTrack className="h-1 rounded-full">
+                <MeterIndicator
+                  className={cn(
+                    "transition-[width]",
+                    trafficMeterToneClass[content.tone],
+                  )}
+                />
+              </MeterTrack>
+            </Meter>
+            <span className="truncate text-xs text-muted-foreground tabular-nums">
+              {trafficResetText(summary)}
+            </span>
+          </div>
+          {projection ? (
+            <span className="text-xs text-warning-foreground">
+              {projection}
+            </span>
+          ) : null}
+        </div>
+      </TableCell>
+      <TableCell>
+        <Badge variant={content.badge}>
+          <StatusDot className="size-1.5" tone={content.tone} />
+          {content.label()}
+        </Badge>
+      </TableCell>
+      <TableCell className="hidden md:table-cell">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Meter
+            aria-label={m.admin_overview_traffic_meter_label({
+              server: summary.serverName,
+            })}
+            className="gap-0"
+            getAriaValueText={() => trafficPercentText(summary)}
+            max={100}
+            value={Math.min(100, Math.max(0, summary.usedPercent))}
+          >
+            <MeterTrack className="h-1 rounded-full">
+              <MeterIndicator
+                className={cn(
+                  "transition-[width]",
+                  trafficMeterToneClass[content.tone],
+                )}
+              />
+            </MeterTrack>
+          </Meter>
+          <span className="truncate text-xs text-muted-foreground tabular-nums">
+            {trafficUsedSummary(summary)}
+          </span>
+        </div>
+      </TableCell>
+      <TableCell className="text-end">
+        <Button
+          aria-label={m.admin_page_dashboard_open()}
+          size="icon-xs"
+          variant="ghost"
+          render={
+            <Link
+              params={{ serverId: summary.serverId }}
+              to="/admin/servers/$serverId/overview"
+            />
+          }
+        >
+          <span aria-hidden="true">→</span>
+        </Button>
+      </TableCell>
+    </TableRow>
   );
 }
 

@@ -206,7 +206,10 @@ export function ServerTabBar({
             </TooltipPopup>
           </Tooltip>
         ) : null}
-        <ServerStatusPill server={server} />
+        <ServerStatusPill
+          server={server}
+          trafficSuspended={item?.trafficSuspended}
+        />
         {item ? (
           <ServerActionsMenu server={item} />
         ) : (

@@ -2,45 +2,14 @@ import type React from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { StatusDot } from "@/components/ui/status-dot";
+import { serverWorkspaceStatus } from "@/lib/server-workspace";
 import {
-  serverWorkspaceStatus,
-  type ServerWorkspaceStatus,
-} from "@/lib/server-workspace";
+  serverWorkspaceStatusLabel,
+  serverWorkspaceStatusTone,
+} from "@/lib/server-workspace-status";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
 import type { ServerDTO } from "@/query/servers";
-
-const statusLabel: Record<ServerWorkspaceStatus, () => string> = {
-  online: m.admin_proxies_servers_status_online,
-  agent_offline: m.admin_proxies_servers_status_offline,
-  runtime_error: m.admin_proxies_servers_status_runtime_error,
-  config_error: m.admin_proxies_servers_status_config_error,
-  degraded: m.admin_proxies_servers_status_degraded,
-  unknown: m.admin_proxies_servers_status_unknown,
-  disabled: m.admin_proxies_servers_status_disabled,
-  awaiting_installation: m.admin_proxies_servers_status_awaiting_installation,
-};
-
-export const statusDotTone: Record<
-  ServerWorkspaceStatus,
-  "success" | "warning" | "danger" | "muted"
-> = {
-  online: "success",
-  degraded: "warning",
-  unknown: "warning",
-  agent_offline: "danger",
-  runtime_error: "danger",
-  config_error: "danger",
-  disabled: "muted",
-  awaiting_installation: "muted",
-};
-
-export function serverStatusContent(status: ServerWorkspaceStatus): {
-  label: () => string;
-  tone: "success" | "warning" | "danger" | "muted";
-} {
-  return { label: statusLabel[status], tone: statusDotTone[status] };
-}
 
 export function updateStateLabel(state: string): string | null {
   switch (state) {
@@ -74,8 +43,11 @@ export function ServerStatusBadge({
   const status = serverWorkspaceStatus(server);
   return (
     <Badge variant="outline" title={server.lastErrorMessage ?? undefined}>
-      <StatusDot className="size-1.5" tone={statusDotTone[status]} />
-      {statusLabel[status]()}
+      <StatusDot
+        className="size-1.5"
+        tone={serverWorkspaceStatusTone(status)}
+      />
+      {serverWorkspaceStatusLabel(status)()}
     </Badge>
   );
 }
@@ -87,12 +59,19 @@ export function ServerStatusBadge({
 export function ServerStatusPill({
   server,
   className,
+  trafficSuspended = false,
 }: {
   server: ServerDTO;
   className?: string;
+  /** From the list item; the detail DTO carries no quota state. */
+  trafficSuspended?: boolean;
 }): React.ReactElement {
-  const status = serverWorkspaceStatus(server);
-  const label = statusLabel[status]();
+  const status = serverWorkspaceStatus(
+    server,
+    Date.now(),
+    trafficSuspended ? "suspended_quota" : undefined,
+  );
+  const label = serverWorkspaceStatusLabel(status)();
   return (
     <span
       className={cn(
@@ -101,7 +80,7 @@ export function ServerStatusPill({
       )}
       title={server.lastErrorMessage ?? label}
     >
-      <StatusDot label={label} tone={statusDotTone[status]} />
+      <StatusDot label={label} tone={serverWorkspaceStatusTone(status)} />
       <span className="max-lg:sr-only">{label}</span>
     </span>
   );
