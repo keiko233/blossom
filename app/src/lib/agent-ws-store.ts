@@ -25,6 +25,7 @@ import {
   type AgentSessionCredential,
   type AgentWsV2SessionStart,
   cacheAgentDesiredRevision,
+  currentAgentCredentialSql,
   endAgentWsSession,
   isAgentWsSessionCurrent,
   loadCurrentAgentServer,
@@ -47,6 +48,7 @@ import {
   loadAgentLogPolicySnapshot,
   recordAgentLogPolicyAck,
 } from "@/query/log-policy";
+import { recordHostTraffic } from "@/query/server-host-traffic";
 import { recordServerMetricMinuteV2 } from "@/query/server-metric-store";
 
 import type { AgentWsStore } from "./agent-ws-session";
@@ -186,6 +188,31 @@ export function createAgentWsV2Store(
           return { status: "conflict", message: error.message };
         }
         throw error;
+      }
+    },
+    applyHostTraffic: async (serverId, sessionId, report) => {
+      const outcome = await recordHostTraffic(
+        {
+          serverId,
+          wsSessionId: sessionId,
+          credentialFence: currentAgentCredentialSql(),
+          report,
+          now: new Date(),
+        },
+        database,
+      );
+      switch (outcome.result) {
+        case "fenced":
+          return { status: "replaced" };
+        case "conflict":
+          return {
+            status: "conflict",
+            message: "host traffic report id was used with different content",
+          };
+        case "no_quota":
+          return { status: "applied" };
+        default:
+          return { status: outcome.result };
       }
     },
     loadLogPolicy: (serverId, sessionId) =>

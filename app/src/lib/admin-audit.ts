@@ -80,6 +80,8 @@ export const ADMIN_AUDIT_ACTIONS = [
   "server.log_policy_read",
   "server.log_policy_write",
   "server.log_policy_reset",
+  "server.traffic_threshold",
+  "server.traffic_suspend",
   "server.backup_token_enable",
   "server.backup_token_disable",
   "server.backup_token_reset",

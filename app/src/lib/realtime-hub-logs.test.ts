@@ -102,6 +102,7 @@ function fakeV2Store(): AgentWsV2HubStore {
       accepted: 0,
       dropped: 0,
     })),
+    applyHostTraffic: vi.fn(async () => ({ status: "applied" as const })),
     loadLogPolicy: vi.fn(async () => ({
       revision: 0,
       sources: [],

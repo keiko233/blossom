@@ -18,13 +18,16 @@ import {
 const ACTION_RE = /^[a-z]+\.[a-z]+(_[a-z]+)*$/;
 
 /**
- * Admin actions recorded by authenticated API routes instead of server
- * functions. The terminal session spans a WebSocket, so its open/close rows
- * are written directly by the PTY relay.
+ * Admin actions recorded by authenticated API routes or system writers
+ * instead of server functions. The terminal session spans a WebSocket, so its
+ * open/close rows are written directly by the PTY relay; quota alerts and
+ * automatic suspensions are written by host-traffic ingestion.
  */
 const ROUTE_AUDIT_ACTIONS: readonly string[] = [
   "server.pty_open",
   "server.pty_close",
+  "server.traffic_threshold",
+  "server.traffic_suspend",
   "server.ssh_pty_open",
   "server.ssh_pty_close",
   "server.ssh_sftp",
@@ -145,9 +148,10 @@ describe("every admin POST server function is audited and admin-gated", () => {
     expect([...seen].sort()).toEqual([...serverFunctionActions].sort());
   });
 
-  it("emits route-only audit actions from the terminal and log audit helpers", () => {
+  it("emits route-only audit actions from their writers", () => {
     const source = [
       "../query/pty-audit.ts",
+      "../query/server-host-traffic.ts",
       "../query/ssh-pty-audit.ts",
       "../query/ssh-sftp-audit.ts",
       "../query/log-audit.ts",

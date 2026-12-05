@@ -5,6 +5,7 @@ import {
   authorizeMaintenanceRequest,
   NO_STORE_HEADERS,
 } from "@/lib/maintenance-auth";
+import { pruneServerHostTrafficLedger } from "@/query/server-host-traffic";
 import {
   sweepServerTrafficPeriods,
   type ServerTrafficSweepResult,
@@ -12,6 +13,8 @@ import {
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
+const PRUNE_BATCH_SIZE = 1_000;
+const PRUNE_MAX_BATCHES = 2;
 
 function boundedLimit(value: string | null): number {
   const parsed = Number(value);
@@ -33,11 +36,17 @@ export interface ServerTrafficMaintenanceDependencies {
     limit: number;
     now: Date;
   }): Promise<ServerTrafficSweepResult>;
+  prune(options: {
+    now: Date;
+    batchSize: number;
+    maxBatches: number;
+  }): Promise<number>;
 }
 
 const defaultDependencies: ServerTrafficMaintenanceDependencies = {
   token: () => getServerEnv().MAINTENANCE_TOKEN,
   sweep: (options) => sweepServerTrafficPeriods(options),
+  prune: (options) => pruneServerHostTrafficLedger(options),
 };
 
 export async function handleServerTrafficMaintenance(
@@ -49,13 +58,31 @@ export async function handleServerTrafficMaintenance(
     return denied;
   }
   const limit = boundedLimit(new URL(request.url).searchParams.get("limit"));
-  const swept = await dependencies.sweep({ limit, now: new Date() });
+  const now = new Date();
+  const swept = await dependencies.sweep({ limit, now });
+  // Retention is housekeeping after the rollover sweep. It runs at most two
+  // bounded batches and its failure never fails the sweep response.
+  let pruned = 0;
+  try {
+    pruned = await dependencies.prune({
+      now,
+      batchSize: PRUNE_BATCH_SIZE,
+      maxBatches: PRUNE_MAX_BATCHES,
+    });
+  } catch (error) {
+    console.warn(
+      `[server-traffic] host traffic prune failed: ${
+        error instanceof Error ? error.message : "unknown error"
+      }`,
+    );
+  }
   return Response.json(
     {
       scanned: swept.scanned,
       rolled: swept.rolled,
       resumed: swept.resumedServerIds.length,
       errors: swept.errors,
+      pruned,
       limit,
     },
     { headers: NO_STORE_HEADERS },

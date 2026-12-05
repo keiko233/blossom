@@ -288,7 +288,13 @@ export async function startAgentWsSession(
  * expiry, so revocation, supersession, or expiry makes every fenced read and
  * write match nothing even while the socket is still open.
  */
-function currentAgentCredentialSql() {
+/**
+ * The credential half of the v2 session fence. Compose it with the exact
+ * `server.ws_session_id` and, for a write, a `FOR SHARE` lock on the server row
+ * so a session replacement or credential rotation either lands before the
+ * write or makes it match nothing.
+ */
+export function currentAgentCredentialSql() {
   return sql`(
     (
       (

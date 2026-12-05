@@ -18,6 +18,7 @@ function dependencies(
       resumedServerIds: ["srv-a", "srv-b"],
       errors: 0,
     })),
+    prune: vi.fn(async () => 12),
     ...overrides,
   };
 }
@@ -92,6 +93,7 @@ describe("server traffic maintenance", () => {
       rolled: 2,
       resumed: 2,
       errors: 0,
+      pruned: 12,
       limit: 200,
     });
     expect(JSON.stringify(payload)).not.toContain("srv-");
@@ -109,5 +111,37 @@ describe("server traffic maintenance", () => {
       limit: 50,
       now: expect.any(Date),
     });
+  });
+
+  it("prunes the bounded host traffic ledger after the sweep", async () => {
+    const deps = dependencies();
+    const response = await handleServerTrafficMaintenance(
+      request(`Bearer ${TOKEN}`),
+      deps,
+    );
+    expect(response.status).toBe(200);
+    expect(deps.prune).toHaveBeenCalledWith({
+      now: expect.any(Date),
+      batchSize: 1_000,
+      maxBatches: 2,
+    });
+  });
+
+  it("reports the sweep even when pruning fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const deps = dependencies({
+      prune: vi.fn(async () => {
+        throw new Error("ledger unavailable");
+      }),
+    });
+    const response = await handleServerTrafficMaintenance(
+      request(`Bearer ${TOKEN}`),
+      deps,
+    );
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload).toMatchObject({ scanned: 3, rolled: 2, pruned: 0 });
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });
