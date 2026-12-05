@@ -17,6 +17,7 @@ function makeNode(
     enabled?: boolean;
     serverName?: string;
     serverEnabled?: boolean;
+    trafficSuspended?: boolean;
     active?: boolean;
     lastSeenSecondsAgo?: number | null;
     configState?: string;
@@ -32,6 +33,7 @@ function makeNode(
       id: `server-${id}`,
       name: overrides.serverName ?? "alpha",
       enabled: overrides.serverEnabled ?? true,
+      trafficSuspended: overrides.trafficSuspended ?? false,
       lastSeenAt:
         overrides.lastSeenSecondsAgo === null
           ? null
@@ -53,6 +55,19 @@ describe("group entrance readiness", () => {
     expect(
       deriveEntranceStatus(makeNode("srv", { serverEnabled: false }), NOW),
     ).toMatchObject({ health: "server_disabled", readiness: "withheld" });
+  });
+
+  it("withholds a traffic-suspended server while keeping its agent health", () => {
+    expect(
+      deriveEntranceStatus(
+        makeNode("suspended", { trafficSuspended: true }),
+        NOW,
+      ),
+    ).toMatchObject({
+      health: "serving",
+      readiness: "withheld",
+      publication: "withheld",
+    });
   });
 
   it("only calls an applied node ready and never claims reachability", () => {

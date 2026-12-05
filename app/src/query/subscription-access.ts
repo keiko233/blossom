@@ -29,6 +29,7 @@ import {
 } from "@/lib/publish-gate";
 import { listPendingConfigChanges } from "@/query/config-change";
 import { listSubscriptionPortForwards } from "@/query/port-forward-store";
+import { serverNotTrafficSuspended } from "@/query/server-traffic-serving";
 
 /**
  * Minimal, never-secret-bearing summary of the server a node lives on. Only
@@ -111,8 +112,9 @@ export async function findSubscriptionByToken(token: string): Promise<{
  * Resolves the nodes a single subscription may access right now. The caller is
  * expected to have already validated the subscription status, expiration, ban
  * state, and traffic quota. This only filters the node/server side
- * (`node.enabled = true`, `server.enabled = true`, and the subscription's plan
- * groups) and resolves the per-node address fallback.
+ * (`node.enabled = true`, `server.enabled = true`, the server has no traffic
+ * suspension, and the subscription's plan groups) and resolves the per-node
+ * address fallback.
  */
 export async function getSubscriptionAccessibleNodes(
   subscriptionId: string,
@@ -142,6 +144,7 @@ export async function getSubscriptionAccessibleNodes(
         eq(subscription.id, subscriptionId),
         eq(node.enabled, true),
         eq(server.enabled, true),
+        serverNotTrafficSuspended(server.id),
       ),
     );
 
@@ -270,8 +273,8 @@ export async function getGatedSubscriptionView(input: {
  * all groups bound to the plans of the user's active, unexpired subscriptions.
  * Multiple subscriptions stack. Both server- and node-level `enabled` flags
  * are filters here — a disabled server hides all of its nodes, and a disabled
- * node is hidden individually. Traffic exhaustion is deliberately not
- * filtered here yet — enforcement is a separate concern.
+ * node is hidden individually. A traffic-suspended server hides its nodes the
+ * same way, while staying connected for accounting and administration.
  *
  * Callers are user-facing endpoints and the subscription compiler, which
  * bring their own auth.
@@ -303,6 +306,7 @@ export async function getUserAccessibleNodes(
         gt(subscription.expiresAt, new Date()),
         eq(node.enabled, true),
         eq(server.enabled, true),
+        serverNotTrafficSuspended(server.id),
       ),
     )
     .orderBy(
@@ -331,7 +335,8 @@ export async function getUserAccessibleNodes(
  * Enforcement is exactly this filter: a dropped subscription disappears from the
  * config on the agent's next pull. Server-level disable is enforced upstream —
  * the agent endpoint compiles the config for an enabled server and walks every
- * enabled node through this resolver — so we only re-check the node here.
+ * enabled, non-suspended server and walks every enabled node through this
+ * resolver — so we only re-check the node here.
  *
  * The caller is the token-authenticated agent endpoint.
  */

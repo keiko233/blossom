@@ -20,6 +20,7 @@ import { node, type Server, server } from "@/db/proxy-schema";
 import { trafficReport } from "@/db/traffic-schema";
 import type { heartbeatSchema } from "@/orpc/proxy/schema";
 import { pruneAppliedConfigChanges } from "@/query/config-change";
+import { serverNotTrafficSuspended } from "@/query/server-traffic-serving";
 
 type AgentHeartbeat = z.infer<typeof heartbeatSchema>;
 type DbHandle = Database;
@@ -97,7 +98,13 @@ export async function listEnabledServerNodes(
   return database
     .select()
     .from(node)
-    .where(and(eq(node.serverId, serverId), eq(node.enabled, true)))
+    .where(
+      and(
+        eq(node.serverId, serverId),
+        eq(node.enabled, true),
+        serverNotTrafficSuspended(node.serverId),
+      ),
+    )
     .orderBy(asc(node.id));
 }
 
