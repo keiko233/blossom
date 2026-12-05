@@ -1,3 +1,3 @@
 # Changelog
 
-All notable changes to the Blossom app.
+All notable changes to Blossom.
