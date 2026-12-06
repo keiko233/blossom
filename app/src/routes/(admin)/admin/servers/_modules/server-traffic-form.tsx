@@ -567,21 +567,21 @@ export function ServerTrafficForm({
 
         <form.Field name="autoResumeOnReset">
           {(field) => (
-            <div className="flex items-start justify-between gap-4">
+            <Field className="flex-row items-start justify-between gap-4">
               <div className="flex flex-col gap-0.5">
                 <FieldLabel>
                   {m.admin_servers_traffic_field_auto_resume()}
                 </FieldLabel>
-                <p className="text-xs text-muted-foreground">
+                <FieldDescription>
                   {m.admin_servers_traffic_auto_resume_hint()}
-                </p>
+                </FieldDescription>
               </div>
               <Switch
                 aria-label={m.admin_servers_traffic_field_auto_resume()}
                 checked={field.state.value}
                 onCheckedChange={(checked) => field.handleChange(checked)}
               />
-            </div>
+            </Field>
           )}
         </form.Field>
       </div>
