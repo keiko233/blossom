@@ -17,6 +17,37 @@ import { serverTrafficQuota } from "@/db/server-traffic-schema";
 type DbHandle = Database;
 
 /**
+ * The one SQL definition of effective billed usage: bill by mode, apply the
+ * multiplier, round to the nearest integer, add the signed adjustment, then
+ * floor at zero. The result is clamped at the PostgreSQL `bigint` maximum so a
+ * pathological multiplier or counter sum can never overflow a stored total.
+ * `server-traffic-store.ts` (archived cycles) and host-traffic ingestion (live
+ * exhaustion decisions) share it, so they can never disagree.
+ */
+export function billedUsageSql(parts: {
+  billingMode: SQL;
+  rxBytes: SQL;
+  txBytes: SQL;
+  multiplier: SQL;
+  adjustmentBytes: SQL;
+}): SQL {
+  return sql`GREATEST(
+    0,
+    LEAST(
+      ROUND(
+        (CASE ${parts.billingMode}
+          WHEN 'outbound' THEN ${parts.txBytes}
+          WHEN 'inbound' THEN ${parts.rxBytes}
+          WHEN 'max_direction' THEN GREATEST(${parts.rxBytes}, ${parts.txBytes})
+          ELSE ${parts.rxBytes} + ${parts.txBytes}
+        END)::numeric * ${parts.multiplier}::numeric
+      )::numeric + ${parts.adjustmentBytes}::numeric,
+      9223372036854775807::numeric
+    )
+  )::bigint`;
+}
+
+/**
  * Runs one raw statement and returns its rows. The two drivers share the
  * `rows` result shape, but their typed `execute` overloads do not unify.
  */
@@ -85,8 +116,14 @@ export async function rollServerTrafficPeriodIfDue(
   const nowIso = now.toISOString();
   const cycleId = randomUUID();
 
-  // `billed_bytes` mirrors `effectiveUsedBytes`: bill by mode, apply the
-  // multiplier and round, add the signed adjustment, then floor at zero.
+  const billedSql = billedUsageSql({
+    billingMode: sql`q.billing_mode`,
+    rxBytes: sql`q.period_rx_bytes`,
+    txBytes: sql`q.period_tx_bytes`,
+    multiplier: sql`q.multiplier`,
+    adjustmentBytes: sql`q.adjustment_bytes`,
+  });
+
   const rows = await executeRows<{ rolled: number; resumed: boolean }>(
     database,
     sql`
@@ -103,18 +140,7 @@ export async function rollServerTrafficPeriodIfDue(
           q.adjustment_bytes,
           q.auto_resume_on_reset,
           q.suspend_reason,
-          GREATEST(
-            0,
-            ROUND(
-              (CASE q.billing_mode
-                WHEN 'outbound' THEN q.period_tx_bytes
-                WHEN 'inbound' THEN q.period_rx_bytes
-                WHEN 'max_direction' THEN
-                  GREATEST(q.period_rx_bytes, q.period_tx_bytes)
-                ELSE q.period_rx_bytes + q.period_tx_bytes
-              END)::numeric * q.multiplier::numeric
-            )::bigint + q.adjustment_bytes
-          ) AS billed_bytes
+          ${billedSql} AS billed_bytes
         FROM server_traffic_quota q
         WHERE q.server_id = ${serverId}::text
           AND q.current_period_start = ${observedStart}::timestamp

@@ -26,6 +26,7 @@ import {
   type AgentWsV2TelemetrySnapshotPayload,
   type AgentWsV2TelemetrySubscribePayload,
   type AgentWsV2TrafficReportPayload,
+  type AgentWsV2HostTrafficReportPayload,
   type AgentWsV2UpdatePolicy,
   type AgentWsV2ControlMessageType,
 } from "@blossom/contracts/agent-ws-v2";
@@ -69,6 +70,11 @@ export type AgentWsV2Lease = "ok" | "replaced" | "disabled";
 
 export type AgentWsV2TrafficOutcome =
   | { status: "applied" | "duplicate"; accepted: number; dropped: number }
+  | { status: "conflict"; message: string }
+  | { status: "replaced" };
+
+export type AgentWsV2HostTrafficOutcome =
+  | { status: "applied" | "duplicate" }
   | { status: "conflict"; message: string }
   | { status: "replaced" };
 
@@ -172,6 +178,16 @@ export interface AgentWsV2Store {
     sessionId: string,
     report: AgentWsV2TrafficReportPayload,
   ): Promise<AgentWsV2TrafficOutcome>;
+  /**
+   * Applies one host-level quota report. The write is fenced by this exact
+   * session and its credential; `no_quota` is acknowledged as `applied`
+   * because there is nothing to record, and `fenced` maps to `replaced`.
+   */
+  applyHostTraffic(
+    serverId: string,
+    sessionId: string,
+    report: AgentWsV2HostTrafficReportPayload,
+  ): Promise<AgentWsV2HostTrafficOutcome>;
   handleAcmeDnsPresent(
     serverId: string,
     sessionId: string,
@@ -791,6 +807,28 @@ export function openAgentWsV2Session(
     });
   }
 
+  async function onHostTrafficReport(
+    report: AgentWsV2HostTrafficReportPayload,
+  ) {
+    const outcome = await store.applyHostTraffic(serverId, sessionId, report);
+    if (outcome.status === "replaced") {
+      stop("session_replaced", "a newer session is active");
+      return;
+    }
+    if (outcome.status === "conflict") {
+      send("host_traffic.ack", {
+        reportId: report.reportId,
+        result: "conflict",
+        error: outcome.message,
+      });
+      return;
+    }
+    send("host_traffic.ack", {
+      reportId: report.reportId,
+      result: outcome.status,
+    });
+  }
+
   async function onUpdateStatus(updates: AgentWsUpdateStatuses) {
     if (!(await store.recordUpdateStatus(serverId, sessionId, updates))) {
       stop("session_replaced", "a newer session is active");
@@ -975,6 +1013,9 @@ export function openAgentWsV2Session(
             return;
           case "traffic.report":
             await onTrafficReport(message.payload);
+            return;
+          case "host_traffic.report":
+            await onHostTrafficReport(message.payload);
             return;
           case "update.status":
             await onUpdateStatus(message.payload);

@@ -6,6 +6,7 @@ import {
   parseAgentWsV2Frame,
   type AgentWsV2ConfigAckPayload,
   type AgentWsV2HelloPayload,
+  type AgentWsV2HostTrafficReportPayload,
   type AgentWsV2MessageType,
   type AgentWsV2PayloadOf,
   type AgentWsV2StatusPayload,
@@ -80,6 +81,7 @@ function makeStore(overrides: Partial<AgentWsV2Store> = {}) {
       accepted: 1,
       dropped: 0,
     })),
+    applyHostTraffic: vi.fn(async () => ({ status: "applied" as const })),
     handleAcmeDnsPresent: vi.fn(async () => true),
     handleAcmeDnsCleanup: vi.fn(async () => true),
     handleAcmeResult: vi.fn(async () => true),
@@ -1131,6 +1133,85 @@ describe("agent WebSocket v2 acknowledgements and traffic", () => {
     const session = await welcomed(store, peer);
 
     await session.handleText(agentFrame("traffic.report", report));
+
+    expect(received(peer).map((message) => message.kind)).toEqual([
+      "welcome",
+      "error",
+    ]);
+    expect(peer.close).toHaveBeenCalledWith(4000, "session_replaced");
+  });
+
+  const hostReport: AgentWsV2HostTrafficReportPayload = {
+    reportId: "ht-report-0001",
+    bootId: "boot-1",
+    windowStartedAt: "2026-12-05T10:00:00.000Z",
+    windowEndedAt: "2026-12-05T10:01:00.000Z",
+    interfaces: [
+      {
+        name: "eth0",
+        rxBytes: 1_234,
+        txBytes: 567,
+        isDefaultPhysical: true,
+      },
+    ],
+  };
+
+  it.each([
+    ["applied", "applied"],
+    ["duplicate", "duplicate"],
+  ] as const)(
+    "acknowledges a %s host traffic report after the write",
+    async (status, result) => {
+      const store = makeStore({
+        applyHostTraffic: vi.fn(async () => ({ status })),
+      });
+      const peer = makePeer();
+      const session = await welcomed(store, peer);
+
+      await session.handleText(agentFrame("host_traffic.report", hostReport));
+
+      expect(store.applyHostTraffic).toHaveBeenCalledWith(
+        SERVER_ID,
+        SESSION_ID,
+        hostReport,
+      );
+      expect(received(peer).at(-1)).toEqual({
+        kind: "host_traffic.ack",
+        payload: { reportId: "ht-report-0001", result },
+      });
+    },
+  );
+
+  it("quarantines a conflicting host traffic replay with an explicit ack", async () => {
+    const store = makeStore({
+      applyHostTraffic: vi.fn(async () => ({
+        status: "conflict" as const,
+        message: "different content",
+      })),
+    });
+    const peer = makePeer();
+    const session = await welcomed(store, peer);
+
+    await session.handleText(agentFrame("host_traffic.report", hostReport));
+
+    expect(received(peer).at(-1)).toEqual({
+      kind: "host_traffic.ack",
+      payload: {
+        reportId: "ht-report-0001",
+        result: "conflict",
+        error: "different content",
+      },
+    });
+  });
+
+  it("sends no acknowledgement for a fenced host traffic report", async () => {
+    const store = makeStore({
+      applyHostTraffic: vi.fn(async () => ({ status: "replaced" as const })),
+    });
+    const peer = makePeer();
+    const session = await welcomed(store, peer);
+
+    await session.handleText(agentFrame("host_traffic.report", hostReport));
 
     expect(received(peer).map((message) => message.kind)).toEqual([
       "welcome",

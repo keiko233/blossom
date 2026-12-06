@@ -98,6 +98,10 @@ impl Harness {
     }
 
     fn spawn_agent(&self, url: &str) -> Child {
+        self.spawn_agent_with(url, &[])
+    }
+
+    fn spawn_agent_with(&self, url: &str, env: &[(&str, &str)]) -> Child {
         let log = fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -120,6 +124,8 @@ impl Harness {
             .arg(PROBATION_MS.to_string())
             .arg("--v2-traffic-interval-seconds")
             .arg("1")
+            .arg("--v2-host-traffic-interval-seconds")
+            .arg("1")
             .arg("--log-level")
             .arg("info")
             .env("FAKE_SINGBOX_LOG", &self.fake_log)
@@ -127,6 +133,9 @@ impl Harness {
             .stdout(Stdio::from(log.try_clone().unwrap()))
             .stderr(Stdio::from(log))
             .kill_on_drop(true);
+        for (key, value) in env {
+            command.env(key, value);
+        }
         command.spawn().unwrap()
     }
 
@@ -368,6 +377,63 @@ fn traffic_ack(report_id: &str) -> Value {
     })
 }
 
+fn host_traffic_ack(report_id: &str) -> Value {
+    json!({
+        "v": 2,
+        "type": "host_traffic.ack",
+        "ts": chrono::Utc::now().to_rfc3339(),
+        "payload": {
+            "reportId": report_id,
+            "result": "duplicate",
+        },
+    })
+}
+
+fn assert_host_traffic_report(payload: &Value) {
+    let report_id = payload["reportId"].as_str().expect("host reportId");
+    assert!(
+        (8..=128).contains(&report_id.len())
+            && report_id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')),
+        "invalid host traffic report id: {payload}"
+    );
+    let boot_id = payload["bootId"].as_str().expect("host bootId");
+    assert!(
+        (1..=128).contains(&boot_id.len()),
+        "invalid host boot id: {payload}"
+    );
+    let started = payload["windowStartedAt"].as_str().expect("start");
+    let ended = payload["windowEndedAt"].as_str().expect("end");
+    assert!(
+        chrono::DateTime::parse_from_rfc3339(ended).unwrap()
+            >= chrono::DateTime::parse_from_rfc3339(started).unwrap(),
+        "host traffic window runs backwards: {payload}"
+    );
+    let interfaces = payload["interfaces"].as_array().expect("interfaces");
+    assert!(interfaces.len() <= 64, "too many interfaces: {payload}");
+    let mut names = std::collections::HashSet::new();
+    for interface in interfaces {
+        let name = interface["name"].as_str().expect("interface name");
+        assert!(
+            (1..=15).contains(&name.len())
+                && name.bytes().all(|byte| {
+                    byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b':' | b'@' | b'-')
+                }),
+            "invalid interface name: {payload}"
+        );
+        assert!(names.insert(name), "duplicate interface name: {payload}");
+        for field in ["rxBytes", "txBytes"] {
+            let value = interface[field].as_u64().expect("byte delta");
+            assert!(
+                value < (1 << 53),
+                "byte delta exceeds the safe integer range: {payload}"
+            );
+        }
+        assert!(interface["isDefaultPhysical"].is_boolean(), "{payload}");
+    }
+}
+
 async fn send(socket: &mut WebSocket, value: &Value) {
     socket.send(Message::text(value.to_string())).await.unwrap();
 }
@@ -520,7 +586,7 @@ async fn upgrade(stream: TcpStream) -> WebSocket {
     socket
 }
 
-async fn session_one(stream: TcpStream) -> Value {
+async fn session_one(stream: TcpStream) -> (Value, Option<Value>) {
     let mut socket = upgrade(stream).await;
     let hello = receive(&mut socket).await;
     assert_eq!(hello["type"], "hello", "first session: {hello}");
@@ -540,17 +606,58 @@ async fn session_one(stream: TcpStream) -> Value {
             .any(|value| value == "log-policy-v1"),
         "the v2 agent advertises log policy: {hello}"
     );
+    assert_host_traffic_capability(&hello);
     assert!(
         hello["payload"]["applied"].is_null(),
         "a cold start reports an empty cache: {hello}"
     );
     send(&mut socket, &welcome(D1)).await;
-    let traffic = run_first_session(&mut socket).await;
+    let (traffic, host_traffic) = run_first_session(&mut socket).await;
+    // Withhold the acknowledgement: the reconnect must replay it.
+    #[cfg(target_os = "linux")]
+    if let Some(host_traffic) = host_traffic.as_ref() {
+        assert!(
+            host_traffic["interfaces"]
+                .as_array()
+                .is_some_and(|interfaces| interfaces
+                    .iter()
+                    .all(|interface| { interface["rxBytes"] == 0 && interface["txBytes"] == 0 })),
+            "the first host report carries a zero baseline: {host_traffic}"
+        );
+    }
     let _ = socket.close(None).await;
-    traffic
+    (traffic, host_traffic)
 }
 
-async fn session_two(stream: TcpStream, first_traffic: Value) {
+#[cfg(target_os = "linux")]
+fn assert_host_traffic_capability(hello: &Value) {
+    assert!(
+        hello["payload"]["capabilities"]
+            .as_array()
+            .is_some_and(|capabilities| capabilities
+                .iter()
+                .any(|value| value == "host-traffic-v1")),
+        "the Linux v2 agent advertises host traffic: {hello}"
+    );
+}
+
+#[cfg(not(target_os = "linux"))]
+fn assert_host_traffic_capability(hello: &Value) {
+    assert!(
+        hello["payload"]["capabilities"]
+            .as_array()
+            .is_some_and(|capabilities| capabilities
+                .iter()
+                .all(|value| value != "host-traffic-v1")),
+        "a non-Linux agent must not advertise host traffic: {hello}"
+    );
+}
+
+async fn session_two(
+    stream: TcpStream,
+    first_traffic: Value,
+    first_host_traffic: Option<Value>,
+) -> Option<String> {
     let mut socket = upgrade(stream).await;
     let hello = receive(&mut socket).await;
     assert_eq!(hello["type"], "hello", "second session: {hello}");
@@ -559,9 +666,11 @@ async fn session_two(stream: TcpStream, first_traffic: Value) {
         identifier(D1),
         "the reconnected session reports the committed configuration: {hello}"
     );
+    assert_host_traffic_capability(&hello);
     send(&mut socket, &welcome(D1)).await;
-    run_second_session(&mut socket, first_traffic).await;
+    let host_report_id = run_second_session(&mut socket, first_traffic, first_host_traffic).await;
     let _ = socket.close(None).await;
+    host_report_id
 }
 
 async fn session_disabled_live(stream: TcpStream) -> Value {
@@ -597,6 +706,7 @@ async fn session_disabled_live(stream: TcpStream) -> Value {
                 let report_id = frame["payload"]["reportId"].as_str().unwrap();
                 send(&mut socket, &traffic_ack(report_id)).await;
             }
+            "host_traffic.report" => {}
             "agent.status" => {
                 assert!(
                     frame["payload"]["activeNodeIds"]
@@ -633,7 +743,11 @@ async fn session_reenabled_live(stream: TcpStream) {
                 let _ = socket.close(None).await;
                 return;
             }
-            "agent.status" | "traffic.report" | "log.policy.ack" | "telemetry.sample" => {}
+            "agent.status"
+            | "traffic.report"
+            | "host_traffic.report"
+            | "log.policy.ack"
+            | "telemetry.sample" => {}
             other => panic!("unexpected frame in the re-enabled session: {other}: {frame}"),
         }
     }
@@ -660,9 +774,10 @@ async fn next_session_frame(socket: &mut WebSocket) -> Option<Value> {
     }
 }
 
-async fn run_first_session(socket: &mut WebSocket) -> Value {
+async fn run_first_session(socket: &mut WebSocket) -> (Value, Option<Value>) {
     let mut config_acked = false;
     let mut traffic = None;
+    let mut host_traffic = None;
     let mut history_seen = false;
     let mut live_seen = false;
     let mut snapshot_seen = false;
@@ -675,6 +790,7 @@ async fn run_first_session(socket: &mut WebSocket) -> Value {
     .await;
     while !config_acked
         || traffic.is_none()
+        || (cfg!(target_os = "linux") && host_traffic.is_none())
         || !history_seen
         || !live_seen
         || !snapshot_seen
@@ -693,6 +809,14 @@ async fn run_first_session(socket: &mut WebSocket) -> Value {
                 config_acked = true;
             }
             "traffic.report" => traffic = Some(frame["payload"].clone()),
+            "host_traffic.report" => {
+                let payload = &frame["payload"];
+                assert_host_traffic_report(payload);
+                // If the tick fires again while this session is still up, retain
+                // the earliest sealed report. That is the one the next session
+                // must replay when its acknowledgement was withheld.
+                host_traffic.get_or_insert_with(|| payload.clone());
+            }
             "telemetry.sample" => {
                 let payload = &frame["payload"];
                 let purpose = payload["purpose"].as_str().unwrap();
@@ -789,6 +913,7 @@ async fn run_first_session(socket: &mut WebSocket) -> Value {
                         send_snapshot(socket, request_id, D1, &document(D1, false)).await;
                     }
                     "traffic.report" => {}
+                    "host_traffic.report" => {}
                     "log.policy.ack" => {}
                     _ => {}
                 }
@@ -809,6 +934,7 @@ async fn run_first_session(socket: &mut WebSocket) -> Value {
             "log.policy.get" => break frame,
             "agent.status" => {}
             "log.policy.ack" => {}
+            "host_traffic.report" => {}
             other => panic!("unexpected frame before log.policy.get: {other}: {frame}"),
         }
     };
@@ -842,6 +968,7 @@ async fn run_first_session(socket: &mut WebSocket) -> Value {
                 }
             }
             "agent.status" => {}
+            "host_traffic.report" => {}
             other => panic!("unexpected frame while log policy applied: {other}: {frame}"),
         }
     }
@@ -854,6 +981,7 @@ async fn run_first_session(socket: &mut WebSocket) -> Value {
             "log.policy.get" => break frame,
             "agent.status" => {}
             "log.policy.ack" => {}
+            "host_traffic.report" => {}
             other => panic!("unexpected frame before log policy reconciliation: {other}: {frame}"),
         }
     };
@@ -873,13 +1001,14 @@ async fn run_first_session(socket: &mut WebSocket) -> Value {
                 }
             }
             "agent.status" | "config.get" => {}
+            "host_traffic.report" => {}
             other => panic!("unexpected frame while log policy reconciled: {other}: {frame}"),
         }
     }
     check_tail(socket).await;
-    // Close without acknowledging the report: the durable queue must resend it
-    // under the same id on the next session.
-    traffic.unwrap()
+    // Close without acknowledging the earliest traffic or host-traffic report:
+    // the durable queues must resend them on the next session.
+    (traffic.unwrap(), host_traffic)
 }
 
 async fn check_tail(socket: &mut WebSocket) {
@@ -931,6 +1060,7 @@ async fn check_tail(socket: &mut WebSocket) {
                 return;
             }
             "agent.status" | "traffic.report" | "config.get" | "log.policy.ack" => {}
+            "host_traffic.report" => {}
             other => panic!("unexpected frame while tailing logs: {other}: {frame}"),
         }
     }
@@ -960,22 +1090,55 @@ fn has_non_loopback_interface() -> bool {
         .unwrap_or(false)
 }
 
-async fn run_second_session(socket: &mut WebSocket, first_traffic: Value) {
+async fn run_second_session(
+    socket: &mut WebSocket,
+    first_traffic: Value,
+    first_host_traffic: Option<Value>,
+) -> Option<String> {
+    let mut traffic_replayed = false;
+    let mut host_replayed = first_host_traffic.is_none();
+    let mut replayed_host_id = None;
     loop {
         let frame = receive(socket).await;
         match frame["type"].as_str().unwrap() {
             "traffic.report" => {
-                assert_eq!(
-                    frame["payload"], first_traffic,
-                    "a replay must repeat the exact report payload"
-                );
+                if !traffic_replayed {
+                    assert_eq!(
+                        frame["payload"], first_traffic,
+                        "the withheld traffic report must replay byte-for-byte"
+                    );
+                    traffic_replayed = true;
+                }
                 let report_id = frame["payload"]["reportId"].as_str().unwrap();
                 send(socket, &traffic_ack(report_id)).await;
-                break;
+            }
+            "host_traffic.report" => {
+                let Some(first) = first_host_traffic.as_ref() else {
+                    continue;
+                };
+                if !host_replayed {
+                    assert_eq!(
+                        frame["payload"].clone(),
+                        *first,
+                        "the withheld host traffic report must replay byte-for-byte"
+                    );
+                    host_replayed = true;
+                    replayed_host_id = Some(
+                        frame["payload"]["reportId"]
+                            .as_str()
+                            .expect("host report id")
+                            .to_string(),
+                    );
+                }
+                let report_id = frame["payload"]["reportId"].as_str().unwrap();
+                send(socket, &host_traffic_ack(report_id)).await;
             }
             "agent.status" => {}
             "log.policy.ack" => {}
             other => panic!("unexpected frame before the traffic replay: {other}: {frame}"),
+        }
+        if traffic_replayed && host_replayed {
+            break;
         }
     }
 
@@ -987,6 +1150,7 @@ async fn run_second_session(socket: &mut WebSocket, first_traffic: Value) {
         match frame["type"].as_str().unwrap() {
             "config.get" => break frame,
             "agent.status" => {}
+            "host_traffic.report" => {}
             "log.policy.ack" => {}
             other => panic!("unexpected frame before config.get: {other}: {frame}"),
         }
@@ -1005,6 +1169,7 @@ async fn run_second_session(socket: &mut WebSocket, first_traffic: Value) {
                 break;
             }
             "agent.status" => {}
+            "host_traffic.report" => {}
             "log.policy.ack" => {}
             other => panic!("unexpected frame while the candidate failed: {other}: {frame}"),
         }
@@ -1057,6 +1222,7 @@ async fn run_second_session(socket: &mut WebSocket, first_traffic: Value) {
         }
     }
     check_search_and_context(socket).await;
+    replayed_host_id
 }
 
 fn logs_frame(kind: &str, payload: Value) -> Value {
@@ -1098,7 +1264,12 @@ async fn search_result(
                 return frame;
             }
             "logs.error" => panic!("the agent refused a search: {frame}"),
-            "agent.status" | "agent.status.ack" | "config.get" | "logs.batch" | "logs.gap" => {}
+            "agent.status"
+            | "agent.status.ack"
+            | "config.get"
+            | "logs.batch"
+            | "logs.gap"
+            | "host_traffic.report" => {}
             other => panic!("unexpected frame while searching: {other}: {frame}"),
         }
     }
@@ -1171,7 +1342,7 @@ async fn check_search_and_context(socket: &mut WebSocket) {
                 return;
             }
             "logs.error" => panic!("the agent refused the context lookup: {frame}"),
-            "agent.status" | "logs.batch" | "logs.gap" => {}
+            "agent.status" | "logs.batch" | "logs.gap" | "host_traffic.report" => {}
             other => panic!("unexpected frame while loading context: {other}: {frame}"),
         }
     }
@@ -1219,14 +1390,17 @@ async fn the_default_agent_completes_its_lifecycle_without_the_http_agent_api() 
     let requests = Arc::clone(&harness.http_requests);
     let server = tokio::spawn(async move {
         let mut first = None;
+        let mut replayed_host_id = None;
         for session in 1..=2 {
             loop {
                 let (stream, _) = listener.accept().await.expect("accept");
                 if peek_is_websocket(&stream).await {
                     if session == 1 {
-                        first = Some(session_one(stream).await);
+                        let (traffic, host_traffic) = session_one(stream).await;
+                        first = Some((traffic, host_traffic));
                     } else {
-                        session_two(stream, first.take().expect("first traffic report")).await;
+                        let (traffic, host_traffic) = first.take().expect("first session reports");
+                        replayed_host_id = session_two(stream, traffic, host_traffic).await;
                     }
                     break;
                 }
@@ -1234,11 +1408,12 @@ async fn the_default_agent_completes_its_lifecycle_without_the_http_agent_api() 
                 refuse_http(&mut stream, &requests).await;
             }
         }
+        replayed_host_id
     });
 
     let url = format!("http://{address}/api");
     let mut agent = harness.spawn_agent(&url);
-    timeout(Duration::from_secs(70), server)
+    let replayed_host_id = timeout(Duration::from_secs(70), server)
         .await
         .expect("the v2 lifecycle took too long")
         .expect("control-plane session failed");
@@ -1260,6 +1435,20 @@ async fn the_default_agent_completes_its_lifecycle_without_the_http_agent_api() 
             .exists(),
         "the acknowledged report must leave the durable queue"
     );
+    if let Some(report_id) = replayed_host_id {
+        let path = harness
+            .state_dir
+            .join("host_traffic_queue")
+            .join(format!("{report_id}.json"));
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        while path.exists() && tokio::time::Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(
+            !path.exists(),
+            "the acknowledged host traffic report must leave the durable queue"
+        );
+    }
 
     let runs = harness.runs();
     stop_agent(&mut agent).await;
@@ -1287,6 +1476,173 @@ async fn the_default_agent_completes_its_lifecycle_without_the_http_agent_api() 
         "the offline v2 agent called the HTTP agent API: {:?}",
         harness.http_requests.lock().unwrap()
     );
+}
+
+#[tokio::test]
+async fn a_disabled_host_traffic_collector_is_not_advertised_and_keeps_the_session_alive() {
+    let harness = Harness::new();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.expect("accept");
+        let mut socket = upgrade(stream).await;
+        let hello = receive(&mut socket).await;
+        assert_eq!(hello["type"], "hello", "first session: {hello}");
+        assert!(
+            hello["payload"]["capabilities"]
+                .as_array()
+                .is_some_and(|capabilities| capabilities
+                    .iter()
+                    .all(|value| value != "host-traffic-v1")),
+            "a disabled collector must not advertise host traffic: {hello}"
+        );
+        send(&mut socket, &welcome(D1)).await;
+        // A cold cache asks for the configuration, which proves the session
+        // survived the absent host-traffic channel.
+        loop {
+            let frame = receive(&mut socket).await;
+            match frame["type"].as_str().unwrap() {
+                "config.get" => break,
+                "agent.status" | "log.policy.ack" | "traffic.report" => {}
+                other => panic!("unexpected frame: {other}: {frame}"),
+            }
+        }
+        let _ = socket.close(None).await;
+    });
+
+    let url = format!("http://{address}/api");
+    let mut agent = harness.spawn_agent_with(&url, &[("AGENT_HOST_TRAFFIC_ENABLED", "false")]);
+    timeout(Duration::from_secs(45), server)
+        .await
+        .expect("the disabled-host-traffic session took too long")
+        .expect("control-plane session failed");
+    // The session-ended path would stop the link loop and exit the agent.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(
+        agent.try_wait().unwrap().is_none(),
+        "a disabled host traffic collector ended the agent:\n{}",
+        harness.agent_output()
+    );
+    stop_agent(&mut agent).await;
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn host_traffic_replays_byte_for_byte_until_its_acknowledgement() {
+    let harness = Harness::new();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let requests = Arc::clone(&harness.http_requests);
+    let state_dir = harness.state_dir.clone();
+    let (id_tx, id_rx) = tokio::sync::oneshot::channel::<(String, bool)>();
+    let (close_tx, close_rx) = tokio::sync::watch::channel(false);
+    let server = tokio::spawn(async move {
+        let stream = loop {
+            let (stream, _) = listener.accept().await.expect("accept");
+            if peek_is_websocket(&stream).await {
+                break stream;
+            }
+            let mut stream = stream;
+            refuse_http(&mut stream, &requests).await;
+        };
+        let mut socket = upgrade(stream).await;
+        let hello = receive(&mut socket).await;
+        assert_eq!(hello["type"], "hello", "first session: {hello}");
+        assert_host_traffic_capability(&hello);
+        send(&mut socket, &welcome(D1)).await;
+        let first = loop {
+            let frame = receive(&mut socket).await;
+            match frame["type"].as_str().unwrap() {
+                "host_traffic.report" => {
+                    assert_host_traffic_report(&frame["payload"]);
+                    break frame["payload"].clone();
+                }
+                "agent.status" | "config.get" | "log.policy.ack" | "traffic.report" => {}
+                other => panic!("unexpected frame before the first host report: {other}: {frame}"),
+            }
+        };
+        // Withhold the acknowledgement and drop the session. The sealed batch
+        // must stay queued under the same report id.
+        let _ = socket.close(None).await;
+
+        let stream = loop {
+            let (stream, _) = listener.accept().await.expect("accept");
+            if peek_is_websocket(&stream).await {
+                break stream;
+            }
+            let mut stream = stream;
+            refuse_http(&mut stream, &requests).await;
+        };
+        let mut socket = upgrade(stream).await;
+        let hello = receive(&mut socket).await;
+        assert_eq!(hello["type"], "hello", "second session: {hello}");
+        assert_host_traffic_capability(&hello);
+        send(&mut socket, &welcome(D1)).await;
+        let (report_id, sealed) = loop {
+            let frame = receive(&mut socket).await;
+            match frame["type"].as_str().unwrap() {
+                "host_traffic.report" => {
+                    assert_eq!(
+                        frame["payload"], first,
+                        "the withheld host report must replay byte-for-byte"
+                    );
+                    let report_id = frame["payload"]["reportId"]
+                        .as_str()
+                        .expect("host report id")
+                        .to_string();
+                    let sealed = state_dir
+                        .join("host_traffic_queue")
+                        .join(format!("{report_id}.json"))
+                        .exists();
+                    send(&mut socket, &host_traffic_ack(&report_id)).await;
+                    break (report_id, sealed);
+                }
+                "agent.status" | "config.get" | "log.policy.ack" | "traffic.report" => {}
+                other => panic!("unexpected frame before the host replay: {other}: {frame}"),
+            }
+        };
+        let _ = id_tx.send((report_id.clone(), sealed));
+        // Keep the session open until the test observes the acknowledged file
+        // leave the queue, then let the agent finish the connection.
+        let mut close_rx = close_rx;
+        let _ = timeout(Duration::from_secs(20), close_rx.wait_for(|close| *close)).await;
+        let _ = socket.close(None).await;
+        report_id
+    });
+
+    let url = format!("http://{address}/api");
+    let mut agent = harness.spawn_agent(&url);
+    let (report_id, sealed) = timeout(Duration::from_secs(40), id_rx)
+        .await
+        .expect("the host traffic replay took too long")
+        .expect("the control plane ended before the host replay");
+    assert!(
+        sealed,
+        "the first session's report must stay sealed on disk while it waits for its ack"
+    );
+    let path = harness
+        .state_dir
+        .join("host_traffic_queue")
+        .join(format!("{report_id}.json"));
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while path.exists() && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(
+        !path.exists(),
+        "the acknowledged host traffic report must leave host_traffic_queue"
+    );
+    drop(close_tx);
+    timeout(Duration::from_secs(20), server)
+        .await
+        .expect("the host traffic control plane took too long")
+        .expect("the host traffic control plane failed");
+    assert!(
+        harness.http_requests.lock().unwrap().is_empty(),
+        "the v2 agent called the HTTP agent API: {:?}",
+        harness.http_requests.lock().unwrap()
+    );
+    stop_agent(&mut agent).await;
 }
 
 #[tokio::test]

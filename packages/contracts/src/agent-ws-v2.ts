@@ -74,6 +74,12 @@ export const AGENT_WS_V2_TELEMETRY_HISTORY_CAPABILITY =
   "telemetry-history-v2" as const;
 
 /**
+ * Host-level traffic deltas (`host_traffic.report`). Advertised only on Linux
+ * when the agent can read the kernel interface counters.
+ */
+export const AGENT_WS_V2_HOST_TRAFFIC_CAPABILITY = "host-traffic-v1" as const;
+
+/**
  * Opt-in `jump_agent` tunnels. Only an agent that advertises this receives
  * `tunnel.request`; the data plane is described in `./agent-tunnel`.
  */
@@ -128,6 +134,7 @@ export const AGENT_WS_V2_AGENT_MESSAGE_TYPES = [
   "config.get",
   "config.ack",
   "traffic.report",
+  "host_traffic.report",
   "update.status",
   "acme.dns_present",
   "acme.dns_cleanup",
@@ -152,6 +159,7 @@ export const AGENT_WS_V2_CONTROL_MESSAGE_TYPES = [
   "config.snapshot.end",
   "config.snapshot.error",
   "traffic.ack",
+  "host_traffic.ack",
   "log.policy.notify",
   "log.policy.snapshot",
   "telemetry.subscribe",
@@ -487,6 +495,69 @@ export type AgentWsV2TrafficAckPayload = z.infer<
   typeof agentWsV2TrafficAckPayloadSchema
 >;
 
+const hostTrafficInterfaceSchema = z.object({
+  name: z
+    .string()
+    .min(1)
+    .max(15)
+    .regex(/^[A-Za-z0-9._:@-]+$/),
+  rxBytes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  txBytes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  isDefaultPhysical: z.boolean(),
+});
+
+/**
+ * `host_traffic.report` (agent -> control plane). `rxBytes`/`txBytes` are
+ * deltas since the previous sealed report, not raw kernel counters. The
+ * control plane, not the agent, applies the quota policy to the reported
+ * interfaces.
+ */
+export const agentWsV2HostTrafficReportPayloadSchema = z
+  .object({
+    reportId: z
+      .string()
+      .min(8)
+      .max(128)
+      .regex(/^[A-Za-z0-9._-]+$/),
+    bootId: z.string().min(1).max(128),
+    windowStartedAt: timestampSchema,
+    windowEndedAt: timestampSchema,
+    interfaces: z.array(hostTrafficInterfaceSchema).max(64),
+  })
+  .refine(
+    ({ windowStartedAt, windowEndedAt }) =>
+      Date.parse(windowEndedAt) >= Date.parse(windowStartedAt),
+    { message: "windowEndedAt must not precede windowStartedAt" },
+  )
+  .refine(
+    ({ interfaces }) =>
+      new Set(interfaces.map(({ name }) => name)).size === interfaces.length,
+    { message: "interface names must be unique" },
+  );
+
+export type AgentWsV2HostTrafficReportPayload = z.infer<
+  typeof agentWsV2HostTrafficReportPayloadSchema
+>;
+
+/**
+ * `host_traffic.ack` (control plane -> agent), sent only after the durable
+ * write commits. A replay of an applied report returns `duplicate` with the
+ * original result; a conflicting replay is `conflict` and is never applied.
+ */
+export const agentWsV2HostTrafficAckPayloadSchema = z.object({
+  reportId: z
+    .string()
+    .min(8)
+    .max(128)
+    .regex(/^[A-Za-z0-9._-]+$/),
+  result: z.enum(["applied", "duplicate", "conflict"]),
+  error: z.string().min(1).max(1024).optional(),
+});
+
+export type AgentWsV2HostTrafficAckPayload = z.infer<
+  typeof agentWsV2HostTrafficAckPayloadSchema
+>;
+
 const telemetrySubscriptionIdSchema = z
   .string()
   .min(1)
@@ -615,6 +686,7 @@ export const agentWsV2PayloadSchemas = {
   "config.get": agentWsV2ConfigGetPayloadSchema,
   "config.ack": agentWsV2ConfigAckPayloadSchema,
   "traffic.report": agentWsV2TrafficReportPayloadSchema,
+  "host_traffic.report": agentWsV2HostTrafficReportPayloadSchema,
   "update.status": agentWsUpdateStatusesSchema,
   "update.trigger": agentWsUpdateTriggerPayloadSchema,
   "acme.issue": agentWsAcmeIssuePayloadSchema,
@@ -640,6 +712,7 @@ export const agentWsV2PayloadSchemas = {
   "config.snapshot.end": agentWsV2SnapshotEndPayloadSchema,
   "config.snapshot.error": agentWsV2SnapshotErrorPayloadSchema,
   "traffic.ack": agentWsV2TrafficAckPayloadSchema,
+  "host_traffic.ack": agentWsV2HostTrafficAckPayloadSchema,
   "telemetry.subscribe": agentWsV2TelemetrySubscribePayloadSchema,
   "telemetry.unsubscribe": agentWsV2TelemetryUnsubscribePayloadSchema,
   "telemetry.inspect": agentWsV2TelemetryInspectPayloadSchema,

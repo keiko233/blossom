@@ -157,7 +157,7 @@ async fn drive(plans: Vec<Plan>, jitter: f64, run_for: Duration) -> Vec<Duration
         connects: Arc::new(Mutex::new(Vec::new())),
     };
     let connects = connector.connects.clone();
-    let (mut ports, _core, _traffic) = channels(
+    let (mut ports, _core, _traffic, _host_traffic) = channels(
         status(),
         UpdatePolicy {
             desired_agent_version: None,
@@ -259,7 +259,7 @@ async fn a_rejected_upgrade_with_the_disabled_marker_reaches_the_core() {
         )]))),
         connects: Arc::new(Mutex::new(Vec::new())),
     });
-    let (mut ports, mut core, _traffic) = channels(
+    let (mut ports, mut core, _traffic, _host_traffic) = channels(
         status(),
         UpdatePolicy {
             desired_agent_version: None,
@@ -298,7 +298,7 @@ async fn an_ordinary_auth_rejection_never_becomes_a_disable_command() {
         plans: Arc::new(Mutex::new(plans.into())),
         connects: Arc::new(Mutex::new(Vec::new())),
     });
-    let (mut ports, mut core, _traffic) = channels(
+    let (mut ports, mut core, _traffic, _host_traffic) = channels(
         status(),
         UpdatePolicy {
             desired_agent_version: None,
@@ -348,7 +348,7 @@ async fn cancellation_stops_the_loop_during_a_backoff() {
         ))]))),
         connects: Arc::new(Mutex::new(Vec::new())),
     };
-    let (mut ports, _core, _traffic) = channels(
+    let (mut ports, _core, _traffic, _host_traffic) = channels(
         status(),
         UpdatePolicy {
             desired_agent_version: None,

@@ -126,6 +126,7 @@ function fakeV2Store() {
       accepted: 0,
       dropped: 0,
     })),
+    applyHostTraffic: vi.fn(async () => ({ status: "applied" as const })),
     handleAcmeDnsPresent: vi.fn(async () => true),
     handleAcmeDnsCleanup: vi.fn(async () => true),
     handleAcmeResult: vi.fn(async () => true),
