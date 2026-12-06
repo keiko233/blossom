@@ -1,6 +1,37 @@
 # Changelog
 
 All notable changes to Blossom.
+## v0.11.0 - 2026-12-06
+
+### Added
+
+- Add server traffic quota schema, policy and period sweep (#321)
+
+- Collect and ingest host NIC traffic over websocket v2 (#327)
+
+- Suspend serving at quota exhaustion and resume on reset (#328)
+
+- Add server traffic quota admin API and UI (#326)
+
+
+### Maintenance
+
+- Update dependency nodemailer to v10.6.3 (#319)
+
+- Update dependency tailwind-merge to v3.7.3 (#320)
+
+- Update dependency @tanstack/react-virtual to v3.14.32 (#322)
+
+- Update dependency @vitejs/plugin-react to v6.3.1 (#323)
+
+- Update dependency @iconify/json to v2.2.566 (#317)
+
+- Update dependency ioredis to v6.1.1 (#324)
+
+- Update orpc monorepo to v1.17.3 (#330)
+
+- Update dependency vite to v8.4.1 (#325)
+
 ## v0.10.0 - 2026-12-05
 
 ### Added
