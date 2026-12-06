@@ -9,10 +9,9 @@ import { StatusDot } from "@/components/ui/status-dot";
 import { toastManager } from "@/components/ui/toast";
 import { formatDateTime } from "@/lib/format";
 import { serverWorkspaceStatus } from "@/lib/server-workspace";
+import { serverWorkspaceStatusContent } from "@/lib/server-workspace-status";
 import { m } from "@/paraglide/messages";
 import type { ServerDTO, ServerListItem } from "@/query/servers";
-
-import { serverStatusContent } from "./server-status";
 
 export interface ServerIdentitySectionProps {
   server: ServerDTO;
@@ -24,8 +23,12 @@ export function ServerIdentitySection({
   server,
   item,
 }: ServerIdentitySectionProps): React.ReactElement {
-  const status = serverWorkspaceStatus(server);
-  const content = serverStatusContent(status);
+  const status = serverWorkspaceStatus(
+    server,
+    Date.now(),
+    item?.trafficSuspended ? "suspended_quota" : undefined,
+  );
+  const content = serverWorkspaceStatusContent(status);
   const showLastError =
     Boolean(server.lastErrorMessage) &&
     ["degraded", "config_error", "runtime_error"].includes(status);

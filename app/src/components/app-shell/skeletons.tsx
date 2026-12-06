@@ -218,7 +218,11 @@ export function StatStripSkeleton({
     <div
       className={cn(
         "grid divide-y overflow-hidden rounded-2xl border bg-card shadow-xs/5 sm:grid-cols-2 sm:divide-x sm:divide-y-0",
-        items >= 5 ? "xl:grid-cols-5" : "xl:grid-cols-4",
+        items >= 6
+          ? "xl:grid-cols-6"
+          : items === 5
+            ? "xl:grid-cols-5"
+            : "xl:grid-cols-4",
         className,
       )}
       data-slot="stat-strip-skeleton"

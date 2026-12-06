@@ -7,7 +7,17 @@ import type { ServerDTO, ServerListItem } from "@/query/servers";
 
 import { ServerHistoryPanel } from "./server-history-panel";
 import { ServerIdentitySection } from "./server-identity-section";
+import {
+  ServerTrafficCard,
+  ServerTrafficCardSkeleton,
+  ServerTrafficEmpty,
+  ServerTrafficError,
+} from "./server-traffic-card";
 import { ServerVersionsSection } from "./server-versions-section";
+import {
+  useServerTraffic,
+  useServerTrafficMutations,
+} from "./use-server-traffic";
 
 export interface ServerOverviewPanelProps {
   server: ServerDTO;
@@ -22,6 +32,14 @@ export function ServerOverviewPanel({
   server,
   item,
 }: ServerOverviewPanelProps): React.ReactElement {
+  const {
+    data: traffic,
+    isPending,
+    isError,
+    refetch,
+  } = useServerTraffic(server.id);
+  const mutations = useServerTrafficMutations(server.id);
+
   return (
     <WorkspaceViewport
       scrollId={`server-${server.id}-overview`}
@@ -43,6 +61,15 @@ export function ServerOverviewPanel({
             data-slot="server-overview-main"
             className="flex min-w-0 flex-col gap-6"
           >
+            {isPending ? (
+              <ServerTrafficCardSkeleton />
+            ) : isError && !traffic ? (
+              <ServerTrafficError onRetry={() => void refetch()} />
+            ) : traffic ? (
+              <ServerTrafficCard mutations={mutations} traffic={traffic} />
+            ) : (
+              <ServerTrafficEmpty serverId={server.id} />
+            )}
             <ServerHistoryPanel serverId={server.id} />
             <TrafficTrend serverId={server.id} />
           </div>

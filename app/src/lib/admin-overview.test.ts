@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import type { ServerTrafficSummaryDTO } from "@/lib/server-traffic-schema";
+
 import {
   EXPIRING_SOON_DAYS,
   getExpiringSoonCutoff,
@@ -8,6 +10,7 @@ import {
   isNearQuota,
   type OverviewServerInput,
   summarizeServers,
+  summarizeTrafficAlerts,
 } from "./admin-overview";
 
 const now = Date.parse("2026-07-13T00:00:00Z");
@@ -178,5 +181,81 @@ describe("summarizeServers", () => {
       "pending-1",
     ]);
     expect(summary.attention[2]?.lastErrorMessage).toBe("bad config");
+  });
+});
+
+function makeTraffic(
+  serverId: string,
+  overrides: Partial<ServerTrafficSummaryDTO> = {},
+): ServerTrafficSummaryDTO {
+  return {
+    serverId,
+    serverName: serverId,
+    state: "ok",
+    quotaBytes: 100,
+    usedBytes: 50,
+    usedPercent: 0,
+    periodEnd: "2026-07-20T00:00:00.000Z",
+    daysUntilReset: 3,
+    exhaustsAt: null,
+    exhaustsBeforeReset: false,
+    confidence: "none",
+    ...overrides,
+  };
+}
+
+describe("summarizeTrafficAlerts", () => {
+  it("keeps only non-ok states and confident exhaustion projections", () => {
+    const summary = summarizeTrafficAlerts([
+      makeTraffic("ok"),
+      makeTraffic("warning", { state: "warning", usedPercent: 90 }),
+      makeTraffic("projected", {
+        exhaustsBeforeReset: true,
+        confidence: "ok",
+        exhaustsAt: "2026-07-14T00:00:00.000Z",
+      }),
+      makeTraffic("weak-projection", {
+        exhaustsBeforeReset: true,
+        confidence: "none",
+      }),
+    ]);
+
+    expect(summary.count).toBe(2);
+    expect(summary.alerts.map((row) => row.serverId)).toEqual([
+      "warning",
+      "projected",
+    ]);
+  });
+
+  it("sorts suspended first, then exhausted, then by usage", () => {
+    const summary = summarizeTrafficAlerts([
+      makeTraffic("warning", { state: "warning", usedPercent: 99 }),
+      makeTraffic("exhausted", { state: "exhausted", usedPercent: 100 }),
+      makeTraffic("manual", { state: "suspended_manual" }),
+      makeTraffic("quota", { state: "suspended_quota" }),
+      makeTraffic("notify", { state: "notify_only_exhausted" }),
+    ]);
+
+    expect(summary.alerts.map((row) => row.serverId)).toEqual([
+      "manual",
+      "quota",
+      "exhausted",
+      "notify",
+      "warning",
+    ]);
+  });
+
+  it("counts the full alert set while capping the returned rows", () => {
+    const summaries = Array.from({ length: 10 }, (_, index) =>
+      makeTraffic(`warning-${index}`, {
+        state: "warning",
+        usedPercent: index,
+      }),
+    );
+    const summary = summarizeTrafficAlerts(summaries, 4);
+
+    expect(summary.count).toBe(10);
+    expect(summary.alerts).toHaveLength(4);
+    expect(summary.alerts[0]?.serverId).toBe("warning-9");
   });
 });

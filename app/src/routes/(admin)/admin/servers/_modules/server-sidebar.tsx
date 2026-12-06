@@ -14,31 +14,136 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { Meter, MeterIndicator, MeterTrack } from "@/components/ui/meter";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { StatusDot } from "@/components/ui/status-dot";
+import {
+  searchToServerListFilter,
+  type ServerListSearch,
+} from "@/lib/server-list-search";
+import {
+  serverTrafficStateContent,
+  trafficMeterToneClass,
+  trafficTextToneClass,
+  trafficUsedSummary,
+} from "@/lib/server-traffic-display";
+import {
+  compareServersByTraffic,
+  matchesTrafficFilter,
+  type ServerTrafficFilter,
+  type ServerTrafficSort,
+  trafficByServerId,
+} from "@/lib/server-traffic-list";
+import type {
+  ServerTrafficState,
+  ServerTrafficSummaryDTO,
+} from "@/lib/server-traffic-schema";
 import {
   filterServersByQuery,
   nextServerListIndex,
   serverWorkspaceStatus,
 } from "@/lib/server-workspace";
+import { serverWorkspaceStatusContent } from "@/lib/server-workspace-status";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
 import type { ServerListItem } from "@/query/servers";
 
-import { serverStatusContent } from "./server-status";
-
 function ServerRowStatus({
   server,
+  trafficState,
 }: {
   server: ServerListItem;
+  trafficState: ServerTrafficState | undefined;
 }): React.ReactElement {
-  const content = serverStatusContent(serverWorkspaceStatus(server));
+  const content = serverWorkspaceStatusContent(
+    serverWorkspaceStatus(server, Date.now(), trafficState),
+  );
   return <StatusDot label={content.label()} tone={content.tone} />;
+}
+
+/** Slim quota meter plus the used/quota/reset line; empty when no quota. */
+function ServerRowTraffic({
+  summary,
+}: {
+  summary: ServerTrafficSummaryDTO | undefined;
+}): React.ReactElement {
+  if (!summary) {
+    // Reserve the same height so a late summary never shifts the row.
+    return <div className="h-6" aria-hidden="true" />;
+  }
+  const state = serverTrafficStateContent[summary.state];
+  return (
+    <div className="flex h-6 flex-col justify-center gap-1">
+      <Meter
+        aria-label={m.admin_servers_list_traffic_meter_label({
+          server: summary.serverName,
+        })}
+        className="gap-0"
+        getAriaValueText={() =>
+          m.admin_servers_list_traffic_percent({
+            percent: Math.round(summary.usedPercent),
+          })
+        }
+        max={100}
+        value={Math.min(100, Math.max(0, summary.usedPercent))}
+      >
+        <MeterTrack className="h-1 rounded-full">
+          <MeterIndicator
+            className={cn(
+              "transition-[width]",
+              trafficMeterToneClass[state.tone],
+            )}
+          />
+        </MeterTrack>
+      </Meter>
+      <span
+        className={cn(
+          "truncate text-xs tabular-nums",
+          trafficTextToneClass[state.tone],
+        )}
+      >
+        {trafficUsedSummary(summary)}
+      </span>
+    </div>
+  );
+}
+
+function filterOptions(): { label: string; value: ServerTrafficFilter }[] {
+  return [
+    { label: m.admin_servers_list_traffic_filter_all(), value: "all" },
+    { label: m.admin_servers_list_traffic_filter_alerts(), value: "alerts" },
+    {
+      label: m.admin_servers_list_traffic_filter_suspended(),
+      value: "suspended",
+    },
+    {
+      label: m.admin_servers_list_traffic_filter_no_quota(),
+      value: "no_quota",
+    },
+  ];
+}
+
+function sortOptions(): { label: string; value: ServerTrafficSort }[] {
+  return [
+    { label: m.admin_servers_list_traffic_sort_default(), value: "default" },
+    { label: m.admin_servers_list_traffic_sort_usage(), value: "usage" },
+  ];
 }
 
 export interface ServerSidebarProps {
   id: string;
   className?: string;
   servers: ServerListItem[] | undefined;
+  traffic: ServerTrafficSummaryDTO[] | undefined;
+  trafficIsError: boolean;
+  search: ServerListSearch;
+  onSearchChange: (patch: Partial<ServerListSearch>) => void;
   isPending: boolean;
   isError: boolean;
 }
@@ -52,14 +157,40 @@ export function ServerSidebar({
   id,
   className,
   servers,
+  traffic,
+  trafficIsError,
+  search,
+  onSearchChange,
   isPending,
   isError,
 }: ServerSidebarProps): React.ReactElement {
   const [query, setQuery] = useState("");
   const navRef = useRef<HTMLElement>(null);
-  const visible = servers ? filterServersByQuery(servers, query) : [];
+  const filter = searchToServerListFilter(search);
+  const filterItems = filterOptions();
+  const sortItems = sortOptions();
+  const summaryById = trafficByServerId(traffic ?? []);
+  const trafficReady = traffic !== undefined && !trafficIsError;
+  const visible = servers
+    ? filterServersByQuery(servers, query)
+        .filter(
+          (server) =>
+            !trafficReady ||
+            matchesTrafficFilter(filter.traffic, summaryById.get(server.id)),
+        )
+        .sort((left, right) =>
+          trafficReady
+            ? compareServersByTraffic(
+                filter.sort,
+                summaryById.get(left.id),
+                summaryById.get(right.id),
+              )
+            : 0,
+        )
+    : [];
   const noServers =
     !isPending && !isError && (!servers || servers.length === 0);
+  const noMatches = visible.length === 0 && !noServers;
 
   const rowLinks = () =>
     Array.from(
@@ -126,6 +257,68 @@ export function ServerSidebar({
         />
       )}
 
+      {noServers ? null : (
+        <div data-slot="server-list-traffic-controls" className="grid gap-2">
+          <Select
+            aria-label={m.admin_servers_list_traffic_filter()}
+            disabled={trafficIsError}
+            items={filterItems}
+            value={filter.traffic}
+            onValueChange={(value: ServerTrafficFilter | null) => {
+              const traffic: ServerTrafficFilter = value ?? "all";
+              onSearchChange({
+                traffic: traffic === "all" ? undefined : traffic,
+              });
+            }}
+          >
+            <SelectTrigger
+              aria-label={m.admin_servers_list_traffic_filter()}
+              size="sm"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectPopup>
+              {filterItems.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+          <Select
+            aria-label={m.admin_servers_list_traffic_sort_label()}
+            disabled={trafficIsError}
+            items={sortItems}
+            value={filter.sort}
+            onValueChange={(value: ServerTrafficSort | null) => {
+              const sort: ServerTrafficSort = value ?? "default";
+              onSearchChange({
+                sort: sort === "default" ? undefined : sort,
+              });
+            }}
+          >
+            <SelectTrigger
+              aria-label={m.admin_servers_list_traffic_sort_label()}
+              size="sm"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectPopup>
+              {sortItems.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+          {trafficIsError ? (
+            <p className="text-xs text-muted-foreground">
+              {m.admin_servers_list_traffic_unavailable()}
+            </p>
+          ) : null}
+        </div>
+      )}
+
       {isPending ? (
         <SidebarListSkeleton rows={6} />
       ) : isError ? (
@@ -152,10 +345,30 @@ export function ServerSidebar({
             </Button>
           </EmptyContent>
         </Empty>
-      ) : visible.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {m.admin_proxies_servers_sidebar_no_matches({ query: query.trim() })}
-        </p>
+      ) : noMatches ? (
+        <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+          {query.trim() ? (
+            <p>
+              {m.admin_proxies_servers_sidebar_no_matches({
+                query: query.trim(),
+              })}
+            </p>
+          ) : (
+            <p>{m.admin_servers_list_traffic_no_matches()}</p>
+          )}
+          {filter.traffic === "all" ? null : (
+            <Button
+              className="self-start"
+              onClick={() =>
+                onSearchChange({ traffic: undefined, sort: undefined })
+              }
+              size="xs"
+              variant="ghost"
+            >
+              {m.admin_servers_list_traffic_filter_clear()}
+            </Button>
+          )}
+        </div>
       ) : (
         <nav
           ref={navRef}
@@ -163,30 +376,49 @@ export function ServerSidebar({
           onKeyDown={handleListKeyDown}
         >
           <ul className="flex flex-col gap-1">
-            {visible.map((server) => (
-              <li key={server.id}>
-                <Link
-                  to="/admin/servers/$serverId/overview"
-                  params={{ serverId: server.id }}
-                  data-server-link
-                  className={cn(
-                    "flex flex-col gap-1 rounded-lg px-2.5 py-2 outline-none",
-                    "hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/24",
-                    "aria-[current=page]:bg-accent",
-                  )}
-                >
-                  <span className="flex min-w-0 items-center justify-between gap-2">
-                    <span className="min-w-0 truncate text-sm font-medium">
-                      {server.name}
+            {visible.map((server) => {
+              const summary = summaryById.get(server.id);
+              return (
+                <li key={server.id}>
+                  <Link
+                    to="/admin/servers/$serverId/overview"
+                    params={{ serverId: server.id }}
+                    // Keep the list filter when opening a server and going
+                    // back to the index.
+                    search={() => search}
+                    data-server-link
+                    className={cn(
+                      "flex flex-col gap-1.5 rounded-lg px-2.5 py-2 outline-none",
+                      "hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/24",
+                      "aria-[current=page]:bg-accent",
+                    )}
+                  >
+                    <span className="flex min-w-0 items-center justify-between gap-2">
+                      <span className="min-w-0 truncate text-sm font-medium">
+                        {server.name}
+                      </span>
+                      <ServerRowStatus
+                        server={server}
+                        trafficState={
+                          summary?.state ??
+                          (server.trafficSuspended
+                            ? "suspended_quota"
+                            : undefined)
+                        }
+                      />
                     </span>
-                    <ServerRowStatus server={server} />
-                  </span>
-                  <span className="truncate font-mono text-xs text-muted-foreground">
-                    {server.address}
-                  </span>
-                </Link>
-              </li>
-            ))}
+                    <span className="truncate font-mono text-xs text-muted-foreground">
+                      {server.address}
+                    </span>
+                    {trafficReady ? (
+                      <ServerRowTraffic summary={summary} />
+                    ) : (
+                      <div className="h-6" aria-hidden="true" />
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </nav>
       )}

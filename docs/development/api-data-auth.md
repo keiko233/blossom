@@ -36,6 +36,13 @@ Rules:
 - Export the TanStack Query key constant beside the functions the UI caches (`SERVERS_QUERY_KEY`).
 - Server-only helpers that are not endpoints (`settings-store.ts`, `config-change.ts`, `admin-audit-record.ts`, …) also live in `query/`; only exported `createServerFn` values are callable from the client.
 
+### Server traffic quotas
+
+The admin traffic API's server functions live in `query/server-traffic.ts` (`SERVER_TRAFFIC_QUERY_KEY`), backed by the implementations in `query/server-traffic-service.ts`. Reads: `getServerTraffic({ serverId })` (lazily rolls a due period first and returns `null` without a quota) and `listServerTrafficSummaries()` (two batched statements: every quota row plus the seven-day daily rows; read-only, never rolls). Audited mutations: `saveServerTrafficQuota`, `deleteServerTrafficQuota`, `alignServerTrafficUsage`, `setServerTrafficBypass`, `suspendServerTraffic`, `resumeServerTraffic`, `resetServerTrafficPeriod`. A pending `quota_exhausted` suspension is re-evaluated with guarded UPDATEs after each policy write (`reconcileServerTrafficSuspension`); expected failures come back as `{ ok: false, reason }`.
+
+- **Manual resume while exhausted.** `resumeServerTraffic` clears any suspension. When the quota is still exhausted under a `suspend` policy, it ensures `bypassUntilPeriodEnd = true` and returns `bypassed: true`, so the administrator's intent cannot be undone by the next traffic report.
+- **Schedule edits keep counters.** Saving a changed `resetPeriod`/`resetDay`/`resetTimezone` keeps the stored period start (counters stay attached to it) and recomputes the end as the next boundary after `now`; `none` clears the end.
+
 ## Agent API (oRPC)
 
 The oRPC router (`app/src/orpc/router/index.ts`) exposes exactly the agent surface: `agent.getConfigV3` (`GET /agent/config/v3`), `agent.heartbeat` (`POST /agent/heartbeat`), `agent.reportTraffic` (`POST /agent/traffic`), mounted under `/api` (OpenAPI) and `/api/rpc` (RPC). Definitions are in `app/src/orpc/proxy/agent.ts`; request/response zod schemas in `app/src/orpc/proxy/schema.ts`.

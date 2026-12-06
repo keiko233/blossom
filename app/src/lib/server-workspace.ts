@@ -4,6 +4,8 @@ import {
   type ServerHealth,
 } from "@blossom/domain/agent-status";
 
+import type { ServerTrafficState } from "@/lib/server-traffic-schema";
+
 /**
  * Pure helpers for the server workspace sidebar: the status a server shows
  * there, the search filter, and the arrow-key rule for moving through the list.
@@ -14,7 +16,10 @@ import {
  * `awaiting_installation` is a server whose agent has never reported a
  * heartbeat. Every other value is the agent-health verdict.
  */
-export type ServerWorkspaceStatus = ServerHealth | "awaiting_installation";
+export type ServerWorkspaceStatus =
+  | ServerHealth
+  | "awaiting_installation"
+  | "traffic_suspended";
 
 /** The servers workspace index, where the list itself is the mobile page. */
 export function isServerIndexPath(pathname: string): boolean {
@@ -26,10 +31,14 @@ export function isServerIndexPath(pathname: string): boolean {
 /**
  * A server with no heartbeat has never been installed, so "offline" would
  * mislead. Disabled still wins because it is an explicit operator decision.
+ * A reachable agent that a quota policy suspended is `traffic_suspended`:
+ * the agent is online but serving nothing. An offline agent stays offline —
+ * its quota state may be stale until it reports again.
  */
 export function serverWorkspaceStatus(
   server: AgentStatusLike,
   now = Date.now(),
+  trafficState?: ServerTrafficState,
 ): ServerWorkspaceStatus {
   if (!server.enabled) {
     return "disabled";
@@ -37,7 +46,14 @@ export function serverWorkspaceStatus(
   if (!server.lastSeenAt) {
     return "awaiting_installation";
   }
-  return deriveServerHealth(server, now);
+  const health = deriveServerHealth(server, now);
+  if (
+    health === "agent_offline" ||
+    (trafficState !== "suspended_quota" && trafficState !== "suspended_manual")
+  ) {
+    return health;
+  }
+  return "traffic_suspended";
 }
 
 /**

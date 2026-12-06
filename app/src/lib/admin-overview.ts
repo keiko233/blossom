@@ -4,6 +4,8 @@ import {
   type ServerHealth,
 } from "@blossom/domain/agent-status";
 
+import type { ServerTrafficSummaryDTO } from "@/lib/server-traffic-schema";
+
 /** Subscriptions expiring within this many days are flagged on the overview. */
 export const EXPIRING_SOON_DAYS = 7;
 
@@ -81,6 +83,43 @@ export interface ServerOverviewSummary {
   online: number;
   /** Servers needing attention, most severe first (not truncated). */
   attention: ServerAttentionItem[];
+}
+
+/**
+ * Traffic quota alerts for the overview: a server is listed when its serving
+ * state is not `ok` or its projection exhausts before the period resets with
+ * any confidence. Suspended servers sort first, then exhausted/bypassed ones,
+ * then everything else by usage; ties fall back to the server id.
+ */
+export function summarizeTrafficAlerts(
+  summaries: readonly ServerTrafficSummaryDTO[],
+  limit = OVERVIEW_LIST_LIMIT,
+): { alerts: ServerTrafficSummaryDTO[]; count: number } {
+  const alerts = summaries.filter(
+    (summary) =>
+      summary.state !== "ok" ||
+      (summary.exhaustsBeforeReset && summary.confidence !== "none"),
+  );
+  const severity = (summary: ServerTrafficSummaryDTO): number => {
+    switch (summary.state) {
+      case "suspended_quota":
+      case "suspended_manual":
+        return 0;
+      case "exhausted":
+      case "notify_only_exhausted":
+      case "bypassed":
+        return 1;
+      default:
+        return 2;
+    }
+  };
+  alerts.sort(
+    (left, right) =>
+      severity(left) - severity(right) ||
+      right.usedPercent - left.usedPercent ||
+      left.serverId.localeCompare(right.serverId),
+  );
+  return { alerts: alerts.slice(0, limit), count: alerts.length };
 }
 
 /** Health states an admin should act on; "disabled" is intentional. */
