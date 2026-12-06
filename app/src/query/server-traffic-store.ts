@@ -8,6 +8,11 @@ import { randomUUID } from "node:crypto";
 
 import { type Database, db } from "@/db";
 import { serverTrafficQuota } from "@/db/server-traffic-schema";
+import {
+  applyServerTrafficSuspensionChange,
+  type ApplyServerTrafficSuspensionChangeInput,
+  type ApplyServerTrafficSuspensionChangeResult,
+} from "@/query/server-traffic-state";
 
 /*
  * Server-only storage for per-server host traffic quota periods. Imported by
@@ -65,11 +70,21 @@ export interface RollResult {
   resumed: boolean;
 }
 
-/** Bounded scheduler sweep outcome. `resumedServerIds` feeds the PR 3 gate. */
+export type ServerTrafficTransition = (
+  input: ApplyServerTrafficSuspensionChangeInput,
+) => Promise<ApplyServerTrafficSuspensionChangeResult>;
+
+/** Bounded scheduler sweep outcome. */
 export interface ServerTrafficSweepResult {
   scanned: number;
   rolled: number;
   resumedServerIds: string[];
+  /**
+   * Servers whose resume transition was recorded and pushed, including
+   * transit servers linked to a resumed exit. Callers dedupe before exposing
+   * a count; server ids never leave the server.
+   */
+  notifiedServerIds: string[];
   errors: number;
 }
 
@@ -218,12 +233,20 @@ export async function rollServerTrafficPeriodIfDue(
 /**
  * Rolls up to `limit` elapsed quota periods, oldest end first, one server at
  * a time. A failure on one server is logged and counted without aborting the
- * sweep. Post-resume publish-gate and push work belongs to PR 3.
+ * sweep. A resumed server's publish-gate transition and `config.notify` run
+ * after that rollover has committed; a transition failure is logged and never
+ * fails the sweep or changes the rollover result.
  */
 export async function sweepServerTrafficPeriods(
-  options: { limit: number; now: Date },
+  options: {
+    limit: number;
+    now: Date;
+    /** Test seam; defaults to the real publish-gate transition. */
+    transition?: ServerTrafficTransition;
+  },
   database: DbHandle = db,
 ): Promise<ServerTrafficSweepResult> {
+  const transition = options.transition ?? applyServerTrafficSuspensionChange;
   const due = await database
     .select({ serverId: serverTrafficQuota.serverId })
     .from(serverTrafficQuota)
@@ -240,6 +263,7 @@ export async function sweepServerTrafficPeriods(
     scanned: due.length,
     rolled: 0,
     resumedServerIds: [],
+    notifiedServerIds: [],
     errors: 0,
   };
 
@@ -252,7 +276,24 @@ export async function sweepServerTrafficPeriods(
       );
       if (outcome.status === "rolled") {
         result.rolled += 1;
-        if (outcome.resumed) result.resumedServerIds.push(serverId);
+        if (outcome.resumed) {
+          result.resumedServerIds.push(serverId);
+          try {
+            const changed = await transition({
+              serverId,
+              change: "resumed",
+              reason: "quota_exhausted",
+              database,
+            });
+            result.notifiedServerIds.push(...changed.notifiedServerIds);
+          } catch (error) {
+            console.warn(
+              `[server-traffic] resume transition failed for ${serverId}: ${
+                error instanceof Error ? error.message : "unknown error"
+              }`,
+            );
+          }
+        }
       }
     } catch (error) {
       result.errors += 1;
@@ -265,9 +306,6 @@ export async function sweepServerTrafficPeriods(
       );
     }
   }
-
-  // PR 3 hooks the post-resume publish gate and WS notification for
-  // `resumedServerIds` here, after this sweep has committed.
 
   return result;
 }

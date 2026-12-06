@@ -81,6 +81,7 @@ export async function handleServerTrafficMaintenance(
       scanned: swept.scanned,
       rolled: swept.rolled,
       resumed: swept.resumedServerIds.length,
+      notified: new Set(swept.notifiedServerIds).size,
       errors: swept.errors,
       pruned,
       limit,

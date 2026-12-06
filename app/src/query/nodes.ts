@@ -14,6 +14,7 @@ import {
   node,
   server,
 } from "@/db/proxy-schema";
+import { serverTrafficQuota } from "@/db/server-traffic-schema";
 import { fromInput, fromResult } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
 import { notifyAgentConfigChanged } from "@/lib/agent-notifications";
@@ -80,6 +81,8 @@ export interface NodeListItem {
     name: string;
     address: string;
     enabled: boolean;
+    /** Whether a traffic suspension is withholding this server's nodes. */
+    trafficSuspended: boolean;
     agentTokenPrefix: string | null;
     lastSeenAt: Date | null;
     heartbeatIntervalSeconds: number;
@@ -119,12 +122,17 @@ export const listNodes = createServerFn({ method: "GET" }).handler(async () => {
   await ensureAdmin();
   const { db } = await import("@/db");
   const rows = await db
-    .select({ node, server })
+    .select({
+      node,
+      server,
+      trafficSuspended: serverTrafficQuota.suspendedAt,
+    })
     .from(node)
     .innerJoin(server, eq(server.id, node.serverId))
+    .leftJoin(serverTrafficQuota, eq(serverTrafficQuota.serverId, server.id))
     .orderBy(desc(node.createdAt));
 
-  return rows.map(({ node: n, server: s }) => ({
+  return rows.map(({ node: n, server: s, trafficSuspended }) => ({
     id: n.id,
     name: n.name,
     remark: n.remark,
@@ -143,6 +151,7 @@ export const listNodes = createServerFn({ method: "GET" }).handler(async () => {
       name: s.name,
       address: s.address,
       enabled: s.enabled,
+      trafficSuspended: trafficSuspended !== null,
       agentTokenPrefix: s.agentTokenPrefix,
       lastSeenAt: s.lastSeenAt,
       heartbeatIntervalSeconds: s.heartbeatIntervalSeconds,
@@ -164,14 +173,19 @@ export const getNode = createServerFn({ method: "GET" })
     await ensureAdmin();
     const { db } = await import("@/db");
     const [row] = await db
-      .select({ node, server })
+      .select({
+        node,
+        server,
+        trafficSuspended: serverTrafficQuota.suspendedAt,
+      })
       .from(node)
       .innerJoin(server, eq(server.id, node.serverId))
+      .leftJoin(serverTrafficQuota, eq(serverTrafficQuota.serverId, server.id))
       .where(eq(node.id, data.id));
     if (!row) {
       throw new Error("Not found");
     }
-    const { node: n, server: s } = row;
+    const { node: n, server: s, trafficSuspended } = row;
     return {
       id: n.id,
       name: n.name,
@@ -192,6 +206,7 @@ export const getNode = createServerFn({ method: "GET" })
         remark: s.remark,
         address: s.address,
         enabled: s.enabled,
+        trafficSuspended: trafficSuspended !== null,
         agentTokenPrefix: s.agentTokenPrefix,
         lastSeenAt: s.lastSeenAt,
         heartbeatIntervalSeconds: s.heartbeatIntervalSeconds,

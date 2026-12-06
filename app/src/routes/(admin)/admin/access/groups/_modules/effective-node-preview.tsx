@@ -95,7 +95,9 @@ export function EffectiveNodePreviewPanel({
                       <NodeHealthBadge health={health} />
                       {filtered ? (
                         <span className="text-xs text-muted-foreground">
-                          {m.admin_access_preview_withheld()}
+                          {node.serverSummary.trafficSuspended
+                            ? m.admin_access_preview_traffic_suspended()
+                            : m.admin_access_preview_withheld()}
                         </span>
                       ) : null}
                     </div>

@@ -16,6 +16,8 @@ import {
 export interface PreviewNodeServer extends AgentStatusLike {
   id: string;
   name: string;
+  /** A traffic suspension hides the server's nodes like a disable does. */
+  trafficSuspended?: boolean;
 }
 
 /** The subset of the admin node list the preview reads. */
@@ -43,8 +45,9 @@ export interface EffectiveNode {
   /** The node-level view of the agent's last report; not client reachability. */
   health: NodeHealth;
   /**
-   * Disabled node or disabled server: the subscription query drops it, so it
-   * is not handed to any subscription however the groups are set up.
+   * Disabled node, disabled server, or a traffic-suspended server: the
+   * subscription query drops it, so it is not handed to any subscription
+   * however the groups are set up.
    */
   filtered: boolean;
   /** Selected groups that contain this node (empty for a direct selection). */
@@ -57,7 +60,7 @@ export interface EffectiveNodePreview {
    * direct selections keep their first-occurrence membership order.
    */
   nodes: EffectiveNode[];
-  /** Nodes dropped from subscriptions because the node or server is disabled. */
+  /** Nodes dropped from subscriptions by a disable or traffic suspension. */
   filteredCount: number;
   /** Not filtered, but the last agent report does not show it serving or idle. */
   needsAttentionCount: number;
@@ -114,7 +117,9 @@ function buildPreview(input: {
     return {
       node,
       health,
-      filtered: FILTERED_HEALTH.has(health),
+      filtered:
+        FILTERED_HEALTH.has(health) ||
+        node.serverSummary.trafficSuspended === true,
       groupIds,
     };
   });

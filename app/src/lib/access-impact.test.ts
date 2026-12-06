@@ -23,6 +23,7 @@ function makeNode(
   overrides: {
     enabled?: boolean;
     serverEnabled?: boolean;
+    trafficSuspended?: boolean;
     serverName?: string;
     lastSeenSecondsAgo?: number | null;
     active?: boolean;
@@ -42,6 +43,7 @@ function makeNode(
       id: `srv-${id}`,
       name: overrides.serverName ?? "alpha",
       enabled: overrides.serverEnabled ?? true,
+      trafficSuspended: overrides.trafficSuspended ?? false,
       lastSeenAt:
         overrides.lastSeenSecondsAgo === null
           ? null
@@ -101,10 +103,11 @@ describe("previewEffectiveNodes", () => {
       makeNode("on"),
       makeNode("off", { enabled: false }),
       makeNode("srv-off", { serverEnabled: false }),
+      makeNode("srv-suspended", { trafficSuspended: true }),
     ];
     const preview = previewEffectiveNodes({
       groupIds: ["g"],
-      groups: [group("g", ["on", "off", "srv-off"])],
+      groups: [group("g", ["on", "off", "srv-off", "srv-suspended"])],
       nodes,
       now: NOW,
     });
@@ -118,7 +121,13 @@ describe("previewEffectiveNodes", () => {
       filtered: true,
       health: "server_disabled",
     });
-    expect(preview.filteredCount).toBe(2);
+    // A suspended server keeps its live agent: health is truthful, but the
+    // subscription query still drops the node.
+    expect(byId["srv-suspended"]).toMatchObject({
+      filtered: true,
+      health: "serving",
+    });
+    expect(preview.filteredCount).toBe(3);
     expect(distributableCount(preview)).toBe(1);
   });
 

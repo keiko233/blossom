@@ -28,6 +28,7 @@ const ROUTE_AUDIT_ACTIONS: readonly string[] = [
   "server.pty_close",
   "server.traffic_threshold",
   "server.traffic_suspend",
+  "server.traffic_resume",
   "server.ssh_pty_open",
   "server.ssh_pty_close",
   "server.ssh_sftp",
@@ -152,6 +153,7 @@ describe("every admin POST server function is audited and admin-gated", () => {
     const source = [
       "../query/pty-audit.ts",
       "../query/server-host-traffic.ts",
+      "../query/server-traffic-state.ts",
       "../query/ssh-pty-audit.ts",
       "../query/ssh-sftp-audit.ts",
       "../query/log-audit.ts",

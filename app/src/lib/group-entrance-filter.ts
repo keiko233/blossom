@@ -40,6 +40,8 @@ export interface EntranceStatusNode {
   serverSummary: AgentStatusLike & {
     id: string;
     name: string;
+    /** A traffic suspension withholds the node despite a live agent. */
+    trafficSuspended?: boolean;
   };
 }
 
@@ -76,6 +78,12 @@ export function deriveEntranceStatus(
     now,
   );
   if (WITHHELD_HEALTH.has(health)) {
+    return { health, readiness: "withheld", publication: "withheld" };
+  }
+  // The agent is connected (so the health stays truthful), but the server
+  // serves no subscriber traffic while suspended. Withhold it from the
+  // available column; the editor's own copy explains readiness, not reachability.
+  if (node.serverSummary.trafficSuspended === true) {
     return { health, readiness: "withheld", publication: "withheld" };
   }
   if (APPLIED_HEALTH.has(health)) {

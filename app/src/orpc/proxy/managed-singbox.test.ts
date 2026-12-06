@@ -7,6 +7,8 @@ import { encodePeerLinkIdentity } from "@blossom/domain/link-identity";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
+import { stripSubscriberIntent } from "@/query/server-traffic-serving";
+
 import {
   compileManagedServerConfig,
   ManagedCompileError,
@@ -379,6 +381,46 @@ describe("managed snapshot compiler", () => {
         privateKeyPem: "PEER-A-KEY",
       }),
     ]);
+  });
+
+  it("compiles a stripped intent without subscriber or port-forward listeners", () => {
+    const intent = stageIntent();
+    intent.portForwards = [
+      {
+        forwardId: "pf1",
+        runtimeTag: "relay-in-pf1",
+        listenAddress: "::",
+        listenPort: 7000,
+        network: "both",
+        overrideAddress: "203.0.113.50",
+        overridePort: 443,
+        outboundTag: null,
+      },
+    ];
+    const stripped = stripSubscriberIntent(intent);
+    expect(stripped.subscriberInbounds).toEqual([]);
+    expect(stripped.portForwards).toEqual([]);
+
+    const result = compileManagedServerConfig({
+      intent: stripped,
+      // The suspended compile passes the already-empty base subscriber config.
+      subscriberConfig: {
+        ...subscriberConfig(),
+        inbounds: [],
+      },
+      ruleSetArtifacts: [ruleSetArtifact()],
+      tlsMaterial: tlsMaterial(intent),
+      peerCredentials: credentials(),
+    });
+
+    const inbounds = result.config.inbounds as unknown as { tag: string }[];
+    expect(inbounds.map((inbound) => inbound.tag)).toEqual(["peer-in-pin1"]);
+    // Peer plumbing stays: the server is still a reachable link hop.
+    expect(
+      (result.config.outbounds as unknown as { tag: string }[]).map(
+        (outbound) => outbound.tag,
+      ),
+    ).toEqual(["direct", "direct-dprof1", "peer-out-pout1"]);
   });
 
   it("maps every source link to its own outbound and keeps remote tags local-only", () => {

@@ -65,7 +65,9 @@ import {
   SERVER_HOST_TRAFFIC_DAILY_RETENTION_DAYS,
   SERVER_HOST_TRAFFIC_REPORT_RETENTION_DAYS,
   type HostTrafficOutcome,
+  type ServerTrafficTransition,
 } from "./server-host-traffic";
+import type { ApplyServerTrafficSuspensionChangeInput } from "./server-traffic-state";
 
 type Driver = "node-postgres" | "neon-http";
 const drivers: Driver[] = ["node-postgres"];
@@ -184,7 +186,12 @@ function iface(
 function record(
   serverId: string,
   value: AgentWsV2HostTrafficReportPayload,
-  options: { session?: string; now?: Date; database?: unknown } = {},
+  options: {
+    session?: string;
+    now?: Date;
+    database?: unknown;
+    transition?: ServerTrafficTransition;
+  } = {},
 ): Promise<HostTrafficOutcome> {
   return recordHostTraffic(
     {
@@ -195,6 +202,10 @@ function record(
       now: options.now ?? NOW,
     },
     (options.database ?? hoisted.db) as Parameters<typeof recordHostTraffic>[1],
+    {
+      transition:
+        options.transition ?? (async () => ({ notifiedServerIds: [] })),
+    },
   );
 }
 
@@ -515,6 +526,129 @@ describe.skipIf(!pgUrl).each(drivers)("recordHostTraffic on %s", (driver) => {
       first.suspended_at,
     );
     expect(await auditCount("server.traffic_suspend", "srv-once")).toBe(1);
+  });
+
+  it("calls the suspension transition after the ingest commits", async () => {
+    await seedServer("srv-hook");
+    await seedQuota({ serverId: "srv-hook", quotaBytes: 100 });
+    const calls: ApplyServerTrafficSuspensionChangeInput[] = [];
+
+    const outcome = await record(
+      "srv-hook",
+      report("ht-hook-0001", [iface("eth0", 100, 0, true)]),
+      {
+        transition: async (input) => {
+          calls.push(input);
+          return { notifiedServerIds: [input.serverId] };
+        },
+      },
+    );
+
+    expect(outcome).toMatchObject({
+      result: "applied",
+      suspendedNow: true,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      serverId: "srv-hook",
+      change: "suspended",
+      reason: "quota_exhausted",
+    });
+    expect(calls[0]!.database).toBeDefined();
+  });
+
+  it("keeps the ingest ack when the suspension transition throws", async () => {
+    await seedServer("srv-hook-fail");
+    await seedQuota({ serverId: "srv-hook-fail", quotaBytes: 100 });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const outcome = await record(
+      "srv-hook-fail",
+      report("ht-hook-fail-0001", [iface("eth0", 100, 0, true)]),
+      {
+        transition: async () => {
+          throw new Error("transition down");
+        },
+      },
+    );
+
+    expect(outcome).toMatchObject({
+      result: "applied",
+      usedBytes: 100,
+      suspendedNow: true,
+    });
+    expect(await auditCount("server.traffic_suspend", "srv-hook-fail")).toBe(1);
+    const logged = warn.mock.calls.map((call) => call.join(" ")).join("\n");
+    expect(logged).toContain("srv-hook-fail");
+    expect(logged).toContain("transition down");
+  });
+
+  it("calls the resume transition after a committed rollover", async () => {
+    await seedServer("srv-resume-hook");
+    await seedQuota({
+      serverId: "srv-resume-hook",
+      quotaBytes: 1_000,
+      currentStart: "2026-11-01T00:00:00.000Z",
+      currentEnd: "2026-12-01T00:00:00.000Z",
+      suspendedAt: "2026-11-20T00:00:00.000Z",
+      suspendReason: "quota_exhausted",
+    });
+    const calls: ApplyServerTrafficSuspensionChangeInput[] = [];
+
+    const outcome = await record(
+      "srv-resume-hook",
+      report("ht-resume-hook-0001", [iface("eth0", 10, 0, true)]),
+      {
+        transition: async (input) => {
+          calls.push(input);
+          return { notifiedServerIds: [input.serverId] };
+        },
+      },
+    );
+
+    expect(outcome).toMatchObject({
+      result: "applied",
+      resumed: true,
+      suspendedNow: false,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      serverId: "srv-resume-hook",
+      change: "resumed",
+      reason: "quota_exhausted",
+    });
+  });
+
+  it("keeps the ingest ack when the resume transition throws", async () => {
+    await seedServer("srv-resume-fail");
+    await seedQuota({
+      serverId: "srv-resume-fail",
+      quotaBytes: 1_000,
+      currentStart: "2026-11-01T00:00:00.000Z",
+      currentEnd: "2026-12-01T00:00:00.000Z",
+      suspendedAt: "2026-11-20T00:00:00.000Z",
+      suspendReason: "quota_exhausted",
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const outcome = await record(
+      "srv-resume-fail",
+      report("ht-resume-fail-0001", [iface("eth0", 10, 0, true)]),
+      {
+        transition: async () => {
+          throw new Error("resume transition down");
+        },
+      },
+    );
+
+    expect(outcome).toMatchObject({
+      result: "applied",
+      resumed: true,
+      suspendedNow: false,
+    });
+    const logged = warn.mock.calls.map((call) => call.join(" ")).join("\n");
+    expect(logged).toContain("srv-resume-fail");
+    expect(logged).toContain("resume transition down");
   });
 
   it("never suspends notify_only or bypassed servers", async () => {

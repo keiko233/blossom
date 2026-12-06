@@ -14,6 +14,10 @@ import { listEnabledServerNodes } from "@/query/agent";
 import { getCertificateAgentContext } from "@/query/certificate-agent";
 import { loadManagedCompileState } from "@/query/managed-compile-state";
 import { listEnabledRules } from "@/query/rule-access";
+import {
+  isServerTrafficSuspended,
+  stripSubscriberIntent,
+} from "@/query/server-traffic-serving";
 import { getServerActiveSubscriptionsByNode } from "@/query/subscription-access";
 
 import {
@@ -143,6 +147,14 @@ export async function buildAgentDesiredState(
   options: AgentDesiredStateOptions = {},
 ): Promise<AgentDesiredState> {
   const checkedAt = Date.now();
+  // The server row (and its publish-gate sequence) was read before this
+  // function, matching `getAgentConfigV3`. Reading the suspension before
+  // compiling is required because it gates the subscriber inbounds; it only
+  // ever removes serving state, so it cannot conflict with a newer sequence.
+  const trafficSuspended = await isServerTrafficSuspended(
+    server.id,
+    options.database,
+  );
   const [
     {
       config,
@@ -154,7 +166,11 @@ export async function buildAgentDesiredState(
     certificateContext,
     managedState,
   ] = await Promise.all([
-    compileAgentServerConfig(server.id, server.enabled, options.database),
+    compileAgentServerConfig(
+      server.id,
+      server.enabled && !trafficSuspended,
+      options.database,
+    ),
     getCertificateAgentContext(server.id, {
       database: options.database,
       advanceIssuance: options.advanceCertificates ?? true,
@@ -223,10 +239,17 @@ export async function buildAgentDesiredState(
     );
   }
 
+  // A suspended server serves no subscriber-facing listeners. Peer inbounds
+  // and outbounds stay so it remains a reachable link hop; subscriber ingress
+  // and port forwards are removed so no client-facing tunnel starts. This
+  // transformed intent is also what validation uses.
+  const effectiveIntent = trafficSuspended
+    ? stripSubscriberIntent(managedState.intent)
+    : managedState.intent;
   let compiled: ReturnType<typeof compileManagedServerConfig>;
   try {
     compiled = compileManagedServerConfig({
-      intent: managedState.intent,
+      intent: effectiveIntent,
       subscriberConfig: config,
       legacyRouteRules,
       ruleSetArtifacts: managedState.ruleSetArtifacts,
@@ -273,8 +296,11 @@ export async function buildAgentDesiredState(
     certificateArtifacts,
     managed: compiled.extension,
   } satisfies AgentConfigV3Output;
+  // Validate against the intent that was actually compiled, not the frozen
+  // one: a suspended server intentionally omits its subscriber and port-forward
+  // listeners while keeping peer plumbing.
   const validation = validateMaterializedSnapshotAgainstIntent(
-    managedState.intent,
+    effectiveIntent,
     validationSnapshot,
   );
   if (!validation.ok) {

@@ -242,7 +242,11 @@ describe.skipIf(!pgUrl).each(drivers)(
 
     function sweep(limit: number) {
       return sweepServerTrafficPeriods(
-        { limit, now: NOW },
+        {
+          limit,
+          now: NOW,
+          transition: async () => ({ notifiedServerIds: [] }),
+        },
         database as Parameters<typeof sweepServerTrafficPeriods>[1],
       );
     }
@@ -577,6 +581,7 @@ describe.skipIf(!pgUrl).each(drivers)(
         scanned: 1,
         rolled: 1,
         resumedServerIds: [],
+        notifiedServerIds: [],
         errors: 0,
       });
       expect(await cycleRows("srv-a")).toHaveLength(1);
@@ -610,6 +615,7 @@ describe.skipIf(!pgUrl).each(drivers)(
         scanned: 3,
         rolled: 2,
         resumedServerIds: ["srv-a"],
+        notifiedServerIds: [],
         errors: 1,
       });
       expect(error).toHaveBeenCalledTimes(1);
@@ -622,6 +628,85 @@ describe.skipIf(!pgUrl).each(drivers)(
       expect(await cycleRows("srv-bad")).toHaveLength(0);
       const bad = await quotaRow("srv-bad");
       expect(iso(bad.current_period_start)).toBe(OLD_START);
+    });
+
+    it("calls the resume transition and collects notified ids", async () => {
+      await seedServer("srv-hook");
+      await seedQuota({
+        serverId: "srv-hook",
+        currentEnd: "2026-12-01T00:00:00.000Z",
+        suspendedAt: OLD_START,
+        suspendReason: "quota_exhausted",
+        autoResumeOnReset: true,
+      });
+      const calls: { serverId: string; change: string; reason: string }[] = [];
+
+      const result = await sweepServerTrafficPeriods(
+        {
+          limit: 10,
+          now: NOW,
+          transition: async (input) => {
+            calls.push({
+              serverId: input.serverId,
+              change: input.change,
+              reason: input.reason,
+            });
+            return { notifiedServerIds: [input.serverId, "srv-transit"] };
+          },
+        },
+        database as Parameters<typeof sweepServerTrafficPeriods>[1],
+      );
+
+      expect(result).toMatchObject({
+        scanned: 1,
+        rolled: 1,
+        resumedServerIds: ["srv-hook"],
+        notifiedServerIds: ["srv-hook", "srv-transit"],
+        errors: 0,
+      });
+      expect(calls).toEqual([
+        {
+          serverId: "srv-hook",
+          change: "resumed",
+          reason: "quota_exhausted",
+        },
+      ]);
+      expect(iso((await quotaRow("srv-hook")).suspended_at)).toBeNull();
+    });
+
+    it("keeps sweeping when a resume transition throws", async () => {
+      await seedServer("srv-hook-fail");
+      await seedQuota({
+        serverId: "srv-hook-fail",
+        currentEnd: "2026-12-01T00:00:00.000Z",
+        suspendedAt: OLD_START,
+        suspendReason: "quota_exhausted",
+        autoResumeOnReset: true,
+      });
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      const result = await sweepServerTrafficPeriods(
+        {
+          limit: 10,
+          now: NOW,
+          transition: async () => {
+            throw new Error("resume transition down");
+          },
+        },
+        database as Parameters<typeof sweepServerTrafficPeriods>[1],
+      );
+
+      expect(result).toMatchObject({
+        scanned: 1,
+        rolled: 1,
+        resumedServerIds: ["srv-hook-fail"],
+        notifiedServerIds: [],
+        errors: 0,
+      });
+      expect(iso((await quotaRow("srv-hook-fail")).suspended_at)).toBeNull();
+      const logged = warn.mock.calls.map((call) => call.join(" ")).join("\n");
+      expect(logged).toContain("srv-hook-fail");
+      expect(logged).toContain("resume transition down");
     });
   },
 );
