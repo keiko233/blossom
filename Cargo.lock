@@ -352,7 +352,7 @@ dependencies = [
  "openapiv3",
  "prettyplease",
  "progenitor",
- "progenitor-client 0.17.0",
+ "progenitor-client 0.17.1",
  "reqwest",
  "serde",
  "serde_json",
@@ -2657,9 +2657,9 @@ dependencies = [
 
 [[package]]
 name = "progenitor-client"
-version = "0.17.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77fe5eb0bf64f4e2d6753d13a208bd258eb7d8ab3f41aba633a4c87215c0308a"
+checksum = "a36bb717557a81cb3407e419f64c3d1def7a108f3a55e4f5a8ecce80f8fcff3b"
 dependencies = [
  "bytes",
  "futures-core",
