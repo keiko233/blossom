@@ -59,9 +59,9 @@ import { Route as adminAdminOperationsMcpRouteRouteImport } from './routes/(admi
 import { Route as adminAdminOperationsTrafficRouteRouteImport } from './routes/(admin)/admin/operations/traffic/route'
 import { Route as adminAdminServersIndexRouteImport } from './routes/(admin)/admin/servers/index'
 import { Route as adminAdminServersServerIdRouteRouteImport } from './routes/(admin)/admin/servers/$serverId/route'
-import { Route as adminAdminServersNewRouteImport } from './routes/(admin)/admin/servers/new'
 import { Route as adminAdminServersGroupsRouteImport } from './routes/(admin)/admin/servers/groups'
 import { Route as adminAdminServersImportRouteImport } from './routes/(admin)/admin/servers/import'
+import { Route as adminAdminServersNewRouteImport } from './routes/(admin)/admin/servers/new'
 import { Route as adminAdminServersSshCaRouteImport } from './routes/(admin)/admin/servers/ssh-ca'
 import { Route as userDashboardSubscriptionsIndexRouteImport } from './routes/(user)/dashboard/subscriptions/index'
 import { Route as DotwellKnownOauthAuthorizationServerApiAuthRouteImport } from './routes/[.]well-known.oauth-authorization-server.api.auth'
@@ -396,11 +396,6 @@ const adminAdminServersServerIdRouteRoute =
     path: '/$serverId',
     getParentRoute: () => adminAdminServersRouteRoute,
   } as any)
-const adminAdminServersNewRoute = adminAdminServersNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => adminAdminServersRouteRoute,
-} as any)
 const adminAdminServersGroupsRoute = adminAdminServersGroupsRouteImport.update({
   id: '/groups',
   path: '/groups',
@@ -409,6 +404,11 @@ const adminAdminServersGroupsRoute = adminAdminServersGroupsRouteImport.update({
 const adminAdminServersImportRoute = adminAdminServersImportRouteImport.update({
   id: '/import',
   path: '/import',
+  getParentRoute: () => adminAdminServersRouteRoute,
+} as any)
+const adminAdminServersNewRoute = adminAdminServersNewRouteImport.update({
+  id: '/new',
+  path: '/new',
   getParentRoute: () => adminAdminServersRouteRoute,
 } as any)
 const adminAdminServersSshCaRoute = adminAdminServersSshCaRouteImport.update({
@@ -762,9 +762,9 @@ export interface FileRoutesByFullPath {
   '/admin/networking/routing': typeof adminAdminNetworkingRoutingRoute
   '/admin/networking/rule-sets': typeof adminAdminNetworkingRuleSetsRoute
   '/admin/networking/topology': typeof adminAdminNetworkingTopologyRoute
-  '/admin/servers/new': typeof adminAdminServersNewRoute
   '/admin/servers/groups': typeof adminAdminServersGroupsRoute
   '/admin/servers/import': typeof adminAdminServersImportRoute
+  '/admin/servers/new': typeof adminAdminServersNewRoute
   '/admin/servers/ssh-ca': typeof adminAdminServersSshCaRoute
   '/.well-known/oauth-authorization-server/api/auth': typeof DotwellKnownOauthAuthorizationServerApiAuthRoute
   '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
@@ -852,9 +852,9 @@ export interface FileRoutesByTo {
   '/admin/networking/routing': typeof adminAdminNetworkingRoutingRoute
   '/admin/networking/rule-sets': typeof adminAdminNetworkingRuleSetsRoute
   '/admin/networking/topology': typeof adminAdminNetworkingTopologyRoute
-  '/admin/servers/new': typeof adminAdminServersNewRoute
   '/admin/servers/groups': typeof adminAdminServersGroupsRoute
   '/admin/servers/import': typeof adminAdminServersImportRoute
+  '/admin/servers/new': typeof adminAdminServersNewRoute
   '/admin/servers/ssh-ca': typeof adminAdminServersSshCaRoute
   '/.well-known/oauth-authorization-server/api/auth': typeof DotwellKnownOauthAuthorizationServerApiAuthRoute
   '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
@@ -962,9 +962,9 @@ export interface FileRoutesById {
   '/(admin)/admin/networking/routing': typeof adminAdminNetworkingRoutingRoute
   '/(admin)/admin/networking/rule-sets': typeof adminAdminNetworkingRuleSetsRoute
   '/(admin)/admin/networking/topology': typeof adminAdminNetworkingTopologyRoute
-  '/(admin)/admin/servers/new': typeof adminAdminServersNewRoute
   '/(admin)/admin/servers/groups': typeof adminAdminServersGroupsRoute
   '/(admin)/admin/servers/import': typeof adminAdminServersImportRoute
+  '/(admin)/admin/servers/new': typeof adminAdminServersNewRoute
   '/(admin)/admin/servers/ssh-ca': typeof adminAdminServersSshCaRoute
   '/.well-known/oauth-authorization-server/api/auth': typeof DotwellKnownOauthAuthorizationServerApiAuthRoute
   '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
@@ -1070,9 +1070,9 @@ export interface FileRouteTypes {
     | '/admin/networking/routing'
     | '/admin/networking/rule-sets'
     | '/admin/networking/topology'
-    | '/admin/servers/new'
     | '/admin/servers/groups'
     | '/admin/servers/import'
+    | '/admin/servers/new'
     | '/admin/servers/ssh-ca'
     | '/.well-known/oauth-authorization-server/api/auth'
     | '/.well-known/oauth-protected-resource/api/mcp'
@@ -1160,9 +1160,9 @@ export interface FileRouteTypes {
     | '/admin/networking/routing'
     | '/admin/networking/rule-sets'
     | '/admin/networking/topology'
-    | '/admin/servers/new'
     | '/admin/servers/groups'
     | '/admin/servers/import'
+    | '/admin/servers/new'
     | '/admin/servers/ssh-ca'
     | '/.well-known/oauth-authorization-server/api/auth'
     | '/.well-known/oauth-protected-resource/api/mcp'
@@ -1269,9 +1269,9 @@ export interface FileRouteTypes {
     | '/(admin)/admin/networking/routing'
     | '/(admin)/admin/networking/rule-sets'
     | '/(admin)/admin/networking/topology'
-    | '/(admin)/admin/servers/new'
     | '/(admin)/admin/servers/groups'
     | '/(admin)/admin/servers/import'
+    | '/(admin)/admin/servers/new'
     | '/(admin)/admin/servers/ssh-ca'
     | '/.well-known/oauth-authorization-server/api/auth'
     | '/.well-known/oauth-protected-resource/api/mcp'
@@ -1735,13 +1735,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof adminAdminServersServerIdRouteRouteImport
       parentRoute: typeof adminAdminServersRouteRoute
     }
-    '/(admin)/admin/servers/new': {
-      id: '/(admin)/admin/servers/new'
-      path: '/new'
-      fullPath: '/admin/servers/new'
-      preLoaderRoute: typeof adminAdminServersNewRouteImport
-      parentRoute: typeof adminAdminServersRouteRoute
-    }
     '/(admin)/admin/servers/groups': {
       id: '/(admin)/admin/servers/groups'
       path: '/groups'
@@ -1754,6 +1747,13 @@ declare module '@tanstack/react-router' {
       path: '/import'
       fullPath: '/admin/servers/import'
       preLoaderRoute: typeof adminAdminServersImportRouteImport
+      parentRoute: typeof adminAdminServersRouteRoute
+    }
+    '/(admin)/admin/servers/new': {
+      id: '/(admin)/admin/servers/new'
+      path: '/new'
+      fullPath: '/admin/servers/new'
+      preLoaderRoute: typeof adminAdminServersNewRouteImport
       parentRoute: typeof adminAdminServersRouteRoute
     }
     '/(admin)/admin/servers/ssh-ca': {
@@ -2395,9 +2395,9 @@ const adminAdminServersServerIdRouteRouteWithChildren =
 
 interface adminAdminServersRouteRouteChildren {
   adminAdminServersServerIdRouteRoute: typeof adminAdminServersServerIdRouteRouteWithChildren
-  adminAdminServersNewRoute: typeof adminAdminServersNewRoute
   adminAdminServersGroupsRoute: typeof adminAdminServersGroupsRoute
   adminAdminServersImportRoute: typeof adminAdminServersImportRoute
+  adminAdminServersNewRoute: typeof adminAdminServersNewRoute
   adminAdminServersSshCaRoute: typeof adminAdminServersSshCaRoute
   adminAdminServersIndexRoute: typeof adminAdminServersIndexRoute
 }
@@ -2406,9 +2406,9 @@ const adminAdminServersRouteRouteChildren: adminAdminServersRouteRouteChildren =
   {
     adminAdminServersServerIdRouteRoute:
       adminAdminServersServerIdRouteRouteWithChildren,
-    adminAdminServersNewRoute: adminAdminServersNewRoute,
     adminAdminServersGroupsRoute: adminAdminServersGroupsRoute,
     adminAdminServersImportRoute: adminAdminServersImportRoute,
+    adminAdminServersNewRoute: adminAdminServersNewRoute,
     adminAdminServersSshCaRoute: adminAdminServersSshCaRoute,
     adminAdminServersIndexRoute: adminAdminServersIndexRoute,
   }

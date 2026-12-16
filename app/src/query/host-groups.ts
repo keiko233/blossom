@@ -3,7 +3,7 @@ import { asc, eq, inArray, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-import { db } from "@/db";
+import { db, type Database } from "@/db";
 import { hostGroup, hostGroupMember } from "@/db/host-group-schema";
 import { server } from "@/db/proxy-schema";
 import { fromInput, fromResult } from "@/lib/admin-audit";
@@ -173,7 +173,7 @@ function assertSafeGroupVariables(vars: Record<string, JsonValue>): void {
   walk(vars, 0);
 }
 
-type DbExecutor = Pick<typeof db, "select">;
+type DbExecutor = Pick<Database, "select">;
 
 async function assertNoGroupCycle(
   executor: DbExecutor,
