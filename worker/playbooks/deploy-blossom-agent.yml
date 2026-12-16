@@ -1,0 +1,89 @@
+---
+- name: Deploy Blossom Server Agent (Docker + OAuth Enrollment)
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    agent_image: ghcr.io/keiko233/blossom/server-agent
+    agent_image_tag: latest
+    agent_container_name: blossom-server-agent
+    agent_data_dir: /var/lib/blossom-agent
+
+  tasks:
+    - name: Verify control plane URL and ephemeral enrollment grant are present
+      ansible.builtin.assert:
+        that:
+          - blossom_control_plane_url is defined
+          - blossom_control_plane_url | length > 8
+          - blossom_enrollment_grant is defined
+          - blossom_enrollment_grant | length > 16
+        fail_msg: "Missing blossom_control_plane_url or blossom_enrollment_grant from Blossom control plane"
+      no_log: true
+
+    - name: Ensure prerequisite packages for Docker installation exist (Debian/Ubuntu)
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - docker.io
+        state: present
+        update_cache: true
+      when: ansible_os_family == "Debian"
+
+    - name: Ensure Docker is installed (RedHat/Rocky/Alma)
+      ansible.builtin.dnf:
+        name:
+          - ca-certificates
+          - curl
+          - docker
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Ensure Docker daemon is enabled and running
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Create persistent state directory for server-agent
+      ansible.builtin.file:
+        path: "{{ agent_data_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Pull Blossom server-agent image
+      community.docker.docker_image:
+        name: "{{ agent_image }}"
+        tag: "{{ agent_image_tag }}"
+        source: pull
+        force_source: true
+
+    - name: Deploy and enroll Blossom server-agent container
+      community.docker.docker_container:
+        name: "{{ agent_container_name }}"
+        image: "{{ agent_image }}:{{ agent_image_tag }}"
+        state: started
+        restart_policy: unless-stopped
+        recreate: true
+        network_mode: host
+        volumes:
+          - "{{ agent_data_dir }}:/var/lib/blossom-agent"
+        env:
+          BLOSSOM_CONTROL_PLANE_URL: "{{ blossom_control_plane_url }}"
+          BLOSSOM_ENROLLMENT_GRANT: "{{ blossom_enrollment_grant }}"
+          BLOSSOM_SERVER_ID: "{{ blossom_server_id }}"
+      no_log: true
+
+    - name: Verify server-agent container is running
+      community.docker.docker_container_info:
+        name: "{{ agent_container_name }}"
+      register: agent_info
+
+    - name: Assert server-agent container is active
+      ansible.builtin.assert:
+        that:
+          - agent_info.exists
+          - agent_info.container.State.Running | default(false)
+        fail_msg: "blossom-server-agent container failed to stay running after enrollment"

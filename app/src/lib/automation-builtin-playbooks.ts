@@ -92,6 +92,48 @@ export const BUILTIN_PLAYBOOKS: readonly BuiltinPlaybookDefinition[] = [
     ],
   },
   {
+    slug: "deploy-blossom-agent",
+    name: "Deploy Blossom Server Agent",
+    description:
+      "Installs Docker, pulls ghcr.io/keiko233/blossom/server-agent, and enrolls/replaces the proxy workload using a 15-minute OAuth grant.",
+    playbookFile: "deploy-blossom-agent.yml",
+    requiresStepUp: true,
+    vars: [
+      {
+        name: "agent_image_tag",
+        label: "Agent Image Tag",
+        type: "string",
+        defaultValue: "latest",
+        description: "GHCR image tag for blossom/server-agent.",
+      },
+    ],
+  },
+  {
+    slug: "rebuild-proxy-host",
+    name: "Rebuild & Restore Proxy Host",
+    description:
+      "End-to-end host rebuild pipeline: guarded OS reinstall -> baseline hardening -> Blossom server-agent enrollment & config convergence.",
+    playbookFile: "rebuild-proxy-host.yml",
+    requiresStepUp: true,
+    vars: [
+      {
+        name: "target_distro",
+        label: "Target Distribution",
+        type: "select",
+        defaultValue: "debian-12",
+        options: ["debian-12", "ubuntu-24.04", "alpine-3.20"],
+        description: "Clean Linux distribution to install.",
+      },
+      {
+        name: "confirm_destructive_reinstall",
+        label: "Confirm Destructive Wipe",
+        type: "boolean",
+        defaultValue: false,
+        description: "Must be true to execute the destructive rebuild pipeline.",
+      },
+    ],
+  },
+  {
     slug: "reinstall-os",
     name: "Reinstall OS (Cloud-Init / Reinstall Script)",
     description:
