@@ -21,18 +21,19 @@ COPY app/ app/
 COPY packages/ packages/
 ARG VITE_APP_NAME
 ENV VITE_APP_NAME=${VITE_APP_NAME:-Blossom}
-ENV DEPLOY_TARGET=node
 RUN pnpm --filter @blossom/app build
 
 FROM node:26-alpine AS runner
 ENV NODE_ENV=production
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
-# nitro node-server output is self-contained — no node_modules needed
+# nitro node-server output is self-contained; bundle drizzle migrations + entrypoint for AUTO_MIGRATE=true
 COPY --from=builder --chown=app:app /repo/app/.output ./.output
+COPY --from=builder --chown=app:app /repo/app/drizzle ./drizzle
+COPY --from=builder --chown=app:app /repo/app/scripts/docker-entrypoint.mjs ./scripts/docker-entrypoint.mjs
 USER app
 ENV PORT=3000
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
   CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
-CMD ["node", ".output/server/index.mjs"]
+CMD ["node", "scripts/docker-entrypoint.mjs"]
