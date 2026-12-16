@@ -1,0 +1,37 @@
+---
+- name: OS Security Upgrade & Controlled Rolling Reboot
+  hosts: all
+  become: true
+  serial: "25%"
+  gather_facts: true
+  vars:
+    allow_reboot: false
+    reboot_timeout: 300
+
+  tasks:
+    - name: Upgrade packages on Debian/Ubuntu hosts
+      ansible.builtin.apt:
+        upgrade: safe
+        update_cache: true
+        autoremove: true
+      when: ansible_os_family == "Debian"
+
+    - name: Upgrade packages on RedHat/Rocky/Alma hosts
+      ansible.builtin.dnf:
+        name: "*"
+        state: latest
+      when: ansible_os_family == "RedHat"
+
+    - name: Check whether Debian/Ubuntu requires a reboot
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: debian_reboot_flag
+      when: ansible_os_family == "Debian"
+
+    - name: Reboot host cleanly when kernel update requires it
+      ansible.builtin.reboot:
+        msg: "Blossom automation scheduled OS upgrade reboot"
+        reboot_timeout: "{{ reboot_timeout | int }}"
+      when:
+        - allow_reboot | bool
+        - (debian_reboot_flag.stat.exists | default(false))

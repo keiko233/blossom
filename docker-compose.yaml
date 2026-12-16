@@ -23,6 +23,8 @@ services:
       MAINTENANCE_SCHEDULER_ENABLED: "true"
       BETTER_AUTH_URL: http://localhost:3000
       BETTER_AUTH_SECRET: change-me
+      # Shared bearer token with optional ansible-worker (min 24 chars):
+      # AUTOMATION_WORKER_TOKEN: change-me-to-a-long-random-token
       # Optional: displayed app name (defaults to Blossom)
       # APP_NAME: Blossom
       # Optional: Resend email integration
@@ -36,5 +38,21 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  ansible-worker:
+    profiles: ["automation"]
+    build: ./worker
+    read_only: true
+    tmpfs:
+      - /tmp/blossom-runner:mode=0700,size=128m,noexec
+      - /home/blossom/.ansible:mode=0700,size=64m
+    environment:
+      DATABASE_URL: postgresql://blossom:blossom@db:5432/blossom
+      BLOSSOM_INTERNAL_URL: http://app:3000
+      AUTOMATION_WORKER_TOKEN: ${AUTOMATION_WORKER_TOKEN:-change-me-to-a-long-random-token}
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_started
 volumes:
   pgdata:
