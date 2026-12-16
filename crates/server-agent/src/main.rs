@@ -42,12 +42,6 @@ async fn main() -> Result<()> {
             #[cfg(unix)]
             cli::Command::ServiceControl(args) => blossom_service::run_control(args).await,
             // Standalone modes: no agent state, sing-box, or self-update.
-            cli::Command::Gateway(args) => {
-                cli::reject_agent_flags(&matches, "gateway")?;
-                let _ = rustls::crypto::ring::default_provider().install_default();
-                log_setup::init_standalone(&args.log_level)?;
-                blossom_ssh_gateway::run(args).await
-            }
             cli::Command::LocalBridge(args) => {
                 cli::reject_agent_flags(&matches, "local-bridge")?;
                 let _ = rustls::crypto::ring::default_provider().install_default();

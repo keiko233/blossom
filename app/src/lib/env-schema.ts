@@ -67,35 +67,6 @@ export const serverEnvSchema = z.object({
       )
       .optional(),
   ),
-  // Base URL of a registered `server-agent gateway`. When set, SSH sessions
-  // run through the gateway engine on every deploy target.
-  SSH_GATEWAY_URL: z.preprocess(
-    (val) => (val === "" ? undefined : val),
-    z
-      .string()
-      .url()
-      .refine(
-        (val) => {
-          const url = new URL(val);
-          if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
-            return url.protocol === "http:" || url.protocol === "https:";
-          }
-          return url.protocol === "https:";
-        },
-        {
-          message:
-            "SSH_GATEWAY_URL must use https:// (localhost http is allowed for development)",
-        },
-      )
-      .optional(),
-  ),
-  // Bearer credential the control plane presents to the registered gateway
-  // for background SSH operations. The browser never receives it; browsers
-  // use single-use tickets instead.
-  SSH_GATEWAY_TOKEN: z.preprocess(
-    (val) => (val === "" ? undefined : val),
-    z.string().min(16).optional(),
-  ),
   // Private ranges (RFC 1918, CGNAT/Tailscale, ULA) SSH may dial, comma or
   // whitespace separated. Loopback, link-local and metadata ranges can never
   // be allowed. Parsed to canonical CIDR strings.

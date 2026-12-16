@@ -5,7 +5,6 @@ import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
-import { fileURLToPath } from "node:url";
 import Icons from "unplugin-icons/vite";
 import { defineConfig, loadEnv } from "vite";
 
@@ -22,11 +21,6 @@ const config = defineConfig(({ mode, command }) => {
   return {
     clearScreen: false,
     resolve: {
-      alias: {
-        "@/lib/ssh-engine-factory": fileURLToPath(
-          new URL("./src/lib/ssh-engine-factory.node.ts", import.meta.url),
-        ),
-      },
       tsconfigPaths: true,
     },
     plugins: [
