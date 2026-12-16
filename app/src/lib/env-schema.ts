@@ -98,6 +98,15 @@ export const serverEnvSchema = z.object({
   REDIS_URL: z.string().url().optional(),
   /** Scheduler-only bearer token for bounded maintenance routes. */
   MAINTENANCE_TOKEN: z.string().min(16).optional(),
+  /** Enable the built-in pg-boss maintenance scheduler in self-hosted Node (default: true). */
+  MAINTENANCE_SCHEDULER_ENABLED: z
+    .preprocess((val) => {
+      if (val === "" || val === undefined || val === null) return undefined;
+      if (val === true || val === "true") return true;
+      if (val === false || val === "false") return false;
+      return val;
+    }, z.boolean().optional())
+    .default(true),
 });
 
 export const clientEnvSchema = z.object({
