@@ -118,7 +118,7 @@ function HostGroupsPage(): React.ReactElement {
             <CardTitle>Create Group</CardTitle>
             <CardDescription>
               Use a lowercase Ansible-compatible slug (e.g.{" "}
-              <code>prod_tokyo</code> or <code>edge-jp</code>).
+              <code>prod_tokyo</code> or <code>edge_jp</code>).
             </CardDescription>
           </CardHeader>
           <CardPanel>
@@ -133,7 +133,7 @@ function HostGroupsPage(): React.ReactElement {
                 <Label htmlFor="hg-slug">Slug</Label>
                 <Input
                   id="hg-slug"
-                  placeholder="prod-tokyo"
+                  placeholder="prod_tokyo"
                   value={slug}
                   onChange={(e) => setSlug(e.target.value)}
                   required

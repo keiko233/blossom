@@ -9,53 +9,92 @@ import { server } from "@/db/proxy-schema";
 import { serverSshProfile } from "@/db/ssh-schema";
 import { adminAudit } from "@/lib/admin-audit-middleware";
 import { ensureAdmin } from "@/lib/ensure-admin";
-import { parseHostCsv } from "@/lib/host-csv-import";
+import { MAX_CSV_BYTES, parseHostCsv } from "@/lib/host-csv-import";
 
 const bulkImportHostsSchema = z
   .object({
-    csv: z.string().min(1).max(256_000),
+    csv: z.string().min(1).max(MAX_CSV_BYTES),
     defaultProxyEnabled: z.boolean().default(false),
   })
   .strict();
 
 export interface BulkImportHostsResult {
   createdCount: number;
-  createdGroupSlugs: string[];
   createdServerIds: string[];
+  createdGroupSlugs: string[];
 }
 
 /**
- * Atomically imports a batch of VPS hosts from CSV into `server`,
- * `server_ssh_profile`, `host_group`, and `host_group_member`.
- * Supports pure-SSH hosts (`proxyEnabled = false`) with zero `server-agent`
- * requirement.
+ * Bulk-onboards VPS hosts from CSV into `server` + `server_ssh_profile` +
+ * `host_group` / `host_group_member` inside a single PostgreSQL transaction.
  */
 export const bulkImportHosts = createServerFn({ method: "POST" })
-  .inputValidator(bulkImportHostsSchema)
   .middleware([
     adminAudit("server.bulk_import", {
       targetType: "server",
+      metadata: ({ result }) => {
+        const res = result as BulkImportHostsResult | undefined;
+        return res
+          ? {
+              createdCount: res.createdCount,
+              createdServerIds: res.createdServerIds.slice(0, 50),
+              createdGroupSlugs: res.createdGroupSlugs,
+            }
+          : {};
+      },
     }),
   ])
+  .validator(bulkImportHostsSchema)
   .handler(async ({ data }): Promise<BulkImportHostsResult> => {
     await ensureAdmin();
+
     const parsed = parseHostCsv(data.csv, {
       defaultProxyEnabled: data.defaultProxyEnabled,
     });
     if (parsed.errors.length > 0) {
-      throw new Error(
-        `CSV validation failed on line ${parsed.errors[0]!.line}: ${parsed.errors[0]!.message}`,
-      );
+      const preview = parsed.errors
+        .slice(0, 5)
+        .map((e) => `Line ${e.line}: ${e.message}`)
+        .join("; ");
+      throw new Error(`CSV validation failed: ${preview}`);
     }
     if (parsed.rows.length === 0) {
-      throw new Error("No host rows found in CSV");
+      throw new Error("CSV contains no host rows to import");
     }
 
-    const allSlugs = [
-      ...new Set(parsed.rows.flatMap((row) => row.groups)),
-    ];
-
     return db.transaction(async (tx) => {
+      // 1. Check against existing DB servers to prevent duplicate imports.
+      const existingServers = await tx
+        .select({ name: server.name })
+        .from(server);
+      const existingNames = new Set(
+        existingServers.map((s) => s.name.toLowerCase()),
+      );
+      const existingProfiles = await tx
+        .select({ host: serverSshProfile.host, port: serverSshProfile.port })
+        .from(serverSshProfile);
+      const existingTargets = new Set(
+        existingProfiles.map((p) => `${p.host.toLowerCase()}:${p.port}`),
+      );
+
+      for (const row of parsed.rows) {
+        if (existingNames.has(row.name.toLowerCase())) {
+          throw new Error(
+            `Host name "${row.name}" already exists in the inventory`,
+          );
+        }
+        const target = `${row.host.toLowerCase()}:${row.port}`;
+        if (existingTargets.has(target)) {
+          throw new Error(
+            `SSH target "${target}" already exists in the inventory`,
+          );
+        }
+      }
+
+      // 2. Resolve or create all referenced host groups safely against races.
+      const allSlugs = Array.from(
+        new Set(parsed.rows.flatMap((row) => row.groups)),
+      );
       const groupIdBySlug = new Map<string, string>();
       const createdGroupSlugs: string[] = [];
 
@@ -70,66 +109,83 @@ export const bulkImportHosts = createServerFn({ method: "POST" })
 
         const missingSlugs = allSlugs.filter((s) => !groupIdBySlug.has(s));
         if (missingSlugs.length > 0) {
-          const newGroups = missingSlugs.map((slug) => ({
-            id: `hg_${randomUUID().replace(/-/g, "").slice(0, 16)}`,
-            slug,
-            name: slug,
-          }));
-          await tx.insert(hostGroup).values(newGroups);
-          for (const g of newGroups) {
-            groupIdBySlug.set(g.slug, g.id);
+          const inserted = await tx
+            .insert(hostGroup)
+            .values(
+              missingSlugs.map((slug) => ({
+                id: randomUUID(),
+                slug,
+                name: slug,
+                variablesJson: {},
+              })),
+            )
+            .onConflictDoNothing({ target: hostGroup.slug })
+            .returning({ id: hostGroup.id, slug: hostGroup.slug });
+
+          for (const g of inserted) {
             createdGroupSlugs.push(g.slug);
+          }
+
+          const resolvedGroups = await tx
+            .select({ id: hostGroup.id, slug: hostGroup.slug })
+            .from(hostGroup)
+            .where(inArray(hostGroup.slug, allSlugs));
+          for (const g of resolvedGroups) {
+            groupIdBySlug.set(g.slug, g.id);
           }
         }
       }
 
+      // 3. Batch-insert servers, SSH profiles, and group memberships.
+      const serverRows: Array<typeof server.$inferInsert> = [];
+      const profileRows: Array<typeof serverSshProfile.$inferInsert> = [];
+      const memberRows: Array<{ groupId: string; serverId: string }> = [];
       const createdServerIds: string[] = [];
-      const memberships: Array<{ groupId: string; serverId: string }> = [];
 
       for (const row of parsed.rows) {
         const serverId = randomUUID();
         createdServerIds.push(serverId);
 
-        await tx.insert(server).values({
+        serverRows.push({
           id: serverId,
           name: row.name,
           address: row.host,
-          remark: row.remark ?? null,
+          remark: row.remark,
           enabled: true,
           proxyEnabled: row.proxyEnabled,
           tags: row.tags,
         });
 
-        await tx.insert(serverSshProfile).values({
+        profileRows.push({
           serverId,
           sshEnabled: true,
           host: row.host,
           port: row.port,
           username: row.username,
-          connectionMode: "direct",
           authStrategy: row.authStrategy,
-          onboardingState: "unconfigured",
         });
 
         for (const slug of row.groups) {
           const groupId = groupIdBySlug.get(slug);
           if (groupId) {
-            memberships.push({ groupId, serverId });
+            memberRows.push({ groupId, serverId });
           }
         }
       }
 
-      if (memberships.length > 0) {
+      await tx.insert(server).values(serverRows);
+      await tx.insert(serverSshProfile).values(profileRows);
+      if (memberRows.length > 0) {
         await tx
           .insert(hostGroupMember)
-          .values(memberships)
+          .values(memberRows)
           .onConflictDoNothing();
       }
 
       return {
         createdCount: createdServerIds.length,
-        createdGroupSlugs,
         createdServerIds,
+        createdGroupSlugs,
       };
     });
   });

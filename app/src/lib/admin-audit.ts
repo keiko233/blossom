@@ -76,6 +76,8 @@ export const ADMIN_AUDIT_ACTIONS = [
   "server.create",
   "server.update",
   "server.delete",
+  "server.metadata_update",
+  "server.bulk_import",
   "server.regenerate_token",
   "server.log_policy_read",
   "server.log_policy_write",
@@ -131,6 +133,10 @@ export const ADMIN_AUDIT_ACTIONS = [
   "redeem.batch_delete",
   "audit.purge",
   "settings.update",
+  "hostgroup.create",
+  "hostgroup.update",
+  "hostgroup.delete",
+  "hostgroup.members_set",
   "ssh.key_generate",
   "ssh.key_rotate",
   "ssh.ca_generate",
@@ -172,6 +178,7 @@ export const ADMIN_AUDIT_ACTION_FAMILIES = [
   "audit",
   "settings",
   "managed",
+  "hostgroup",
   "ssh",
 ] as const;
 

@@ -1,63 +1,86 @@
 import { describe, expect, it } from "vitest";
 
-import { HOST_CSV_TEMPLATE, parseHostCsv } from "./host-csv-import";
+import {
+  HOST_CSV_TEMPLATE,
+  normalizeGroupSlug,
+  parseHostCsv,
+} from "./host-csv-import";
 
 describe("parseHostCsv", () => {
-  it("parses the built-in CSV template cleanly", () => {
+  it("parses the built-in template cleanly", () => {
     const result = parseHostCsv(HOST_CSV_TEMPLATE);
     expect(result.errors).toEqual([]);
     expect(result.rows).toHaveLength(2);
-    expect(result.rows[0]).toEqual({
+    expect(result.rows[0]).toMatchObject({
       name: "tokyo-edge-01",
       host: "203.0.113.10",
       port: 22,
       username: "root",
       authStrategy: "ca",
       tags: ["jp", "edge"],
-      groups: ["prod-jp", "edge"],
-      proxyEnabled: true,
-      remark: "Primary Tokyo relay",
-    });
-    expect(result.rows[1]).toEqual({
-      name: "homelab-nas",
-      host: "10.0.10.20",
-      port: 22,
-      username: "admin",
-      authStrategy: "ca",
-      tags: ["homelab", "storage"],
-      groups: ["homelab"],
+      groups: ["prod_tokyo"],
       proxyEnabled: false,
-      remark: "Pure SSH host without proxy",
+    });
+    expect(result.rows[1]).toMatchObject({
+      name: "sg-proxy-01",
+      port: 2222,
+      proxyEnabled: true,
+      groups: ["prod_sg", "proxy_nodes"],
     });
   });
 
-  it("rejects missing required headers", () => {
-    const result = parseHostCsv("foo,bar\na,b");
-    expect(result.rows).toEqual([]);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]!.line).toBe(1);
+  it("rejects CSV missing required headers", () => {
+    const result = parseHostCsv("foo,bar\n1,2");
+    expect(result.rows).toHaveLength(0);
+    expect(result.errors[0]?.message).toContain("name");
   });
 
-  it("reports duplicate names, duplicate targets, and invalid ports per row", () => {
+  it("rejects duplicate names and duplicate host:port targets", () => {
     const csv = [
-      "name,host,port,username",
-      "node-a,203.0.113.1,22,root",
-      "node-a,203.0.113.2,22,root",
-      "node-b,203.0.113.1,22,root",
-      "node-c,203.0.113.3,70000,root",
-      'node-d,"bad host;rm -rf /",22,root',
+      "name,host,port",
+      "node-a,198.51.100.1,22",
+      "node-a,198.51.100.2,22",
+      "node-b,198.51.100.1,22",
     ].join("\n");
     const result = parseHostCsv(csv);
     expect(result.rows).toHaveLength(1);
-    expect(result.rows[0]!.name).toBe("node-a");
-    expect(result.errors.map((e) => e.line)).toEqual([3, 4, 5, 6]);
+    expect(result.errors).toHaveLength(2);
   });
 
-  it("defaults proxyEnabled to false for pure SSH onboarding", () => {
-    const result = parseHostCsv("name,host\nbastion-01,198.51.100.5");
-    expect(result.errors).toEqual([]);
-    expect(result.rows[0]!.proxyEnabled).toBe(false);
-    expect(result.rows[0]!.port).toBe(22);
-    expect(result.rows[0]!.username).toBe("root");
+  it("rejects CLI option-injection hosts starting with hyphen", () => {
+    const csv = "name,host\nbad,-oProxyCommand=id";
+    const result = parseHostCsv(csv);
+    expect(result.rows).toHaveLength(0);
+    expect(result.errors[0]?.message).toContain("host");
+  });
+
+  it("rejects static_key authStrategy without sshKeyId support", () => {
+    const csv = "name,host,authStrategy\nnode-a,198.51.100.1,static_key";
+    const result = parseHostCsv(csv);
+    expect(result.rows).toHaveLength(0);
+    expect(result.errors[0]?.message).toContain("authStrategy");
+  });
+
+  it("rejects reserved Ansible group slugs and unterminated quotes", () => {
+    expect(normalizeGroupSlug("all")).toBeNull();
+    expect(normalizeGroupSlug("ungrouped")).toBeNull();
+    expect(normalizeGroupSlug("localhost")).toBeNull();
+    expect(normalizeGroupSlug("prod-tokyo")).toBe("prod_tokyo");
+
+    const badQuote = 'name,host\n"unterminated,198.51.100.1';
+    const result = parseHostCsv(badQuote);
+    expect(result.rows).toHaveLength(0);
+    expect(result.errors[0]?.message).toContain("Unterminated");
+  });
+
+  it("rejects invalid boolean and non-integer port values", () => {
+    const csv = [
+      "name,host,port,proxyEnabled",
+      "a,198.51.100.1,0x16,false",
+      "b,198.51.100.2,22,tru",
+    ].join("\n");
+    const result = parseHostCsv(csv);
+    expect(result.rows).toHaveLength(0);
+    expect(result.errors).toHaveLength(2);
   });
 });

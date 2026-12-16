@@ -88,17 +88,17 @@ function BulkImportHostsPage(): React.ReactElement {
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
             />
-            <label className="flex items-center gap-2 text-sm">
+            <Label className="flex cursor-pointer items-center gap-2 text-sm font-normal">
               <input
                 type="checkbox"
                 checked={defaultProxyEnabled}
                 onChange={(e) => setDefaultProxyEnabled(e.target.checked)}
               />
-              <Label>
+              <span>
                 Enable proxy workload (<code>proxyEnabled</code>) by default
                 when omitted in CSV
-              </Label>
-            </label>
+              </span>
+            </Label>
 
             {preview.errors.length > 0 ? (
               <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
