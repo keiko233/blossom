@@ -25,6 +25,7 @@ export interface ResolvedTargetHost {
   sshHost: string;
   sshPort: number;
   sshUsername: string;
+  enabled: boolean;
   proxyEnabled: boolean;
   groupSlugs: string[];
   pinnedHostKeys: Array<{ algorithm: string; publicKey: string }>;
@@ -132,6 +133,7 @@ export async function resolveAutomationTargetHosts(
       sshHost: profile.host,
       sshPort: profile.port,
       sshUsername: profile.username,
+      enabled: s.enabled,
       proxyEnabled: s.proxyEnabled,
       groupSlugs: slugsByServer.get(s.id) ?? [],
       pinnedHostKeys: validPins,

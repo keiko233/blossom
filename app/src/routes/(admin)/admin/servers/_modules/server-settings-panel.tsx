@@ -176,7 +176,9 @@ export function ServerSettingsPanel({
             )}
           </CardPanel>
         </Card>
-        <HostRebuildCard serverId={server.id} serverName={server.name} />
+        {server.proxyEnabled ? (
+          <HostRebuildCard serverId={server.id} serverName={server.name} />
+        ) : null}
       </PageContent>
     </WorkspaceViewport>
   );

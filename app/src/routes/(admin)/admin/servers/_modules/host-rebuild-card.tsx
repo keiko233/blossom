@@ -38,14 +38,18 @@ export function HostRebuildCard({
   const [error, setError] = useState<string | null>(null);
 
   const rebuildMutation = useMutation({
-    mutationFn: () =>
-      triggerHostProxyRebuild({
+    mutationFn: () => {
+      if (!confirmed) {
+        throw new Error("Destructive rebuild confirmation is required");
+      }
+      return triggerHostProxyRebuild({
         data: {
           serverId,
           targetDistro,
-          confirmDestructiveReinstall: confirmed,
+          confirmDestructiveReinstall: true as const,
         },
-      }),
+      });
+    },
     onSuccess: (created) => {
       setError(null);
       void navigate({
@@ -107,6 +111,7 @@ export function HostRebuildCard({
           <Button
             variant="destructive"
             size="sm"
+            loading={rebuildMutation.isPending}
             disabled={!confirmed || rebuildMutation.isPending}
             onClick={() => rebuildMutation.mutate()}
           >

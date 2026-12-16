@@ -284,5 +284,6 @@ export function scrubAutomationOutput(text: string): string {
       /ssh-ed25519-cert-v01@openssh\.com\s+[A-Za-z0-9+/=]+/g,
       "ssh-ed25519-cert-v01@openssh.com [REDACTED]",
     )
+    .replace(/\b(egr|ags)_[A-Za-z0-9_-]{20,}\b/g, "$1_[REDACTED]")
     .replace(/(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, "$1[REDACTED]");
 }

@@ -19,8 +19,9 @@
           - blossom_enrollment_grant | length > 16
         fail_msg: "Missing blossom_control_plane_url or blossom_enrollment_grant from Blossom control plane"
       no_log: true
+      when: not ansible_check_mode
 
-    - name: Ensure prerequisite packages for Docker installation exist (Debian/Ubuntu)
+    - name: Ensure Docker is installed (Debian/Ubuntu)
       ansible.builtin.apt:
         name:
           - ca-certificates
@@ -39,13 +40,23 @@
         state: present
       when: ansible_os_family == "RedHat"
 
+    - name: Ensure Docker is installed (Alpine)
+      community.general.apk:
+        name:
+          - ca-certificates
+          - curl
+          - docker
+        state: present
+        update_cache: true
+      when: ansible_os_family == "Alpine"
+
     - name: Ensure Docker daemon is enabled and running
       ansible.builtin.service:
         name: docker
         state: started
         enabled: true
 
-    - name: Create persistent state directory for server-agent
+    - name: Create persistent state directory for server-agent (/data)
       ansible.builtin.file:
         path: "{{ agent_data_dir }}"
         state: directory
@@ -54,36 +65,108 @@
         mode: "0700"
 
     - name: Pull Blossom server-agent image
-      community.docker.docker_image:
-        name: "{{ agent_image }}"
-        tag: "{{ agent_image_tag }}"
-        source: pull
-        force_source: true
+      ansible.builtin.command:
+        argv:
+          - docker
+          - pull
+          - "{{ agent_image }}:{{ agent_image_tag }}"
+      changed_when: true
+      when: not ansible_check_mode
 
-    - name: Deploy and enroll Blossom server-agent container
-      community.docker.docker_container:
-        name: "{{ agent_container_name }}"
-        image: "{{ agent_image }}:{{ agent_image_tag }}"
-        state: started
-        restart_policy: unless-stopped
-        recreate: true
-        network_mode: host
-        volumes:
-          - "{{ agent_data_dir }}:/var/lib/blossom-agent"
-        env:
-          BLOSSOM_CONTROL_PLANE_URL: "{{ blossom_control_plane_url }}"
-          BLOSSOM_ENROLLMENT_GRANT: "{{ blossom_enrollment_grant }}"
-          BLOSSOM_SERVER_ID: "{{ blossom_server_id }}"
-      no_log: true
+    - name: Redeem ephemeral OAuth enrollment grant via temporary 0600 file
+      when: not ansible_check_mode
+      block:
+        - name: Write ephemeral enrollment grant to 0600 file
+          ansible.builtin.copy:
+            dest: "{{ agent_data_dir }}/.enrollment-grant"
+            content: "{{ blossom_enrollment_grant }}\n"
+            owner: root
+            group: root
+            mode: "0600"
+          no_log: true
+
+        - name: Run ephemeral enrollment container to write /data/credentials.json
+          ansible.builtin.command:
+            argv:
+              - docker
+              - run
+              - --rm
+              - --network
+              - host
+              - -v
+              - "{{ agent_data_dir }}:/data"
+              - "{{ agent_image }}:{{ agent_image_tag }}"
+              - enroll
+              - --url
+              - "{{ blossom_control_plane_url }}/api"
+              - --grant-file
+              - /data/.enrollment-grant
+              - --credentials-file
+              - /data/credentials.json
+          no_log: true
+          changed_when: true
+      always:
+        - name: Remove temporary enrollment grant file
+          ansible.builtin.file:
+            path: "{{ agent_data_dir }}/.enrollment-grant"
+            state: absent
+
+    - name: Remove existing server-agent container before recreate
+      ansible.builtin.command:
+        argv:
+          - docker
+          - rm
+          - -f
+          - "{{ agent_container_name }}"
+      register: rm_agent
+      failed_when: false
+      changed_when: rm_agent.rc == 0
+      when: not ansible_check_mode
+
+    - name: Start long-lived Blossom server-agent container
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - -d
+          - --name
+          - "{{ agent_container_name }}"
+          - --restart
+          - unless-stopped
+          - --network
+          - host
+          - --cap-add=NET_ADMIN
+          - --device=/dev/net/tun:/dev/net/tun
+          - -v
+          - "{{ agent_data_dir }}:/data"
+          - -e
+          - "AGENT_URL={{ blossom_control_plane_url }}/api"
+          - -e
+          - AGENT_CREDENTIALS_FILE=/data/credentials.json
+          - "{{ agent_image }}:{{ agent_image_tag }}"
+      changed_when: true
+      when: not ansible_check_mode
+
+    - name: Wait briefly for server-agent startup stability
+      ansible.builtin.pause:
+        seconds: 3
+      when: not ansible_check_mode
 
     - name: Verify server-agent container is running
-      community.docker.docker_container_info:
-        name: "{{ agent_container_name }}"
-      register: agent_info
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - -f
+          - "{{ '{{.State.Running}}' }}"
+          - "{{ agent_container_name }}"
+      register: agent_running
+      changed_when: false
+      when: not ansible_check_mode
 
-    - name: Assert server-agent container is active
+    - name: Assert server-agent container stayed running
       ansible.builtin.assert:
         that:
-          - agent_info.exists
-          - agent_info.container.State.Running | default(false)
+          - (agent_running.stdout | trim) == "true"
         fail_msg: "blossom-server-agent container failed to stay running after enrollment"
+      when: not ansible_check_mode

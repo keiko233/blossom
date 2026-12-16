@@ -1,8 +1,3 @@
-/**
- * @deprecated Prefer Ansible firewall tasks in `worker/playbooks/baseline-hardening.yml`
- * executed via the isolated `ansible-worker` for declarative host firewall management.
- * Kept temporarily for single-host legacy fallback.
- */
 import {
   execText,
   shellQuote,
@@ -649,6 +644,7 @@ function ufwRuleSpec(entry: RequiredPort): string {
 }
 
 /** Applies firewall changes under the dead-man switch; see the module comment. */
+/** @deprecated Prefer `worker/playbooks/baseline-hardening.yml` via `ansible-worker`. */
 export async function applyFirewallChanges(
   dependencies: FirewallApplyDependencies,
 ): Promise<FirewallApplyResult> {

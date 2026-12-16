@@ -508,6 +508,9 @@ export const createAutomationSchedule = createServerFn({ method: "POST" })
     const session = await ensureAdmin();
     await ensureSshStepUp();
     assertSafeExtraVars(data.extraVarsJson);
+    if (data.playbookSlug === "reinstall-os" || data.playbookSlug === "rebuild-proxy-host") {
+      throw new Error("Destructive OS reinstall/rebuild playbooks cannot be scheduled on a recurring cron");
+    }
     await resolvePlaybookRef(data.playbookSlug);
 
     const [created] = await db
@@ -591,9 +594,18 @@ export const triggerHostProxyRebuild = createServerFn({ method: "POST" })
     await ensureAdmin();
     const session = await ensureSshStepUp();
     const targets = await resolveAutomationTargetHosts([], [data.serverId]);
-    if (targets.length === 0) {
+    const target = targets[0];
+    if (!target) {
       throw new Error(
         "Target host does not have an enabled SSH profile for automated rebuild",
+      );
+    }
+    if (!target.enabled) {
+      throw new Error("Cannot rebuild a disabled server");
+    }
+    if (!target.proxyEnabled) {
+      throw new Error(
+        "Host does not have proxy workload enabled (enable proxyEnabled first)",
       );
     }
 

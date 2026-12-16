@@ -9,6 +9,7 @@ import { timingSafeEqual } from "node:crypto";
 import { db } from "@/db";
 import { agentIdentity } from "@/db/agent-identity-schema";
 import { automationJob, automationPlaybook } from "@/db/automation-schema";
+import { assertBootstrapOrigin } from "@/lib/agent-bootstrap";
 import { AGENT_INSTALLER_REQUIRED_CAPABILITIES } from "@/lib/agent-installer-release";
 import { resolveAutomationTargetHosts } from "@/lib/automation-queue";
 import { getServerEnv } from "@/lib/env";
@@ -66,8 +67,8 @@ function verifyWorkerBearer(
  * target hosts of an active automation job.
  *
  * For `deploy-blossom-agent` and `rebuild-proxy-host` jobs (when not in check
- * mode), also mints a short-lived 15-minute one-time OAuth `enroll` / `replace`
- * grant per host so `server-agent` can bootstrap automatically.
+ * mode and target is enabled + proxyEnabled), also mints a short-lived 15-min
+ * one-time OAuth `enroll` / `replace` grant per host.
  *
  * Security boundary: `ansible-worker` NEVER receives `SSH_CREDENTIAL_MASTER_KEY`
  * or the CA private key.
@@ -134,83 +135,96 @@ export const Route = createFileRoute(
             customYaml = pb?.yamlContent ?? null;
           }
 
+          const isRebuild = job.playbookSlug === "rebuild-proxy-host";
+          const destructiveConfirmed =
+            job.extraVarsJson.confirm_destructive_reinstall === true;
+          const allowReplace =
+            isRebuild || job.extraVarsJson.confirm_replace === true;
           const shouldMintEnrollmentGrant =
             !job.checkMode &&
-            AGENT_ENROLLMENT_PLAYBOOK_SLUGS.has(job.playbookSlug);
-          const enrollmentOrigin = env.BETTER_AUTH_URL.replace(/\/$/, "");
+            AGENT_ENROLLMENT_PLAYBOOK_SLUGS.has(job.playbookSlug) &&
+            (!isRebuild || destructiveConfirmed);
+
+          const enrollmentOrigin = shouldMintEnrollmentGrant
+            ? assertBootstrapOrigin(env.BETTER_AUTH_URL.replace(/\/$/, ""))
+            : undefined;
 
           const knownHostsLines: string[] = [];
-          const hostsPayload = await Promise.all(
-            targets.map(async (t) => {
-              const ephemeralKey = generateSshEd25519KeyPair();
-              const signed = signSshUserCertificate({
-                caPrivateKeyPem,
-                caPublicKey: caRow.publicKey,
-                publicKey: ephemeralKey.publicKey,
-                principals: [sshPrincipalForServer(t.serverId)],
-                keyId: `blossom-automation:${job.id}:${t.serverId}`,
-                validAfter,
-                validBefore,
-                criticalOptions: {},
-                extensions: {},
-              });
+          const hostsPayload = [];
+          for (const t of targets) {
+            const ephemeralKey = generateSshEd25519KeyPair();
+            const signed = signSshUserCertificate({
+              caPrivateKeyPem,
+              caPublicKey: caRow.publicKey,
+              publicKey: ephemeralKey.publicKey,
+              principals: [sshPrincipalForServer(t.serverId)],
+              keyId: `blossom-automation:${job.id}:${t.serverId}`,
+              validAfter,
+              validBefore,
+              criticalOptions: {},
+              extensions: {},
+            });
 
-              if (SAFE_KNOWN_HOSTS_FIELD_RE.test(t.sshHost)) {
-                const hostPattern =
-                  t.sshPort === 22
-                    ? t.sshHost
-                    : `[${t.sshHost}]:${t.sshPort}`;
-                for (const pin of t.pinnedHostKeys) {
-                  if (
-                    SAFE_KNOWN_HOSTS_FIELD_RE.test(pin.algorithm) &&
-                    SAFE_KNOWN_HOSTS_FIELD_RE.test(pin.publicKey)
-                  ) {
-                    knownHostsLines.push(
-                      `${hostPattern} ${pin.algorithm} ${pin.publicKey}`,
-                    );
-                  }
+            if (SAFE_KNOWN_HOSTS_FIELD_RE.test(t.sshHost)) {
+              const hostPattern =
+                t.sshPort === 22
+                  ? t.sshHost
+                  : `[${t.sshHost}]:${t.sshPort}`;
+              for (const pin of t.pinnedHostKeys) {
+                if (
+                  SAFE_KNOWN_HOSTS_FIELD_RE.test(pin.algorithm) &&
+                  SAFE_KNOWN_HOSTS_FIELD_RE.test(pin.publicKey)
+                ) {
+                  knownHostsLines.push(
+                    `${hostPattern} ${pin.algorithm} ${pin.publicKey}`,
+                  );
                 }
               }
+            }
 
-              let enrollmentGrant: string | undefined;
-              if (shouldMintEnrollmentGrant) {
-                const [activeIdentity] = await db
-                  .select({ id: agentIdentity.id })
-                  .from(agentIdentity)
-                  .where(
-                    and(
-                      eq(agentIdentity.serverId, t.serverId),
-                      eq(agentIdentity.status, "active"),
-                    ),
-                  )
-                  .limit(1);
-                const { secret } = await createEnrollmentGrant(db, {
-                  serverId: t.serverId,
-                  mode: activeIdentity ? "replace" : "enroll",
-                  capabilities: [...AGENT_INSTALLER_REQUIRED_CAPABILITIES],
-                  release: null,
-                  createdById: job.triggeredByUserId,
-                  now,
-                });
-                enrollmentGrant = secret;
+            let enrollmentGrant: string | undefined;
+            if (shouldMintEnrollmentGrant && t.enabled && t.proxyEnabled) {
+              const [activeIdentity] = await db
+                .select({ id: agentIdentity.id })
+                .from(agentIdentity)
+                .where(
+                  and(
+                    eq(agentIdentity.serverId, t.serverId),
+                    eq(agentIdentity.status, "active"),
+                  ),
+                )
+                .limit(1);
+              if (activeIdentity && !allowReplace) {
+                throw new Error(
+                  `Server "${t.name}" already has an active agent identity; set confirm_replace=true to replace it`,
+                );
               }
-
-              return {
+              const { secret } = await createEnrollmentGrant(db, {
                 serverId: t.serverId,
-                name: t.name,
-                sshHost: t.sshHost,
-                sshPort: t.sshPort,
-                sshUsername: t.sshUsername,
-                proxyEnabled: t.proxyEnabled,
-                groupSlugs: t.groupSlugs,
-                sshPrivateKeyPem: ephemeralKey.privateKeyPem,
-                sshCertificate: signed.certificate,
-                ...(enrollmentGrant
-                  ? { enrollmentGrant, enrollmentOrigin }
-                  : {}),
-              };
-            }),
-          );
+                mode: activeIdentity ? "replace" : "enroll",
+                capabilities: [...AGENT_INSTALLER_REQUIRED_CAPABILITIES],
+                release: null,
+                createdById: job.triggeredByUserId,
+                now,
+              });
+              enrollmentGrant = secret;
+            }
+
+            hostsPayload.push({
+              serverId: t.serverId,
+              name: t.name,
+              sshHost: t.sshHost,
+              sshPort: t.sshPort,
+              sshUsername: t.sshUsername,
+              proxyEnabled: t.proxyEnabled,
+              groupSlugs: t.groupSlugs,
+              sshPrivateKeyPem: ephemeralKey.privateKeyPem,
+              sshCertificate: signed.certificate,
+              ...(enrollmentGrant && enrollmentOrigin
+                ? { enrollmentGrant, enrollmentOrigin }
+                : {}),
+            });
+          }
 
           return Response.json(
             {
