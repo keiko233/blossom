@@ -15,7 +15,6 @@ import type { AgentWsStore } from "./agent-ws-session";
 import {
   NitroRealtimeHub,
   RedisBackplane,
-  withRuntimeReconnectHint,
 } from "./realtime-hub";
 import {
   REALTIME_BACKPLANE_CHANNEL,
@@ -110,16 +109,6 @@ function fakeBackplane() {
 }
 
 describe("NitroRealtimeHub", () => {
-  it("adds the proactive reconnect hint only on Vercel", () => {
-    expect(withRuntimeReconnectHint(welcome, { vercel: true })).toEqual({
-      ...welcome,
-      reconnectBeforeSeconds: 240,
-    });
-    expect(withRuntimeReconnectHint(welcome, { vercel: false })).toEqual(
-      welcome,
-    );
-  });
-
   it("relays inspection through a second instance without writing telemetry to the store", async () => {
     const deliverers = new Set<(payload: RealtimeBackplaneMessage) => void>();
     const backplane: RealtimeBackplane = {

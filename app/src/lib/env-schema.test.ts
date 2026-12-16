@@ -54,7 +54,7 @@ describe("email environment", () => {
   it("normalizes an empty EMAIL_PROVIDER to unset and accepts only known providers", () => {
     expect(EMAIL_PROVIDER.parse("")).toBeUndefined();
     expect(EMAIL_PROVIDER.parse(undefined)).toBeUndefined();
-    for (const provider of ["resend", "smtp", "cloudflare"]) {
+    for (const provider of ["resend", "smtp"]) {
       expect(EMAIL_PROVIDER.parse(provider)).toBe(provider);
     }
     expect(EMAIL_PROVIDER.safeParse("mailgun").success).toBe(false);

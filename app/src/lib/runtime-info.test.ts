@@ -8,19 +8,6 @@ import {
 } from "./runtime-info";
 
 describe("detectRuntime", () => {
-  it("recognizes Cloudflare Workers by their user agent", () => {
-    expect(
-      detectRuntime({ userAgent: "Cloudflare-Workers", env: { VERCEL: "1" } }),
-    ).toBe("cloudflare");
-  });
-
-  it("recognizes Vercel and Netlify by marker variables", () => {
-    expect(
-      detectRuntime({ userAgent: "Node.js/24", env: { VERCEL: "1" } }),
-    ).toBe("vercel");
-    expect(detectRuntime({ env: { NETLIFY: "true" } })).toBe("netlify");
-  });
-
   it("defaults to node, or unknown without a Node process", () => {
     expect(detectRuntime({ env: {} })).toBe("node");
     expect(detectRuntime({ hasNodeProcess: false })).toBe("unknown");
@@ -40,93 +27,24 @@ const nodeProcess: RuntimeMetricsProcess = {
 };
 
 describe("readRuntimeMetrics", () => {
-  it("reads Cloudflare colo, country and Hyperdrive flags", () => {
+  it("reads Node process telemetry", () => {
     const metrics = readRuntimeMetrics({
-      runtime: "cloudflare",
-      env: { HYPERDRIVE: true, HYPERDRIVE_FRESH: true },
-      requestCf: { colo: "NRT", country: "JP" },
-    });
-
-    expect(metrics).toEqual({
-      runtime: "cloudflare",
-      colo: "NRT",
-      country: "JP",
-      hyperdriveFreshConfigured: true,
-      hyperdriveCachedConfigured: true,
-      redisConfigured: false,
-    });
-  });
-
-  it("derives fresh Hyperdrive from the cached binding fallback", () => {
-    const metrics = readRuntimeMetrics({
-      runtime: "cloudflare",
-      env: { HYPERDRIVE: true },
-      requestCf: {},
-    });
-
-    expect(metrics.runtime).toBe("cloudflare");
-    expect(metrics.hyperdriveCachedConfigured).toBe(true);
-    expect(metrics.hyperdriveFreshConfigured).toBe(true);
-    expect(metrics.colo).toBeNull();
-    expect(metrics.country).toBeNull();
-  });
-
-  it("reports no Hyperdrive when nothing is bound on Cloudflare", () => {
-    const metrics = readRuntimeMetrics({
-      runtime: "cloudflare",
+      runtime: "node",
       env: { REDIS_URL: "rediss://example" },
-      requestCf: null,
-    });
-
-    expect(metrics.runtime).toBe("cloudflare");
-    expect(metrics.hyperdriveFreshConfigured).toBe(false);
-    expect(metrics.hyperdriveCachedConfigured).toBe(false);
-    expect(metrics.redisConfigured).toBe(true);
-  });
-
-  it("reads Node process telemetry on Vercel", () => {
-    const metrics = readRuntimeMetrics({
-      runtime: "vercel",
-      env: { VERCEL_REGION: "fra1", REDIS_URL: "rediss://example" },
       process: nodeProcess,
     });
 
     expect(metrics).toEqual({
-      runtime: "vercel",
+      runtime: "node",
       nodeVersion: "v26.1.0",
       platform: "linux/x64",
       uptimeSeconds: 3661,
       memoryRssBytes: 200 * 1024 ** 2,
       memoryHeapUsedBytes: 50 * 1024 ** 2,
       memoryHeapTotalBytes: 120 * 1024 ** 2,
-      region: "fra1",
+      region: null,
       redisConfigured: true,
     });
-  });
-
-  it("reads the Netlify region from AWS_REGION or REGION", () => {
-    const aws = readRuntimeMetrics({
-      runtime: "netlify",
-      env: { AWS_REGION: "us-east-1", REGION: "eu-west-1" },
-      process: nodeProcess,
-    });
-    expect(aws.region).toBe("us-east-1");
-
-    const fallback = readRuntimeMetrics({
-      runtime: "netlify",
-      env: { REGION: "eu-west-1" },
-      process: nodeProcess,
-    });
-    expect(fallback.region).toBe("eu-west-1");
-  });
-
-  it("has no region for plain Node", () => {
-    const metrics = readRuntimeMetrics({
-      runtime: "node",
-      env: { VERCEL_REGION: "fra1" },
-      process: nodeProcess,
-    });
-    expect(metrics.region).toBeNull();
   });
 
   it("returns nulls when the Node process is missing", () => {
@@ -167,17 +85,6 @@ describe("readRuntimeMetrics", () => {
     expect(metrics.memoryRssBytes).toBeNull();
     expect(metrics.memoryHeapUsedBytes).toBeNull();
     expect(metrics.memoryHeapTotalBytes).toBeNull();
-  });
-
-  it("ignores non-string Cloudflare geo fields", () => {
-    const metrics = readRuntimeMetrics({
-      runtime: "cloudflare",
-      requestCf: { colo: 42, country: null },
-    });
-
-    expect(metrics.runtime).toBe("cloudflare");
-    expect(metrics.colo).toBeNull();
-    expect(metrics.country).toBeNull();
   });
 });
 

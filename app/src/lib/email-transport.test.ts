@@ -10,10 +10,7 @@ vi.mock("nodemailer", () => ({
   default: { createTransport: state.createTransport },
 }));
 
-import {
-  hasCloudflareSendEmailBinding,
-  sendSmtpEmail,
-} from "./email-transport";
+import { sendSmtpEmail } from "./email-transport";
 
 const MESSAGE = {
   from: "Blossom <noreply@example.test>",
@@ -34,10 +31,6 @@ beforeEach(() => {
 });
 
 describe("Node SMTP transport", () => {
-  it("has no Cloudflare binding outside Cloudflare", () => {
-    expect(hasCloudflareSendEmailBinding()).toBe(false);
-  });
-
   it("maps a secure connection with credentials to nodemailer", async () => {
     state.sendMail.mockResolvedValue({ messageId: "1" });
 

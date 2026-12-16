@@ -6,9 +6,7 @@
   "scripts": {
     "dev": "vite dev --port 3000",
     "build": "vite build",
-    "build:cloudflare": "DEPLOY_TARGET=cloudflare vite build",
-    "build:vercel": "DEPLOY_TARGET=vercel vite build",
-    "build:node": "DEPLOY_TARGET=node vite build",
+    "build:node": "vite build",
     "start:node": "node .output/server/index.mjs",
     "preview": "vite preview",
     "email:dev": "email dev --dir src/templates/emails",
@@ -84,13 +82,11 @@
     "tailwindcss": "^4.3.3",
     "tanstack-theme-kit": "^0.2.1",
     "usehooks-ts": "^3.1.1",
-    "worker-mailer": "^1.3.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@apiture/openapi-down-convert": "^0.14.2",
-    "@cloudflare/vite-plugin": "^1.66.0",
     "@faker-js/faker": "^10.6.0",
     "@iconify/json": "^2.2.549",
     "@inlang/paraglide-js": "^3.0.0",
@@ -124,7 +120,6 @@
     "typescript": "^7.0.2",
     "unplugin-icons": "^24.0.0",
     "vite": "^8.3.5",
-    "vitest": "^5.0.5",
-    "wrangler": "^4.154.0"
+    "vitest": "^5.0.5"
   }
 }

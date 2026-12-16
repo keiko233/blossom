@@ -15,7 +15,7 @@ export const serverEnvSchema = z.object({
   ),
   EMAIL_PROVIDER: z.preprocess(
     (val) => (val === "" ? undefined : val),
-    z.enum(["resend", "smtp", "cloudflare"]).optional(),
+    z.enum(["resend", "smtp"]).optional(),
   ),
   EMAIL_FROM: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
@@ -123,8 +123,7 @@ export const serverEnvSchema = z.object({
   SING_BOX_BOOTSTRAP_DNS_SERVER: z
     .union([z.ipv4(), z.ipv6()])
     .default("8.8.8.8"),
-  // Optional shared backplane for agent WebSocket fan-out across Node/Vercel
-  // instances. Cloudflare uses the AgentSessionDO binding instead.
+  // Optional shared backplane for agent WebSocket fan-out across multiple Node instances.
   REDIS_URL: z.string().url().optional(),
   /** Scheduler-only bearer token for bounded maintenance routes. */
   MAINTENANCE_TOKEN: z.string().min(16).optional(),
