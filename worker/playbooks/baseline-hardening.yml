@@ -1,0 +1,79 @@
+---
+- name: OS & SSH Baseline Hardening
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    enable_bbr: true
+    ssh_port: 22
+
+  tasks:
+    - name: Apply baseline sysctl network security settings
+      ansible.posix.sysctl:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/99-blossom-baseline.conf
+        reload: true
+      loop:
+        - { name: "net.ipv4.tcp_syncookies", value: "1" }
+        # Loose reverse path filtering (2) avoids breaking asymmetric multi-homed proxy routing.
+        - { name: "net.ipv4.conf.all.rp_filter", value: "2" }
+
+    - name: Apply TCP BBR congestion control tuning
+      ansible.posix.sysctl:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/99-blossom-bbr.conf
+        reload: true
+      loop:
+        - { name: "net.core.default_qdisc", value: "fq" }
+        - { name: "net.ipv4.tcp_congestion_control", value: "bbr" }
+      when: enable_bbr | bool
+
+    - name: Ensure sshd_config.d directory exists
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Apply hardened sshd drop-in defaults
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/95-blossom-hardening.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          PermitEmptyPasswords no
+          MaxAuthTries 4
+          LoginGraceTime 30
+          ClientAliveInterval 300
+          ClientAliveCountMax 2
+          X11Forwarding no
+      register: sshd_hardening
+
+    - name: Validate sshd configuration
+      ansible.builtin.command: sshd -t
+      changed_when: false
+
+    - name: Reload sshd after hardening
+      ansible.builtin.service:
+        name: "{{ 'ssh' if ansible_os_family == 'Debian' else 'sshd' }}"
+        state: reloaded
+      when: sshd_hardening.changed
+
+    - name: Ensure unattended security upgrades on Debian/Ubuntu
+      ansible.builtin.apt:
+        name: unattended-upgrades
+        state: present
+        update_cache: true
+      when: ansible_os_family == "Debian"
+
+    - name: Allow configured SSH port in UFW if active
+      community.general.ufw:
+        rule: allow
+        port: "{{ ssh_port | string }}"
+        proto: tcp
+      when: ansible_os_family == "Debian"
+      ignore_errors: true

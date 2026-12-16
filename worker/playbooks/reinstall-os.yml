@@ -1,0 +1,43 @@
+---
+- name: Reinstall Linux OS (Destructive Guarded Flow)
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    target_distro: debian-12
+    confirm_destructive_reinstall: false
+
+  tasks:
+    - name: Enforce explicit destructive confirmation gate
+      ansible.builtin.assert:
+        that:
+          - confirm_destructive_reinstall | bool
+        fail_msg: "Refusing to wipe host: confirm_destructive_reinstall must be explicitly set to true"
+
+    - name: Validate supported target distribution
+      ansible.builtin.assert:
+        that:
+          - target_distro in ['debian-12', 'ubuntu-24.04', 'alpine-3.20']
+        fail_msg: "Unsupported target_distro: {{ target_distro }}"
+
+    - name: Record pre-reinstall host facts summary
+      ansible.builtin.debug:
+        msg: >-
+          Preparing clean OS reinstall for {{ blossom_server_name | default(inventory_hostname) }}
+          from {{ ansible_distribution }} {{ ansible_distribution_version }} to {{ target_distro }}.
+
+    - name: Verify curl and ca-certificates are available for netboot/reinstall preparation
+      ansible.builtin.package:
+        name:
+          - curl
+          - ca-certificates
+        state: present
+      when: not ansible_check_mode
+
+    - name: Emit cloud-init / reinstall marker for provider hook integration
+      ansible.builtin.copy:
+        dest: /var/lib/blossom-reinstall-request.json
+        owner: root
+        group: root
+        mode: "0600"
+        content: "{{ {'serverId': blossom_server_id, 'targetDistro': target_distro, 'requestedAt': ansible_date_time.iso8601} | to_nice_json }}\n"

@@ -22,6 +22,7 @@ import { Route as V2SplatRouteImport } from './routes/v2/$'
 import { Route as adminAdminIndexRouteImport } from './routes/(admin)/admin/index'
 import { Route as adminAdminSplatRouteImport } from './routes/(admin)/admin/$'
 import { Route as adminAdminAccessRouteRouteImport } from './routes/(admin)/admin/access/route'
+import { Route as adminAdminAutomationRouteRouteImport } from './routes/(admin)/admin/automation/route'
 import { Route as adminAdminNetworkingRouteRouteImport } from './routes/(admin)/admin/networking/route'
 import { Route as adminAdminOperationsRouteRouteImport } from './routes/(admin)/admin/operations/route'
 import { Route as adminAdminServersRouteRouteImport } from './routes/(admin)/admin/servers/route'
@@ -47,6 +48,8 @@ import { Route as adminAdminAccessPlansRouteRouteImport } from './routes/(admin)
 import { Route as adminAdminAccessRedeemRouteRouteImport } from './routes/(admin)/admin/access/redeem/route'
 import { Route as adminAdminAccessSubscriptionsRouteRouteImport } from './routes/(admin)/admin/access/subscriptions/route'
 import { Route as adminAdminAccessUsersRouteRouteImport } from './routes/(admin)/admin/access/users/route'
+import { Route as adminAdminAutomationIndexRouteImport } from './routes/(admin)/admin/automation/index'
+import { Route as adminAdminAutomationSchedulesRouteImport } from './routes/(admin)/admin/automation/schedules'
 import { Route as adminAdminNetworkingIndexRouteImport } from './routes/(admin)/admin/networking/index'
 import { Route as adminAdminNetworkingCertificatesRouteRouteImport } from './routes/(admin)/admin/networking/certificates/route'
 import { Route as adminAdminNetworkingLinksRouteImport } from './routes/(admin)/admin/networking/links'
@@ -84,6 +87,7 @@ import { Route as adminAdminAccessRedeemBatchIdRouteImport } from './routes/(adm
 import { Route as adminAdminAccessSubscriptionsIndexRouteImport } from './routes/(admin)/admin/access/subscriptions/index'
 import { Route as adminAdminAccessUsersIndexRouteImport } from './routes/(admin)/admin/access/users/index'
 import { Route as adminAdminAccessUsersUserIdRouteImport } from './routes/(admin)/admin/access/users/$userId'
+import { Route as adminAdminAutomationJobsJobIdRouteImport } from './routes/(admin)/admin/automation/jobs/$jobId'
 import { Route as adminAdminNetworkingCertificatesIndexRouteImport } from './routes/(admin)/admin/networking/certificates/index'
 import { Route as adminAdminOperationsAnnouncementsIndexRouteImport } from './routes/(admin)/admin/operations/announcements/index'
 import { Route as adminAdminOperationsAuditIndexRouteImport } from './routes/(admin)/admin/operations/audit/index'
@@ -101,6 +105,7 @@ import { Route as adminAdminServersServerIdOverviewRouteImport } from './routes/
 import { Route as adminAdminServersServerIdSettingsRouteImport } from './routes/(admin)/admin/servers/$serverId/settings'
 import { Route as adminAdminServersServerIdTerminalRouteImport } from './routes/(admin)/admin/servers/$serverId/terminal'
 import { Route as ApiAdminServersIdStreamRouteImport } from './routes/api/admin/servers/$id/stream'
+import { Route as ApiAutomationJobsJobIdEventsRouteImport } from './routes/api/automation/jobs/$jobId/events'
 import { Route as ApiSshOnboardingInstallTokenRouteImport } from './routes/api/ssh/onboarding/install/$token'
 import { Route as adminAdminServersServerIdInboundsIndexRouteImport } from './routes/(admin)/admin/servers/$serverId/inbounds/index'
 import { Route as adminAdminServersServerIdInboundsNodeIdRouteImport } from './routes/(admin)/admin/servers/$serverId/inbounds/$nodeId'
@@ -110,6 +115,7 @@ import { Route as ApiAdminServersIdLogsWsRouteImport } from './routes/api/admin/
 import { Route as ApiAdminServersIdMetricsWsRouteImport } from './routes/api/admin/servers/$id/metrics/ws'
 import { Route as ApiAdminServersIdPtyStatusRouteImport } from './routes/api/admin/servers/$id/pty/status'
 import { Route as ApiAdminServersIdPtyWsRouteImport } from './routes/api/admin/servers/$id/pty/ws'
+import { Route as ApiInternalAutomationJobsJobIdCredentialsRouteImport } from './routes/api/internal/automation/jobs/$jobId/credentials'
 import { Route as ApiAdminServersIdInstallationScriptGrantIdRouteImport } from './routes/api/admin/servers/$id/installation/script/$grantId'
 import { Route as ApiAdminServersIdSshPtyStatusRouteImport } from './routes/api/admin/servers/$id/ssh/pty/status'
 import { Route as ApiAdminServersIdSshPtyWsRouteImport } from './routes/api/admin/servers/$id/ssh/pty/ws'
@@ -189,6 +195,12 @@ const adminAdminAccessRouteRoute = adminAdminAccessRouteRouteImport.update({
   path: '/access',
   getParentRoute: () => adminAdminRouteRoute,
 } as any)
+const adminAdminAutomationRouteRoute =
+  adminAdminAutomationRouteRouteImport.update({
+    id: '/automation',
+    path: '/automation',
+    getParentRoute: () => adminAdminRouteRoute,
+  } as any)
 const adminAdminNetworkingRouteRoute =
   adminAdminNetworkingRouteRouteImport.update({
     id: '/networking',
@@ -324,6 +336,18 @@ const adminAdminAccessUsersRouteRoute =
     id: '/users',
     path: '/users',
     getParentRoute: () => adminAdminAccessRouteRoute,
+  } as any)
+const adminAdminAutomationIndexRoute =
+  adminAdminAutomationIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => adminAdminAutomationRouteRoute,
+  } as any)
+const adminAdminAutomationSchedulesRoute =
+  adminAdminAutomationSchedulesRouteImport.update({
+    id: '/schedules',
+    path: '/schedules',
+    getParentRoute: () => adminAdminAutomationRouteRoute,
   } as any)
 const adminAdminNetworkingIndexRoute =
   adminAdminNetworkingIndexRouteImport.update({
@@ -538,6 +562,12 @@ const adminAdminAccessUsersUserIdRoute =
     path: '/$userId',
     getParentRoute: () => adminAdminAccessUsersRouteRoute,
   } as any)
+const adminAdminAutomationJobsJobIdRoute =
+  adminAdminAutomationJobsJobIdRouteImport.update({
+    id: '/jobs/$jobId',
+    path: '/jobs/$jobId',
+    getParentRoute: () => adminAdminAutomationRouteRoute,
+  } as any)
 const adminAdminNetworkingCertificatesIndexRoute =
   adminAdminNetworkingCertificatesIndexRouteImport.update({
     id: '/',
@@ -639,6 +669,12 @@ const ApiAdminServersIdStreamRoute = ApiAdminServersIdStreamRouteImport.update({
   path: '/api/admin/servers/$id/stream',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAutomationJobsJobIdEventsRoute =
+  ApiAutomationJobsJobIdEventsRouteImport.update({
+    id: '/api/automation/jobs/$jobId/events',
+    path: '/api/automation/jobs/$jobId/events',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiSshOnboardingInstallTokenRoute =
   ApiSshOnboardingInstallTokenRouteImport.update({
     id: '/api/ssh/onboarding/install/$token',
@@ -691,6 +727,12 @@ const ApiAdminServersIdPtyWsRoute = ApiAdminServersIdPtyWsRouteImport.update({
   path: '/api/admin/servers/$id/pty/ws',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInternalAutomationJobsJobIdCredentialsRoute =
+  ApiInternalAutomationJobsJobIdCredentialsRouteImport.update({
+    id: '/api/internal/automation/jobs/$jobId/credentials',
+    path: '/api/internal/automation/jobs/$jobId/credentials',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAdminServersIdInstallationScriptGrantIdRoute =
   ApiAdminServersIdInstallationScriptGrantIdRouteImport.update({
     id: '/api/admin/servers/$id/installation/script/$grantId',
@@ -727,6 +769,7 @@ export interface FileRoutesByFullPath {
   '/api/mcp': typeof ApiMcpRoute
   '/v2/$': typeof V2SplatRoute
   '/admin/access': typeof adminAdminAccessRouteRouteWithChildren
+  '/admin/automation': typeof adminAdminAutomationRouteRouteWithChildren
   '/admin/networking': typeof adminAdminNetworkingRouteRouteWithChildren
   '/admin/operations': typeof adminAdminOperationsRouteRouteWithChildren
   '/admin/servers': typeof adminAdminServersRouteRouteWithChildren
@@ -758,6 +801,7 @@ export interface FileRoutesByFullPath {
   '/admin/operations/mcp': typeof adminAdminOperationsMcpRouteRouteWithChildren
   '/admin/operations/traffic': typeof adminAdminOperationsTrafficRouteRouteWithChildren
   '/admin/servers/$serverId': typeof adminAdminServersServerIdRouteRouteWithChildren
+  '/admin/automation/schedules': typeof adminAdminAutomationSchedulesRoute
   '/admin/networking/links': typeof adminAdminNetworkingLinksRoute
   '/admin/networking/routing': typeof adminAdminNetworkingRoutingRoute
   '/admin/networking/rule-sets': typeof adminAdminNetworkingRuleSetsRoute
@@ -775,6 +819,7 @@ export interface FileRoutesByFullPath {
   '/api/agent/tunnel/ws': typeof ApiAgentTunnelWsRoute
   '/api/ssh/onboarding/host-keys': typeof ApiSshOnboardingHostKeysRoute
   '/admin/access/': typeof adminAdminAccessIndexRoute
+  '/admin/automation/': typeof adminAdminAutomationIndexRoute
   '/admin/networking/': typeof adminAdminNetworkingIndexRoute
   '/admin/operations/': typeof adminAdminOperationsIndexRoute
   '/admin/servers/': typeof adminAdminServersIndexRoute
@@ -785,6 +830,7 @@ export interface FileRoutesByFullPath {
   '/admin/access/plans/new': typeof adminAdminAccessPlansNewRoute
   '/admin/access/redeem/$batchId': typeof adminAdminAccessRedeemBatchIdRoute
   '/admin/access/users/$userId': typeof adminAdminAccessUsersUserIdRoute
+  '/admin/automation/jobs/$jobId': typeof adminAdminAutomationJobsJobIdRoute
   '/admin/servers/$serverId/connection': typeof adminAdminServersServerIdConnectionRoute
   '/admin/servers/$serverId/files': typeof adminAdminServersServerIdFilesRoute
   '/admin/servers/$serverId/firewall': typeof adminAdminServersServerIdFirewallRoute
@@ -795,6 +841,7 @@ export interface FileRoutesByFullPath {
   '/admin/servers/$serverId/settings': typeof adminAdminServersServerIdSettingsRoute
   '/admin/servers/$serverId/terminal': typeof adminAdminServersServerIdTerminalRoute
   '/api/admin/servers/$id/stream': typeof ApiAdminServersIdStreamRoute
+  '/api/automation/jobs/$jobId/events': typeof ApiAutomationJobsJobIdEventsRoute
   '/api/ssh/onboarding/install/$token': typeof ApiSshOnboardingInstallTokenRoute
   '/admin/access/client-rules/': typeof adminAdminAccessClientRulesIndexRoute
   '/admin/access/groups/': typeof adminAdminAccessGroupsIndexRoute
@@ -816,6 +863,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/servers/$id/metrics/ws': typeof ApiAdminServersIdMetricsWsRoute
   '/api/admin/servers/$id/pty/status': typeof ApiAdminServersIdPtyStatusRoute
   '/api/admin/servers/$id/pty/ws': typeof ApiAdminServersIdPtyWsRoute
+  '/api/internal/automation/jobs/$jobId/credentials': typeof ApiInternalAutomationJobsJobIdCredentialsRoute
   '/admin/servers/$serverId/inbounds/': typeof adminAdminServersServerIdInboundsIndexRoute
   '/api/admin/servers/$id/installation/script/$grantId': typeof ApiAdminServersIdInstallationScriptGrantIdRoute
   '/api/admin/servers/$id/ssh/pty/status': typeof ApiAdminServersIdSshPtyStatusRoute
@@ -848,6 +896,7 @@ export interface FileRoutesByTo {
   '/admin': typeof adminAdminIndexRoute
   '/dashboard': typeof userDashboardIndexRoute
   '/welcome': typeof userWelcomeIndexRoute
+  '/admin/automation/schedules': typeof adminAdminAutomationSchedulesRoute
   '/admin/networking/links': typeof adminAdminNetworkingLinksRoute
   '/admin/networking/routing': typeof adminAdminNetworkingRoutingRoute
   '/admin/networking/rule-sets': typeof adminAdminNetworkingRuleSetsRoute
@@ -865,6 +914,7 @@ export interface FileRoutesByTo {
   '/api/agent/tunnel/ws': typeof ApiAgentTunnelWsRoute
   '/api/ssh/onboarding/host-keys': typeof ApiSshOnboardingHostKeysRoute
   '/admin/access': typeof adminAdminAccessIndexRoute
+  '/admin/automation': typeof adminAdminAutomationIndexRoute
   '/admin/networking': typeof adminAdminNetworkingIndexRoute
   '/admin/operations': typeof adminAdminOperationsIndexRoute
   '/admin/servers': typeof adminAdminServersIndexRoute
@@ -875,6 +925,7 @@ export interface FileRoutesByTo {
   '/admin/access/plans/new': typeof adminAdminAccessPlansNewRoute
   '/admin/access/redeem/$batchId': typeof adminAdminAccessRedeemBatchIdRoute
   '/admin/access/users/$userId': typeof adminAdminAccessUsersUserIdRoute
+  '/admin/automation/jobs/$jobId': typeof adminAdminAutomationJobsJobIdRoute
   '/admin/servers/$serverId/connection': typeof adminAdminServersServerIdConnectionRoute
   '/admin/servers/$serverId/files': typeof adminAdminServersServerIdFilesRoute
   '/admin/servers/$serverId/firewall': typeof adminAdminServersServerIdFirewallRoute
@@ -885,6 +936,7 @@ export interface FileRoutesByTo {
   '/admin/servers/$serverId/settings': typeof adminAdminServersServerIdSettingsRoute
   '/admin/servers/$serverId/terminal': typeof adminAdminServersServerIdTerminalRoute
   '/api/admin/servers/$id/stream': typeof ApiAdminServersIdStreamRoute
+  '/api/automation/jobs/$jobId/events': typeof ApiAutomationJobsJobIdEventsRoute
   '/api/ssh/onboarding/install/$token': typeof ApiSshOnboardingInstallTokenRoute
   '/admin/access/client-rules': typeof adminAdminAccessClientRulesIndexRoute
   '/admin/access/groups': typeof adminAdminAccessGroupsIndexRoute
@@ -906,6 +958,7 @@ export interface FileRoutesByTo {
   '/api/admin/servers/$id/metrics/ws': typeof ApiAdminServersIdMetricsWsRoute
   '/api/admin/servers/$id/pty/status': typeof ApiAdminServersIdPtyStatusRoute
   '/api/admin/servers/$id/pty/ws': typeof ApiAdminServersIdPtyWsRoute
+  '/api/internal/automation/jobs/$jobId/credentials': typeof ApiInternalAutomationJobsJobIdCredentialsRoute
   '/admin/servers/$serverId/inbounds': typeof adminAdminServersServerIdInboundsIndexRoute
   '/api/admin/servers/$id/installation/script/$grantId': typeof ApiAdminServersIdInstallationScriptGrantIdRoute
   '/api/admin/servers/$id/ssh/pty/status': typeof ApiAdminServersIdSshPtyStatusRoute
@@ -927,6 +980,7 @@ export interface FileRoutesById {
   '/v2/$': typeof V2SplatRoute
   '/(static)/': typeof staticIndexRoute
   '/(admin)/admin/access': typeof adminAdminAccessRouteRouteWithChildren
+  '/(admin)/admin/automation': typeof adminAdminAutomationRouteRouteWithChildren
   '/(admin)/admin/networking': typeof adminAdminNetworkingRouteRouteWithChildren
   '/(admin)/admin/operations': typeof adminAdminOperationsRouteRouteWithChildren
   '/(admin)/admin/servers': typeof adminAdminServersRouteRouteWithChildren
@@ -958,6 +1012,7 @@ export interface FileRoutesById {
   '/(admin)/admin/operations/mcp': typeof adminAdminOperationsMcpRouteRouteWithChildren
   '/(admin)/admin/operations/traffic': typeof adminAdminOperationsTrafficRouteRouteWithChildren
   '/(admin)/admin/servers/$serverId': typeof adminAdminServersServerIdRouteRouteWithChildren
+  '/(admin)/admin/automation/schedules': typeof adminAdminAutomationSchedulesRoute
   '/(admin)/admin/networking/links': typeof adminAdminNetworkingLinksRoute
   '/(admin)/admin/networking/routing': typeof adminAdminNetworkingRoutingRoute
   '/(admin)/admin/networking/rule-sets': typeof adminAdminNetworkingRuleSetsRoute
@@ -975,6 +1030,7 @@ export interface FileRoutesById {
   '/api/agent/tunnel/ws': typeof ApiAgentTunnelWsRoute
   '/api/ssh/onboarding/host-keys': typeof ApiSshOnboardingHostKeysRoute
   '/(admin)/admin/access/': typeof adminAdminAccessIndexRoute
+  '/(admin)/admin/automation/': typeof adminAdminAutomationIndexRoute
   '/(admin)/admin/networking/': typeof adminAdminNetworkingIndexRoute
   '/(admin)/admin/operations/': typeof adminAdminOperationsIndexRoute
   '/(admin)/admin/servers/': typeof adminAdminServersIndexRoute
@@ -985,6 +1041,7 @@ export interface FileRoutesById {
   '/(admin)/admin/access/plans/new': typeof adminAdminAccessPlansNewRoute
   '/(admin)/admin/access/redeem/$batchId': typeof adminAdminAccessRedeemBatchIdRoute
   '/(admin)/admin/access/users/$userId': typeof adminAdminAccessUsersUserIdRoute
+  '/(admin)/admin/automation/jobs/$jobId': typeof adminAdminAutomationJobsJobIdRoute
   '/(admin)/admin/servers/$serverId/connection': typeof adminAdminServersServerIdConnectionRoute
   '/(admin)/admin/servers/$serverId/files': typeof adminAdminServersServerIdFilesRoute
   '/(admin)/admin/servers/$serverId/firewall': typeof adminAdminServersServerIdFirewallRoute
@@ -995,6 +1052,7 @@ export interface FileRoutesById {
   '/(admin)/admin/servers/$serverId/settings': typeof adminAdminServersServerIdSettingsRoute
   '/(admin)/admin/servers/$serverId/terminal': typeof adminAdminServersServerIdTerminalRoute
   '/api/admin/servers/$id/stream': typeof ApiAdminServersIdStreamRoute
+  '/api/automation/jobs/$jobId/events': typeof ApiAutomationJobsJobIdEventsRoute
   '/api/ssh/onboarding/install/$token': typeof ApiSshOnboardingInstallTokenRoute
   '/(admin)/admin/access/client-rules/': typeof adminAdminAccessClientRulesIndexRoute
   '/(admin)/admin/access/groups/': typeof adminAdminAccessGroupsIndexRoute
@@ -1016,6 +1074,7 @@ export interface FileRoutesById {
   '/api/admin/servers/$id/metrics/ws': typeof ApiAdminServersIdMetricsWsRoute
   '/api/admin/servers/$id/pty/status': typeof ApiAdminServersIdPtyStatusRoute
   '/api/admin/servers/$id/pty/ws': typeof ApiAdminServersIdPtyWsRoute
+  '/api/internal/automation/jobs/$jobId/credentials': typeof ApiInternalAutomationJobsJobIdCredentialsRoute
   '/(admin)/admin/servers/$serverId/inbounds/': typeof adminAdminServersServerIdInboundsIndexRoute
   '/api/admin/servers/$id/installation/script/$grantId': typeof ApiAdminServersIdInstallationScriptGrantIdRoute
   '/api/admin/servers/$id/ssh/pty/status': typeof ApiAdminServersIdSshPtyStatusRoute
@@ -1035,6 +1094,7 @@ export interface FileRouteTypes {
     | '/api/mcp'
     | '/v2/$'
     | '/admin/access'
+    | '/admin/automation'
     | '/admin/networking'
     | '/admin/operations'
     | '/admin/servers'
@@ -1066,6 +1126,7 @@ export interface FileRouteTypes {
     | '/admin/operations/mcp'
     | '/admin/operations/traffic'
     | '/admin/servers/$serverId'
+    | '/admin/automation/schedules'
     | '/admin/networking/links'
     | '/admin/networking/routing'
     | '/admin/networking/rule-sets'
@@ -1083,6 +1144,7 @@ export interface FileRouteTypes {
     | '/api/agent/tunnel/ws'
     | '/api/ssh/onboarding/host-keys'
     | '/admin/access/'
+    | '/admin/automation/'
     | '/admin/networking/'
     | '/admin/operations/'
     | '/admin/servers/'
@@ -1093,6 +1155,7 @@ export interface FileRouteTypes {
     | '/admin/access/plans/new'
     | '/admin/access/redeem/$batchId'
     | '/admin/access/users/$userId'
+    | '/admin/automation/jobs/$jobId'
     | '/admin/servers/$serverId/connection'
     | '/admin/servers/$serverId/files'
     | '/admin/servers/$serverId/firewall'
@@ -1103,6 +1166,7 @@ export interface FileRouteTypes {
     | '/admin/servers/$serverId/settings'
     | '/admin/servers/$serverId/terminal'
     | '/api/admin/servers/$id/stream'
+    | '/api/automation/jobs/$jobId/events'
     | '/api/ssh/onboarding/install/$token'
     | '/admin/access/client-rules/'
     | '/admin/access/groups/'
@@ -1124,6 +1188,7 @@ export interface FileRouteTypes {
     | '/api/admin/servers/$id/metrics/ws'
     | '/api/admin/servers/$id/pty/status'
     | '/api/admin/servers/$id/pty/ws'
+    | '/api/internal/automation/jobs/$jobId/credentials'
     | '/admin/servers/$serverId/inbounds/'
     | '/api/admin/servers/$id/installation/script/$grantId'
     | '/api/admin/servers/$id/ssh/pty/status'
@@ -1156,6 +1221,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/dashboard'
     | '/welcome'
+    | '/admin/automation/schedules'
     | '/admin/networking/links'
     | '/admin/networking/routing'
     | '/admin/networking/rule-sets'
@@ -1173,6 +1239,7 @@ export interface FileRouteTypes {
     | '/api/agent/tunnel/ws'
     | '/api/ssh/onboarding/host-keys'
     | '/admin/access'
+    | '/admin/automation'
     | '/admin/networking'
     | '/admin/operations'
     | '/admin/servers'
@@ -1183,6 +1250,7 @@ export interface FileRouteTypes {
     | '/admin/access/plans/new'
     | '/admin/access/redeem/$batchId'
     | '/admin/access/users/$userId'
+    | '/admin/automation/jobs/$jobId'
     | '/admin/servers/$serverId/connection'
     | '/admin/servers/$serverId/files'
     | '/admin/servers/$serverId/firewall'
@@ -1193,6 +1261,7 @@ export interface FileRouteTypes {
     | '/admin/servers/$serverId/settings'
     | '/admin/servers/$serverId/terminal'
     | '/api/admin/servers/$id/stream'
+    | '/api/automation/jobs/$jobId/events'
     | '/api/ssh/onboarding/install/$token'
     | '/admin/access/client-rules'
     | '/admin/access/groups'
@@ -1214,6 +1283,7 @@ export interface FileRouteTypes {
     | '/api/admin/servers/$id/metrics/ws'
     | '/api/admin/servers/$id/pty/status'
     | '/api/admin/servers/$id/pty/ws'
+    | '/api/internal/automation/jobs/$jobId/credentials'
     | '/admin/servers/$serverId/inbounds'
     | '/api/admin/servers/$id/installation/script/$grantId'
     | '/api/admin/servers/$id/ssh/pty/status'
@@ -1234,6 +1304,7 @@ export interface FileRouteTypes {
     | '/v2/$'
     | '/(static)/'
     | '/(admin)/admin/access'
+    | '/(admin)/admin/automation'
     | '/(admin)/admin/networking'
     | '/(admin)/admin/operations'
     | '/(admin)/admin/servers'
@@ -1265,6 +1336,7 @@ export interface FileRouteTypes {
     | '/(admin)/admin/operations/mcp'
     | '/(admin)/admin/operations/traffic'
     | '/(admin)/admin/servers/$serverId'
+    | '/(admin)/admin/automation/schedules'
     | '/(admin)/admin/networking/links'
     | '/(admin)/admin/networking/routing'
     | '/(admin)/admin/networking/rule-sets'
@@ -1282,6 +1354,7 @@ export interface FileRouteTypes {
     | '/api/agent/tunnel/ws'
     | '/api/ssh/onboarding/host-keys'
     | '/(admin)/admin/access/'
+    | '/(admin)/admin/automation/'
     | '/(admin)/admin/networking/'
     | '/(admin)/admin/operations/'
     | '/(admin)/admin/servers/'
@@ -1292,6 +1365,7 @@ export interface FileRouteTypes {
     | '/(admin)/admin/access/plans/new'
     | '/(admin)/admin/access/redeem/$batchId'
     | '/(admin)/admin/access/users/$userId'
+    | '/(admin)/admin/automation/jobs/$jobId'
     | '/(admin)/admin/servers/$serverId/connection'
     | '/(admin)/admin/servers/$serverId/files'
     | '/(admin)/admin/servers/$serverId/firewall'
@@ -1302,6 +1376,7 @@ export interface FileRouteTypes {
     | '/(admin)/admin/servers/$serverId/settings'
     | '/(admin)/admin/servers/$serverId/terminal'
     | '/api/admin/servers/$id/stream'
+    | '/api/automation/jobs/$jobId/events'
     | '/api/ssh/onboarding/install/$token'
     | '/(admin)/admin/access/client-rules/'
     | '/(admin)/admin/access/groups/'
@@ -1323,6 +1398,7 @@ export interface FileRouteTypes {
     | '/api/admin/servers/$id/metrics/ws'
     | '/api/admin/servers/$id/pty/status'
     | '/api/admin/servers/$id/pty/ws'
+    | '/api/internal/automation/jobs/$jobId/credentials'
     | '/(admin)/admin/servers/$serverId/inbounds/'
     | '/api/admin/servers/$id/installation/script/$grantId'
     | '/api/admin/servers/$id/ssh/pty/status'
@@ -1357,12 +1433,14 @@ export interface RootRouteChildren {
   ApiAgentTunnelWsRoute: typeof ApiAgentTunnelWsRoute
   ApiSshOnboardingHostKeysRoute: typeof ApiSshOnboardingHostKeysRoute
   ApiAdminServersIdStreamRoute: typeof ApiAdminServersIdStreamRoute
+  ApiAutomationJobsJobIdEventsRoute: typeof ApiAutomationJobsJobIdEventsRoute
   ApiSshOnboardingInstallTokenRoute: typeof ApiSshOnboardingInstallTokenRoute
   ApiAdminCertificatesCertificateIdExportPartRoute: typeof ApiAdminCertificatesCertificateIdExportPartRoute
   ApiAdminServersIdLogsWsRoute: typeof ApiAdminServersIdLogsWsRoute
   ApiAdminServersIdMetricsWsRoute: typeof ApiAdminServersIdMetricsWsRoute
   ApiAdminServersIdPtyStatusRoute: typeof ApiAdminServersIdPtyStatusRoute
   ApiAdminServersIdPtyWsRoute: typeof ApiAdminServersIdPtyWsRoute
+  ApiInternalAutomationJobsJobIdCredentialsRoute: typeof ApiInternalAutomationJobsJobIdCredentialsRoute
   ApiAdminServersIdInstallationScriptGrantIdRoute: typeof ApiAdminServersIdInstallationScriptGrantIdRoute
   ApiAdminServersIdSshPtyStatusRoute: typeof ApiAdminServersIdSshPtyStatusRoute
   ApiAdminServersIdSshPtyWsRoute: typeof ApiAdminServersIdSshPtyWsRoute
@@ -1474,6 +1552,13 @@ declare module '@tanstack/react-router' {
       path: '/access'
       fullPath: '/admin/access'
       preLoaderRoute: typeof adminAdminAccessRouteRouteImport
+      parentRoute: typeof adminAdminRouteRoute
+    }
+    '/(admin)/admin/automation': {
+      id: '/(admin)/admin/automation'
+      path: '/automation'
+      fullPath: '/admin/automation'
+      preLoaderRoute: typeof adminAdminAutomationRouteRouteImport
       parentRoute: typeof adminAdminRouteRoute
     }
     '/(admin)/admin/networking': {
@@ -1650,6 +1735,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/access/users'
       preLoaderRoute: typeof adminAdminAccessUsersRouteRouteImport
       parentRoute: typeof adminAdminAccessRouteRoute
+    }
+    '/(admin)/admin/automation/': {
+      id: '/(admin)/admin/automation/'
+      path: '/'
+      fullPath: '/admin/automation/'
+      preLoaderRoute: typeof adminAdminAutomationIndexRouteImport
+      parentRoute: typeof adminAdminAutomationRouteRoute
+    }
+    '/(admin)/admin/automation/schedules': {
+      id: '/(admin)/admin/automation/schedules'
+      path: '/schedules'
+      fullPath: '/admin/automation/schedules'
+      preLoaderRoute: typeof adminAdminAutomationSchedulesRouteImport
+      parentRoute: typeof adminAdminAutomationRouteRoute
     }
     '/(admin)/admin/networking/': {
       id: '/(admin)/admin/networking/'
@@ -1910,6 +2009,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof adminAdminAccessUsersUserIdRouteImport
       parentRoute: typeof adminAdminAccessUsersRouteRoute
     }
+    '/(admin)/admin/automation/jobs/$jobId': {
+      id: '/(admin)/admin/automation/jobs/$jobId'
+      path: '/jobs/$jobId'
+      fullPath: '/admin/automation/jobs/$jobId'
+      preLoaderRoute: typeof adminAdminAutomationJobsJobIdRouteImport
+      parentRoute: typeof adminAdminAutomationRouteRoute
+    }
     '/(admin)/admin/networking/certificates/': {
       id: '/(admin)/admin/networking/certificates/'
       path: '/'
@@ -2029,6 +2135,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminServersIdStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/automation/jobs/$jobId/events': {
+      id: '/api/automation/jobs/$jobId/events'
+      path: '/api/automation/jobs/$jobId/events'
+      fullPath: '/api/automation/jobs/$jobId/events'
+      preLoaderRoute: typeof ApiAutomationJobsJobIdEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ssh/onboarding/install/$token': {
       id: '/api/ssh/onboarding/install/$token'
       path: '/api/ssh/onboarding/install/$token'
@@ -2090,6 +2203,13 @@ declare module '@tanstack/react-router' {
       path: '/api/admin/servers/$id/pty/ws'
       fullPath: '/api/admin/servers/$id/pty/ws'
       preLoaderRoute: typeof ApiAdminServersIdPtyWsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/internal/automation/jobs/$jobId/credentials': {
+      id: '/api/internal/automation/jobs/$jobId/credentials'
+      path: '/api/internal/automation/jobs/$jobId/credentials'
+      fullPath: '/api/internal/automation/jobs/$jobId/credentials'
+      preLoaderRoute: typeof ApiInternalAutomationJobsJobIdCredentialsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/admin/servers/$id/installation/script/$grantId': {
@@ -2232,6 +2352,24 @@ const adminAdminAccessRouteRouteChildren: adminAdminAccessRouteRouteChildren = {
 const adminAdminAccessRouteRouteWithChildren =
   adminAdminAccessRouteRoute._addFileChildren(
     adminAdminAccessRouteRouteChildren,
+  )
+
+interface adminAdminAutomationRouteRouteChildren {
+  adminAdminAutomationSchedulesRoute: typeof adminAdminAutomationSchedulesRoute
+  adminAdminAutomationIndexRoute: typeof adminAdminAutomationIndexRoute
+  adminAdminAutomationJobsJobIdRoute: typeof adminAdminAutomationJobsJobIdRoute
+}
+
+const adminAdminAutomationRouteRouteChildren: adminAdminAutomationRouteRouteChildren =
+  {
+    adminAdminAutomationSchedulesRoute: adminAdminAutomationSchedulesRoute,
+    adminAdminAutomationIndexRoute: adminAdminAutomationIndexRoute,
+    adminAdminAutomationJobsJobIdRoute: adminAdminAutomationJobsJobIdRoute,
+  }
+
+const adminAdminAutomationRouteRouteWithChildren =
+  adminAdminAutomationRouteRoute._addFileChildren(
+    adminAdminAutomationRouteRouteChildren,
   )
 
 interface adminAdminNetworkingCertificatesRouteRouteChildren {
@@ -2420,6 +2558,7 @@ const adminAdminServersRouteRouteWithChildren =
 
 interface adminAdminRouteRouteChildren {
   adminAdminAccessRouteRoute: typeof adminAdminAccessRouteRouteWithChildren
+  adminAdminAutomationRouteRoute: typeof adminAdminAutomationRouteRouteWithChildren
   adminAdminNetworkingRouteRoute: typeof adminAdminNetworkingRouteRouteWithChildren
   adminAdminOperationsRouteRoute: typeof adminAdminOperationsRouteRouteWithChildren
   adminAdminServersRouteRoute: typeof adminAdminServersRouteRouteWithChildren
@@ -2429,6 +2568,7 @@ interface adminAdminRouteRouteChildren {
 
 const adminAdminRouteRouteChildren: adminAdminRouteRouteChildren = {
   adminAdminAccessRouteRoute: adminAdminAccessRouteRouteWithChildren,
+  adminAdminAutomationRouteRoute: adminAdminAutomationRouteRouteWithChildren,
   adminAdminNetworkingRouteRoute: adminAdminNetworkingRouteRouteWithChildren,
   adminAdminOperationsRouteRoute: adminAdminOperationsRouteRouteWithChildren,
   adminAdminServersRouteRoute: adminAdminServersRouteRouteWithChildren,
@@ -2558,6 +2698,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentTunnelWsRoute: ApiAgentTunnelWsRoute,
   ApiSshOnboardingHostKeysRoute: ApiSshOnboardingHostKeysRoute,
   ApiAdminServersIdStreamRoute: ApiAdminServersIdStreamRoute,
+  ApiAutomationJobsJobIdEventsRoute: ApiAutomationJobsJobIdEventsRoute,
   ApiSshOnboardingInstallTokenRoute: ApiSshOnboardingInstallTokenRoute,
   ApiAdminCertificatesCertificateIdExportPartRoute:
     ApiAdminCertificatesCertificateIdExportPartRoute,
@@ -2565,6 +2706,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminServersIdMetricsWsRoute: ApiAdminServersIdMetricsWsRoute,
   ApiAdminServersIdPtyStatusRoute: ApiAdminServersIdPtyStatusRoute,
   ApiAdminServersIdPtyWsRoute: ApiAdminServersIdPtyWsRoute,
+  ApiInternalAutomationJobsJobIdCredentialsRoute:
+    ApiInternalAutomationJobsJobIdCredentialsRoute,
   ApiAdminServersIdInstallationScriptGrantIdRoute:
     ApiAdminServersIdInstallationScriptGrantIdRoute,
   ApiAdminServersIdSshPtyStatusRoute: ApiAdminServersIdSshPtyStatusRoute,

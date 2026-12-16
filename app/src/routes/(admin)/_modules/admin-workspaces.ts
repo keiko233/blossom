@@ -4,11 +4,12 @@ import {
   NetworkIcon,
   ServerIcon,
   UsersIcon,
+  WorkflowIcon,
 } from "lucide-react";
 
 import { m } from "@/paraglide/messages";
 
-/** The five admin workspaces shared by the activity rail and mobile navbar. */
+/** The admin workspaces shared by the activity rail and mobile navbar. */
 export function adminWorkspaceLinks() {
   return [
     {
@@ -22,6 +23,12 @@ export function adminWorkspaceLinks() {
       label: m.admin_workspace_servers(),
       href: "/admin/servers",
       icon: ServerIcon,
+    },
+    {
+      id: "automation",
+      label: "Automation",
+      href: "/admin/automation",
+      icon: WorkflowIcon,
     },
     {
       id: "networking",

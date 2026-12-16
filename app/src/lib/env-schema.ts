@@ -98,6 +98,16 @@ export const serverEnvSchema = z.object({
   REDIS_URL: z.string().url().optional(),
   /** Scheduler-only bearer token for bounded maintenance routes. */
   MAINTENANCE_TOKEN: z.string().min(16).optional(),
+  /** Internal bearer token authenticating the isolated ansible-worker container. */
+  AUTOMATION_WORKER_TOKEN: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    z.string().min(24).optional(),
+  ),
+  /** Retention period in days for completed automation jobs and event logs. */
+  AUTOMATION_JOB_RETENTION_DAYS: z.preprocess(
+    (val) => (val === "" || val === undefined ? undefined : val),
+    z.coerce.number().int().min(1).max(365).optional(),
+  ).default(30),
   /** Enable the built-in pg-boss maintenance scheduler in self-hosted Node (default: true). */
   MAINTENANCE_SCHEDULER_ENABLED: z
     .preprocess((val) => {

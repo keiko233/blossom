@@ -17,7 +17,7 @@ export function AdminMobileNav(): React.ReactElement {
   const workspaces = adminWorkspaceLinks();
 
   return (
-    <MobileNav label={m.admin_mobile_nav_label()} columns={5}>
+    <MobileNav label={m.admin_mobile_nav_label()} columns={6}>
       {workspaces.map((workspace) => {
         const active = activeWorkspace === workspace.id;
 

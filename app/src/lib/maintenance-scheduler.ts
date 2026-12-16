@@ -1,5 +1,6 @@
 import PgBoss from "pg-boss";
 
+import { pruneAutomationJobHistory } from "@/lib/automation-queue";
 import { advanceCertificateIssuance } from "@/lib/certificate-issuance";
 import { getServerEnv } from "@/lib/env";
 import { dispatchManagedRolloutThroughHub } from "@/lib/managed-rollout-dispatch";
@@ -13,6 +14,7 @@ export const MAINTENANCE_QUEUES = {
   managedRollouts: "maintenance.managed-rollouts",
   serverTraffic: "maintenance.server-traffic",
   certificates: "maintenance.certificates",
+  automationRetention: "maintenance.automation-retention",
 } as const;
 
 export type MaintenanceQueueName =
@@ -26,6 +28,7 @@ export const MAINTENANCE_SCHEDULES: ReadonlyArray<{
   { queue: MAINTENANCE_QUEUES.managedRollouts, cron: "* * * * *" },
   { queue: MAINTENANCE_QUEUES.serverTraffic, cron: "*/5 * * * *" },
   { queue: MAINTENANCE_QUEUES.certificates, cron: "*/15 * * * *" },
+  { queue: MAINTENANCE_QUEUES.automationRetention, cron: "0 3 * * *" },
 ];
 
 export interface MaintenanceJobRunners {
@@ -33,6 +36,7 @@ export interface MaintenanceJobRunners {
   managedRollouts: () => Promise<void>;
   serverTraffic: () => Promise<void>;
   certificates: () => Promise<void>;
+  automationRetention?: () => Promise<void>;
 }
 
 const defaultRunners: MaintenanceJobRunners = {
@@ -69,6 +73,9 @@ const defaultRunners: MaintenanceJobRunners = {
   async certificates() {
     await advanceCertificateIssuance();
   },
+  async automationRetention() {
+    await pruneAutomationJobHistory();
+  },
 };
 
 export interface PgBossLike {
@@ -101,6 +108,9 @@ export async function runMaintenanceJob(
       return;
     case MAINTENANCE_QUEUES.certificates:
       await runners.certificates();
+      return;
+    case MAINTENANCE_QUEUES.automationRetention:
+      await (runners.automationRetention?.() ?? defaultRunners.automationRetention?.());
       return;
   }
 }
