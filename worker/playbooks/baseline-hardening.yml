@@ -5,7 +5,7 @@
   gather_facts: true
   vars:
     enable_bbr: true
-    ssh_port: 22
+    ssh_port: "{{ ansible_port | default(22) }}"
 
   tasks:
     - name: Apply baseline sysctl network security settings

@@ -3,11 +3,14 @@ import {
   sshPrincipalForServer,
 } from "@blossom/contracts/ssh";
 import { createFileRoute } from "@tanstack/react-router";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { timingSafeEqual } from "node:crypto";
 
 import { db } from "@/db";
+import { agentIdentity } from "@/db/agent-identity-schema";
 import { automationJob, automationPlaybook } from "@/db/automation-schema";
+import { assertBootstrapOrigin } from "@/lib/agent-bootstrap";
+import { AGENT_INSTALLER_REQUIRED_CAPABILITIES } from "@/lib/agent-installer-release";
 import { resolveAutomationTargetHosts } from "@/lib/automation-queue";
 import { getServerEnv } from "@/lib/env";
 import { loadActiveSshCaKey } from "@/lib/ssh-ca";
@@ -16,6 +19,7 @@ import {
   generateSshEd25519KeyPair,
   signSshUserCertificate,
 } from "@/lib/ssh-keygen";
+import { createEnrollmentGrant } from "@/query/agent-identity-store";
 
 const NO_STORE_HEADERS: HeadersInit = {
   "cache-control": "no-store",
@@ -27,6 +31,11 @@ const WORKER_CERT_FORWARD_SECONDS =
   SSH_USER_CERT_MAX_TTL_SECONDS - WORKER_CERT_BACKDATE_SECONDS;
 
 const SAFE_KNOWN_HOSTS_FIELD_RE = /^[^\r\n\t ]+$/;
+
+const AGENT_ENROLLMENT_PLAYBOOK_SLUGS = new Set([
+  "deploy-blossom-agent",
+  "rebuild-proxy-host",
+]);
 
 function verifyWorkerBearer(
   request: Request,
@@ -56,6 +65,10 @@ function verifyWorkerBearer(
  * Internal worker-only endpoint that mints per-host ephemeral OpenSSH user
  * certificates (TTL <= 300s, single principal per host) scoped strictly to the
  * target hosts of an active automation job.
+ *
+ * For `deploy-blossom-agent` and `rebuild-proxy-host` jobs (when not in check
+ * mode and target is enabled + proxyEnabled), also mints a short-lived 15-min
+ * one-time OAuth `enroll` / `replace` grant per host.
  *
  * Security boundary: `ansible-worker` NEVER receives `SSH_CREDENTIAL_MASTER_KEY`
  * or the CA private key.
@@ -107,7 +120,8 @@ export const Route = createFileRoute(
             sshCredentialMasterKey(),
           );
 
-          const nowSeconds = Math.floor(Date.now() / 1000);
+          const now = new Date();
+          const nowSeconds = Math.floor(now.getTime() / 1000);
           const validAfter = nowSeconds - WORKER_CERT_BACKDATE_SECONDS;
           const validBefore = nowSeconds + WORKER_CERT_FORWARD_SECONDS;
 
@@ -121,9 +135,23 @@ export const Route = createFileRoute(
             customYaml = pb?.yamlContent ?? null;
           }
 
+          const isRebuild = job.playbookSlug === "rebuild-proxy-host";
+          const destructiveConfirmed =
+            job.extraVarsJson.confirm_destructive_reinstall === true;
+          const allowReplace =
+            isRebuild || job.extraVarsJson.confirm_replace === true;
+          const shouldMintEnrollmentGrant =
+            !job.checkMode &&
+            AGENT_ENROLLMENT_PLAYBOOK_SLUGS.has(job.playbookSlug) &&
+            (!isRebuild || destructiveConfirmed);
+
+          const enrollmentOrigin = shouldMintEnrollmentGrant
+            ? assertBootstrapOrigin(env.BETTER_AUTH_URL.replace(/\/$/, ""))
+            : undefined;
+
           const knownHostsLines: string[] = [];
-          const hostsPayload = targets.map((t) => {
-            // Mint one least-privilege ephemeral keypair + single-principal cert per host.
+          const hostsPayload = [];
+          for (const t of targets) {
             const ephemeralKey = generateSshEd25519KeyPair();
             const signed = signSshUserCertificate({
               caPrivateKeyPem,
@@ -154,7 +182,35 @@ export const Route = createFileRoute(
               }
             }
 
-            return {
+            let enrollmentGrant: string | undefined;
+            if (shouldMintEnrollmentGrant && t.enabled && t.proxyEnabled) {
+              const [activeIdentity] = await db
+                .select({ id: agentIdentity.id })
+                .from(agentIdentity)
+                .where(
+                  and(
+                    eq(agentIdentity.serverId, t.serverId),
+                    eq(agentIdentity.status, "active"),
+                  ),
+                )
+                .limit(1);
+              if (activeIdentity && !allowReplace) {
+                throw new Error(
+                  `Server "${t.name}" already has an active agent identity; set confirm_replace=true to replace it`,
+                );
+              }
+              const { secret } = await createEnrollmentGrant(db, {
+                serverId: t.serverId,
+                mode: activeIdentity ? "replace" : "enroll",
+                capabilities: [...AGENT_INSTALLER_REQUIRED_CAPABILITIES],
+                release: null,
+                createdById: job.triggeredByUserId,
+                now,
+              });
+              enrollmentGrant = secret;
+            }
+
+            hostsPayload.push({
               serverId: t.serverId,
               name: t.name,
               sshHost: t.sshHost,
@@ -164,8 +220,11 @@ export const Route = createFileRoute(
               groupSlugs: t.groupSlugs,
               sshPrivateKeyPem: ephemeralKey.privateKeyPem,
               sshCertificate: signed.certificate,
-            };
-          });
+              ...(enrollmentGrant && enrollmentOrigin
+                ? { enrollmentGrant, enrollmentOrigin }
+                : {}),
+            });
+          }
 
           return Response.json(
             {

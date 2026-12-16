@@ -44,6 +44,7 @@ _PEM_BLOCK_RE = re.compile(
 _PEM_LINE_RE = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*")
 _SSH_CERT_RE = re.compile(r"ssh-ed25519-cert-v01@openssh\.com\s+[A-Za-z0-9+/=]+")
 _BEARER_RE = re.compile(r"(Bearer\s+)[A-Za-z0-9._~+/-]+=*", re.IGNORECASE)
+_GRANT_RE = re.compile(r"\b(egr|ags)_[A-Za-z0-9_-]{20,}\b")
 
 _shutdown_requested = False
 
@@ -54,11 +55,12 @@ def _handle_signal(signum: int, _frame: Any) -> None:
     _shutdown_requested = True
 
 
-def scrub_output(text: str, extra_secrets: tuple[str, ...] = ()) -> str:
+def scrub_output(text: str, extra_secrets: Any = ()) -> str:
     text = _PEM_BLOCK_RE.sub("[REDACTED PRIVATE KEY]", text)
     text = _PEM_LINE_RE.sub("[REDACTED PRIVATE KEY]", text)
     text = _SSH_CERT_RE.sub("ssh-ed25519-cert-v01@openssh.com [REDACTED]", text)
     text = _BEARER_RE.sub(r"\1[REDACTED]", text)
+    text = _GRANT_RE.sub(r"\1_[REDACTED]", text)
     for secret in extra_secrets:
         if secret and len(secret) >= 8:
             text = text.replace(secret, "[REDACTED]")
@@ -226,7 +228,7 @@ def execute_automation_job(
     job_id = str(uuid.UUID(raw_job_id))
     playbook_file = payload.get("playbookFile")
     check_mode = bool(payload.get("checkMode", False))
-    secrets_to_scrub = (worker_token, db_url)
+    secrets_to_scrub: list[str] = [worker_token, db_url]
 
     with conn.cursor() as cur:
         cur.execute(
@@ -368,6 +370,9 @@ def execute_automation_job(
     summary = "Completed"
     try:
         creds = fetch_job_credentials(base_url, worker_token, job_id)
+        for _h in creds.get("hosts", []):
+            if _h.get("enrollmentGrant"):
+                secrets_to_scrub.append(str(_h["enrollmentGrant"]))
 
         ssh_dir = work_dir / "ssh"
         ssh_dir.mkdir(mode=0o700)
@@ -384,8 +389,9 @@ def execute_automation_job(
             playbook_path.write_text(creds["customYaml"], encoding="utf-8")
         elif playbook_file:
             src_playbook = resolve_builtin_playbook(str(playbook_file))
+            shutil.copytree(PLAYBOOKS_DIR, project_dir, dirs_exist_ok=True)
+            os.chmod(project_dir, 0o700)
             playbook_path = project_dir / src_playbook.name
-            shutil.copy2(src_playbook, playbook_path)
         else:
             raise ValueError("Job has neither builtin playbookFile nor customYaml")
 
@@ -394,6 +400,7 @@ def execute_automation_job(
         inventory_path = inventory_dir / "hosts.json"
         inventory = build_static_inventory(creds, ssh_dir, known_hosts_path)
         inventory_path.write_text(json.dumps(inventory, indent=2), encoding="utf-8")
+        os.chmod(inventory_path, 0o600)
 
         def event_handler(event: dict[str, Any]) -> bool:
             ev_type = str(event.get("event") or "unknown")

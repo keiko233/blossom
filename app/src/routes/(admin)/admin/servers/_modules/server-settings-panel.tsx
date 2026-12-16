@@ -23,6 +23,7 @@ import type { ServerTrafficDTO } from "@/lib/server-traffic-schema";
 import { m } from "@/paraglide/messages";
 import type { ServerDTO } from "@/query/servers";
 
+import { HostRebuildCard } from "./host-rebuild-card";
 import { ServerFormFields } from "./server-form-fields";
 import { ServerTrafficForm } from "./server-traffic-form";
 import { useServerFormController } from "./use-server-form";
@@ -175,6 +176,9 @@ export function ServerSettingsPanel({
             )}
           </CardPanel>
         </Card>
+        {server.proxyEnabled ? (
+          <HostRebuildCard serverId={server.id} serverName={server.name} />
+        ) : null}
       </PageContent>
     </WorkspaceViewport>
   );

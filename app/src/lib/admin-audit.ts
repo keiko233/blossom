@@ -166,6 +166,7 @@ export const ADMIN_AUDIT_ACTIONS = [
   "automation.schedule_create",
   "automation.schedule_toggle",
   "automation.schedule_delete",
+  "automation.host_rebuild",
 ] as const;
 
 export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];

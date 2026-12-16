@@ -394,6 +394,7 @@ export interface SshHardeningResult {
   audit: SshSecurityAudit;
 }
 
+/** @deprecated Prefer `worker/playbooks/baseline-hardening.yml` via `ansible-worker`. */
 export async function applySshHardening(
   dependencies: SshHardeningDependencies,
 ): Promise<SshHardeningResult> {
