@@ -200,7 +200,7 @@ export const ADMIN_AUDIT_TARGET_TYPES = [
   "managed_rule_set_asset",
   "managed_rollout",
   "port_forward",
-  "ssh_gateway",
+  "host_group",
   "ssh_key",
   "ssh_ca_key",
   "ssh_onboarding",
