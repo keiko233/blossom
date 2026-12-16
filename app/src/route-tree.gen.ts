@@ -24,6 +24,12 @@ import { Route as adminAdminSplatRouteImport } from './routes/(admin)/admin/$'
 import { Route as adminAdminAccessRouteRouteImport } from './routes/(admin)/admin/access/route'
 import { Route as adminAdminNetworkingRouteRouteImport } from './routes/(admin)/admin/networking/route'
 import { Route as adminAdminOperationsRouteRouteImport } from './routes/(admin)/admin/operations/route'
+import { Route as adminAdminAutomationRouteRouteImport } from './routes/(admin)/admin/automation/route'
+import { Route as adminAdminAutomationIndexRouteImport } from './routes/(admin)/admin/automation/index'
+import { Route as adminAdminAutomationSchedulesRouteImport } from './routes/(admin)/admin/automation/schedules'
+import { Route as adminAdminAutomationJobsJobIdRouteImport } from './routes/(admin)/admin/automation/jobs/$jobId'
+import { Route as ApiAutomationJobsJobIdEventsRouteImport } from './routes/api/automation/jobs/$jobId/events'
+import { Route as ApiInternalAutomationJobsJobIdCredentialsRouteImport } from './routes/api/internal/automation/jobs/$jobId/credentials'
 import { Route as adminAdminServersRouteRouteImport } from './routes/(admin)/admin/servers/route'
 import { Route as authAuthForgotRouteImport } from './routes/(auth)/auth/forgot'
 import { Route as authAuthLoginRouteImport } from './routes/(auth)/auth/login'
@@ -200,6 +206,42 @@ const adminAdminOperationsRouteRoute =
     id: '/operations',
     path: '/operations',
     getParentRoute: () => adminAdminRouteRoute,
+  } as any)
+const adminAdminAutomationRouteRoute =
+  adminAdminAutomationRouteRouteImport.update({
+    id: '/automation',
+    path: '/automation',
+    getParentRoute: () => adminAdminRouteRoute,
+  } as any)
+const adminAdminAutomationIndexRoute =
+  adminAdminAutomationIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => adminAdminAutomationRouteRoute,
+  } as any)
+const adminAdminAutomationSchedulesRoute =
+  adminAdminAutomationSchedulesRouteImport.update({
+    id: '/schedules',
+    path: '/schedules',
+    getParentRoute: () => adminAdminAutomationRouteRoute,
+  } as any)
+const adminAdminAutomationJobsJobIdRoute =
+  adminAdminAutomationJobsJobIdRouteImport.update({
+    id: '/jobs/$jobId',
+    path: '/jobs/$jobId',
+    getParentRoute: () => adminAdminAutomationRouteRoute,
+  } as any)
+const ApiAutomationJobsJobIdEventsRoute =
+  ApiAutomationJobsJobIdEventsRouteImport.update({
+    id: '/api/automation/jobs/$jobId/events',
+    path: '/api/automation/jobs/$jobId/events',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiInternalAutomationJobsJobIdCredentialsRoute =
+  ApiInternalAutomationJobsJobIdCredentialsRouteImport.update({
+    id: '/api/internal/automation/jobs/$jobId/credentials',
+    path: '/api/internal/automation/jobs/$jobId/credentials',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const adminAdminServersRouteRoute = adminAdminServersRouteRouteImport.update({
   id: '/servers',
@@ -729,6 +771,12 @@ export interface FileRoutesByFullPath {
   '/admin/access': typeof adminAdminAccessRouteRouteWithChildren
   '/admin/networking': typeof adminAdminNetworkingRouteRouteWithChildren
   '/admin/operations': typeof adminAdminOperationsRouteRouteWithChildren
+  '/admin/automation': typeof adminAdminAutomationRouteRouteWithChildren
+  '/admin/automation/': typeof adminAdminAutomationIndexRoute
+  '/admin/automation/schedules': typeof adminAdminAutomationSchedulesRoute
+  '/admin/automation/jobs/$jobId': typeof adminAdminAutomationJobsJobIdRoute
+  '/api/automation/jobs/$jobId/events': typeof ApiAutomationJobsJobIdEventsRoute
+  '/api/internal/automation/jobs/$jobId/credentials': typeof ApiInternalAutomationJobsJobIdCredentialsRoute
   '/admin/servers': typeof adminAdminServersRouteRouteWithChildren
   '/admin/$': typeof adminAdminSplatRoute
   '/auth/forgot': typeof authAuthForgotRoute
@@ -867,6 +915,11 @@ export interface FileRoutesByTo {
   '/admin/access': typeof adminAdminAccessIndexRoute
   '/admin/networking': typeof adminAdminNetworkingIndexRoute
   '/admin/operations': typeof adminAdminOperationsIndexRoute
+  '/admin/automation': typeof adminAdminAutomationIndexRoute
+  '/admin/automation/schedules': typeof adminAdminAutomationSchedulesRoute
+  '/admin/automation/jobs/$jobId': typeof adminAdminAutomationJobsJobIdRoute
+  '/api/automation/jobs/$jobId/events': typeof ApiAutomationJobsJobIdEventsRoute
+  '/api/internal/automation/jobs/$jobId/credentials': typeof ApiInternalAutomationJobsJobIdCredentialsRoute
   '/admin/servers': typeof adminAdminServersIndexRoute
   '/dashboard/subscriptions': typeof userDashboardSubscriptionsIndexRoute
   '/admin/access/groups/$groupId': typeof adminAdminAccessGroupsGroupIdRoute
@@ -929,6 +982,12 @@ export interface FileRoutesById {
   '/(admin)/admin/access': typeof adminAdminAccessRouteRouteWithChildren
   '/(admin)/admin/networking': typeof adminAdminNetworkingRouteRouteWithChildren
   '/(admin)/admin/operations': typeof adminAdminOperationsRouteRouteWithChildren
+  '/(admin)/admin/automation': typeof adminAdminAutomationRouteRouteWithChildren
+  '/(admin)/admin/automation/': typeof adminAdminAutomationIndexRoute
+  '/(admin)/admin/automation/schedules': typeof adminAdminAutomationSchedulesRoute
+  '/(admin)/admin/automation/jobs/$jobId': typeof adminAdminAutomationJobsJobIdRoute
+  '/api/automation/jobs/$jobId/events': typeof ApiAutomationJobsJobIdEventsRoute
+  '/api/internal/automation/jobs/$jobId/credentials': typeof ApiInternalAutomationJobsJobIdCredentialsRoute
   '/(admin)/admin/servers': typeof adminAdminServersRouteRouteWithChildren
   '/(admin)/admin/$': typeof adminAdminSplatRoute
   '/(auth)/auth/forgot': typeof authAuthForgotRoute
@@ -1037,6 +1096,12 @@ export interface FileRouteTypes {
     | '/admin/access'
     | '/admin/networking'
     | '/admin/operations'
+    | '/admin/automation'
+    | '/admin/automation/'
+    | '/admin/automation/schedules'
+    | '/admin/automation/jobs/$jobId'
+    | '/api/automation/jobs/$jobId/events'
+    | '/api/internal/automation/jobs/$jobId/credentials'
     | '/admin/servers'
     | '/admin/$'
     | '/auth/forgot'
@@ -1175,6 +1240,12 @@ export interface FileRouteTypes {
     | '/admin/access'
     | '/admin/networking'
     | '/admin/operations'
+    | '/admin/automation'
+    | '/admin/automation/'
+    | '/admin/automation/schedules'
+    | '/admin/automation/jobs/$jobId'
+    | '/api/automation/jobs/$jobId/events'
+    | '/api/internal/automation/jobs/$jobId/credentials'
     | '/admin/servers'
     | '/dashboard/subscriptions'
     | '/admin/access/groups/$groupId'
@@ -1236,6 +1307,12 @@ export interface FileRouteTypes {
     | '/(admin)/admin/access'
     | '/(admin)/admin/networking'
     | '/(admin)/admin/operations'
+    | '/(admin)/admin/automation'
+    | '/(admin)/admin/automation/'
+    | '/(admin)/admin/automation/schedules'
+    | '/(admin)/admin/automation/jobs/$jobId'
+    | '/api/automation/jobs/$jobId/events'
+    | '/api/internal/automation/jobs/$jobId/credentials'
     | '/(admin)/admin/servers'
     | '/(admin)/admin/$'
     | '/(auth)/auth/forgot'
@@ -1338,6 +1415,8 @@ export interface RootRouteChildren {
   DotwellKnownOauthProtectedResourceRoute: typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   ApiSplatRoute: typeof ApiSplatRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiAutomationJobsJobIdEventsRoute: typeof ApiAutomationJobsJobIdEventsRoute
+  ApiInternalAutomationJobsJobIdCredentialsRoute: typeof ApiInternalAutomationJobsJobIdCredentialsRoute
   ApiMcpRoute: typeof ApiMcpRoute
   V2SplatRoute: typeof V2SplatRoute
   staticIndexRoute: typeof staticIndexRoute
@@ -1489,6 +1568,48 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/operations'
       preLoaderRoute: typeof adminAdminOperationsRouteRouteImport
       parentRoute: typeof adminAdminRouteRoute
+    }
+    '/(admin)/admin/automation': {
+      id: '/(admin)/admin/automation'
+      path: '/automation'
+      fullPath: '/admin/automation'
+      preLoaderRoute: typeof adminAdminAutomationRouteRouteImport
+      parentRoute: typeof adminAdminRouteRoute
+    }
+    '/(admin)/admin/automation/': {
+      id: '/(admin)/admin/automation/'
+      path: '/'
+      fullPath: '/admin/automation/'
+      preLoaderRoute: typeof adminAdminAutomationIndexRouteImport
+      parentRoute: typeof adminAdminAutomationRouteRoute
+    }
+    '/(admin)/admin/automation/schedules': {
+      id: '/(admin)/admin/automation/schedules'
+      path: '/schedules'
+      fullPath: '/admin/automation/schedules'
+      preLoaderRoute: typeof adminAdminAutomationSchedulesRouteImport
+      parentRoute: typeof adminAdminAutomationRouteRoute
+    }
+    '/(admin)/admin/automation/jobs/$jobId': {
+      id: '/(admin)/admin/automation/jobs/$jobId'
+      path: '/jobs/$jobId'
+      fullPath: '/admin/automation/jobs/$jobId'
+      preLoaderRoute: typeof adminAdminAutomationJobsJobIdRouteImport
+      parentRoute: typeof adminAdminAutomationRouteRoute
+    }
+    '/api/automation/jobs/$jobId/events': {
+      id: '/api/automation/jobs/$jobId/events'
+      path: '/api/automation/jobs/$jobId/events'
+      fullPath: '/api/automation/jobs/$jobId/events'
+      preLoaderRoute: typeof ApiAutomationJobsJobIdEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/internal/automation/jobs/$jobId/credentials': {
+      id: '/api/internal/automation/jobs/$jobId/credentials'
+      path: '/api/internal/automation/jobs/$jobId/credentials'
+      fullPath: '/api/internal/automation/jobs/$jobId/credentials'
+      preLoaderRoute: typeof ApiInternalAutomationJobsJobIdCredentialsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/(admin)/admin/servers': {
       id: '/(admin)/admin/servers'
@@ -2317,6 +2438,24 @@ const adminAdminOperationsTrafficRouteRouteWithChildren =
     adminAdminOperationsTrafficRouteRouteChildren,
   )
 
+interface adminAdminAutomationRouteRouteChildren {
+  adminAdminAutomationIndexRoute: typeof adminAdminAutomationIndexRoute
+  adminAdminAutomationSchedulesRoute: typeof adminAdminAutomationSchedulesRoute
+  adminAdminAutomationJobsJobIdRoute: typeof adminAdminAutomationJobsJobIdRoute
+}
+
+const adminAdminAutomationRouteRouteChildren: adminAdminAutomationRouteRouteChildren =
+  {
+    adminAdminAutomationIndexRoute: adminAdminAutomationIndexRoute,
+    adminAdminAutomationSchedulesRoute: adminAdminAutomationSchedulesRoute,
+    adminAdminAutomationJobsJobIdRoute: adminAdminAutomationJobsJobIdRoute,
+  }
+
+const adminAdminAutomationRouteRouteWithChildren =
+  adminAdminAutomationRouteRoute._addFileChildren(
+    adminAdminAutomationRouteRouteChildren,
+  )
+
 interface adminAdminOperationsRouteRouteChildren {
   adminAdminOperationsAuditRouteRoute: typeof adminAdminOperationsAuditRouteRouteWithChildren
   adminAdminOperationsMcpRouteRoute: typeof adminAdminOperationsMcpRouteRouteWithChildren
@@ -2422,6 +2561,7 @@ interface adminAdminRouteRouteChildren {
   adminAdminAccessRouteRoute: typeof adminAdminAccessRouteRouteWithChildren
   adminAdminNetworkingRouteRoute: typeof adminAdminNetworkingRouteRouteWithChildren
   adminAdminOperationsRouteRoute: typeof adminAdminOperationsRouteRouteWithChildren
+  adminAdminAutomationRouteRoute: typeof adminAdminAutomationRouteRouteWithChildren
   adminAdminServersRouteRoute: typeof adminAdminServersRouteRouteWithChildren
   adminAdminSplatRoute: typeof adminAdminSplatRoute
   adminAdminIndexRoute: typeof adminAdminIndexRoute
@@ -2431,6 +2571,7 @@ const adminAdminRouteRouteChildren: adminAdminRouteRouteChildren = {
   adminAdminAccessRouteRoute: adminAdminAccessRouteRouteWithChildren,
   adminAdminNetworkingRouteRoute: adminAdminNetworkingRouteRouteWithChildren,
   adminAdminOperationsRouteRoute: adminAdminOperationsRouteRouteWithChildren,
+  adminAdminAutomationRouteRoute: adminAdminAutomationRouteRouteWithChildren,
   adminAdminServersRouteRoute: adminAdminServersRouteRouteWithChildren,
   adminAdminSplatRoute: adminAdminSplatRoute,
   adminAdminIndexRoute: adminAdminIndexRoute,
@@ -2539,6 +2680,8 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownOauthProtectedResourceRouteWithChildren,
   ApiSplatRoute: ApiSplatRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiAutomationJobsJobIdEventsRoute: ApiAutomationJobsJobIdEventsRoute,
+  ApiInternalAutomationJobsJobIdCredentialsRoute: ApiInternalAutomationJobsJobIdCredentialsRoute,
   ApiMcpRoute: ApiMcpRoute,
   V2SplatRoute: V2SplatRoute,
   staticIndexRoute: staticIndexRoute,
