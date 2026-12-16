@@ -36,30 +36,6 @@ const sshUsernameSchema = z
 
 const sshPortSchema = z.number().int().min(1).max(65535);
 
-export const createSshGatewaySchema = z
-  .object({
-    name: z.string().trim().min(1).max(128),
-    baseUrl: z
-      .string()
-      .url()
-      .refine((value) => {
-        const url = new URL(value);
-        if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
-          return url.protocol === "http:" || url.protocol === "https:";
-        }
-        return url.protocol === "https:";
-      }, "gateway URLs must use https (localhost http is allowed)"),
-    egressIp: z.union([z.ipv4(), z.ipv6()]).optional(),
-  })
-  .strict();
-
-export const toggleSshGatewaySchema = z
-  .object({
-    id: sshIdSchema,
-    enabled: z.boolean(),
-  })
-  .strict();
-
 export const generateSshKeySchema = z
   .object({
     name: z.string().trim().min(1).max(128),

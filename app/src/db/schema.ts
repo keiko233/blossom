@@ -18,3 +18,4 @@ export * from "./user-note-schema.ts";
 export * from "./redeem-schema.ts";
 export * from "./agent-identity-schema.ts";
 export * from "./ssh-schema.ts";
+export * from "./host-group-schema.ts";

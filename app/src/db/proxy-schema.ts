@@ -43,6 +43,18 @@ export type AgentUpdateState =
 export type AgentTransportMode = "http" | "ws";
 export type AgentWsCredentialKind = "static" | "oauth";
 
+/** Cached host OS/hardware summary gathered via SSH or Ansible facts. */
+export interface HostOsFacts {
+  distro?: string | null;
+  distroVersion?: string | null;
+  kernel?: string | null;
+  arch?: string | null;
+  cpuCores?: number | null;
+  memoryBytes?: number | null;
+  defaultIpv4?: string | null;
+  collectedAt?: string | null;
+}
+
 /**
  * A server is one physical proxy host managed by a single Rust server-agent:
  * it owns the agent token, heartbeat, agent version, and a default public
@@ -59,8 +71,15 @@ export const server = pgTable(
     remark: text("remark"),
     enabled: boolean("enabled").default(true).notNull(),
 
-    // Public host clients connect to (domain or IP). Used by a node only when
-    // the node has no address override of its own.
+    // Host-First evolution: distinguishes pure SSH-managed hosts (`false`) from
+    // proxy hosts running server-agent / sing-box (`true`, default for backwards
+    // compatibility with existing servers).
+    proxyEnabled: boolean("proxy_enabled").default(true).notNull(),
+    tags: text("tags").array().default([]).notNull(),
+    osFacts: jsonb("os_facts").$type<HostOsFacts | null>(),
+
+    // Public host clients connect to (domain or IP). For pure-SSH hosts this
+    // defaults to the SSH target host.
     address: text("address").notNull(),
 
     // Optional static backup credential (Authorization: Bearer <token>). OAuth
@@ -194,7 +213,10 @@ export const server = pgTable(
       .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
   },
-  (table) => [index("server_enabled_idx").on(table.enabled)],
+  (table) => [
+    index("server_enabled_idx").on(table.enabled),
+    index("server_proxy_enabled_idx").on(table.proxyEnabled),
+  ],
 );
 
 export type Server = typeof server.$inferSelect;

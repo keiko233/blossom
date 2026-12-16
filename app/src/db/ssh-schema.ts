@@ -93,32 +93,6 @@ export const sshCaKey = pgTable(
 export type SshCaKey = typeof sshCaKey.$inferSelect;
 export type NewSshCaKey = typeof sshCaKey.$inferInsert;
 
-/**
- * A registered `server-agent gateway`: the third principal beside admin
- * sessions and per-server agents. Its bearer token is stored hashed and is
- * never accepted by the agent API.
- */
-/** @deprecated Removed in Phase 1 self-hosted migration; drop via Drizzle migration in Phase 2. */
-export const sshGateway = pgTable("ssh_gateway", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  baseUrl: text("base_url").notNull(),
-  // Static egress address pinned as `source-address` in issued certificates.
-  egressIp: text("egress_ip"),
-  tokenHash: text("token_hash").notNull().unique(),
-  tokenPrefix: text("token_prefix").notNull(),
-  enabled: boolean("enabled").default(true).notNull(),
-  lastSeenAt: timestamp("last_seen_at"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at")
-    .defaultNow()
-    .$onUpdate(() => /* @__PURE__ */ new Date())
-    .notNull(),
-});
-
-export type SshGateway = typeof sshGateway.$inferSelect;
-export type NewSshGateway = typeof sshGateway.$inferInsert;
-
 /** Per-server or shared static key for hosts not yet enrolled in the CA. */
 export const sshKey = pgTable(
   "ssh_key",
