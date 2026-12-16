@@ -1,5 +1,5 @@
 import { config as loadDotenv } from "dotenv";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,96 +10,8 @@ import { Client } from "pg";
 const DEFAULT_PG_PORT = 5432;
 
 /**
- * Strip comments and trailing commas from JSONC (e.g. `wrangler.jsonc`) while
- * keeping string literal contents intact.
+ * Parse PostgreSQL connection targets without exposing credentials.
  */
-export function stripJsonc(input) {
-  let stripped = "";
-  let inString = false;
-  let escaped = false;
-
-  for (let i = 0; i < input.length; i += 1) {
-    const ch = input[i];
-    const next = input[i + 1];
-
-    if (inString) {
-      stripped += ch;
-      if (escaped) {
-        escaped = false;
-      } else if (ch === "\\") {
-        escaped = true;
-      } else if (ch === '"') {
-        inString = false;
-      }
-      continue;
-    }
-
-    if (ch === '"') {
-      inString = true;
-      stripped += ch;
-      continue;
-    }
-
-    if (ch === "/" && next === "/") {
-      i += 1;
-      while (i + 1 < input.length && input[i + 1] !== "\n") {
-        i += 1;
-      }
-      continue;
-    }
-
-    if (ch === "/" && next === "*") {
-      i += 1;
-      while (
-        i + 1 < input.length &&
-        !(input[i + 1] === "*" && input[i + 2] === "/")
-      ) {
-        i += 1;
-      }
-      i += 2;
-      continue;
-    }
-
-    stripped += ch;
-  }
-
-  // Remove trailing commas before closing brackets/braces outside strings.
-  let result = "";
-  inString = false;
-  escaped = false;
-  for (let i = 0; i < stripped.length; i += 1) {
-    const ch = stripped[i];
-    if (inString) {
-      result += ch;
-      if (escaped) {
-        escaped = false;
-      } else if (ch === "\\") {
-        escaped = true;
-      } else if (ch === '"') {
-        inString = false;
-      }
-      continue;
-    }
-    if (ch === '"') {
-      inString = true;
-      result += ch;
-      continue;
-    }
-    if (ch === ",") {
-      let j = i + 1;
-      while (j < stripped.length && /\s/.test(stripped[j])) {
-        j += 1;
-      }
-      if (stripped[j] === "}" || stripped[j] === "]") {
-        continue;
-      }
-    }
-    result += ch;
-  }
-
-  return result;
-}
-
 export function parseDatabaseTarget(connectionString) {
   if (!connectionString || !connectionString.trim()) {
     throw new Error(
@@ -134,49 +46,10 @@ export function parseDatabaseTarget(connectionString) {
   return { host, port, database, user };
 }
 
-export function normalizeClusterHost(host) {
-  return host.toLowerCase().replace(/-pooler(?=\.)/, "");
-}
-
-export function targetsMatch(databaseTarget, hyperdriveOrigin) {
-  const originPort = Number(hyperdriveOrigin.port ?? DEFAULT_PG_PORT);
-  return (
-    normalizeClusterHost(databaseTarget.host) ===
-      normalizeClusterHost(hyperdriveOrigin.host) &&
-    databaseTarget.port === originPort &&
-    databaseTarget.database === hyperdriveOrigin.database &&
-    databaseTarget.user === (hyperdriveOrigin.user ?? "")
-  );
-}
-
 export function formatTarget(target) {
   const port = target.port ?? DEFAULT_PG_PORT;
   const prefix = target.user ? `${target.user}@` : "";
   return `${prefix}${target.host}:${port}/${target.database}`;
-}
-
-export function parseHyperdriveGetOutput(stdout) {
-  const start = stdout.indexOf("{");
-  const end = stdout.lastIndexOf("}");
-  if (start === -1 || end === -1 || end < start) {
-    throw new Error(
-      "Unexpected output from `wrangler hyperdrive get` (no JSON).",
-    );
-  }
-  const parsed = JSON.parse(stdout.slice(start, end + 1));
-  if (!parsed?.origin?.host || !parsed?.origin?.database) {
-    throw new Error(
-      "Unexpected output from `wrangler hyperdrive get` (missing origin).",
-    );
-  }
-  return parsed;
-}
-
-export function shouldVerifyHyperdrive(env = process.env) {
-  if (env.SKIP_HYPERDRIVE_CHECK === "1") {
-    return false;
-  }
-  return Boolean(env.WORKERS_CI || env.CLOUDFLARE_API_TOKEN);
 }
 
 export function collectLocalMigrations(drizzleDir) {
@@ -210,51 +83,6 @@ export function findMissingMigrationHashes(localMigrations, appliedHashes) {
   return localMigrations.filter(
     (migration) => !appliedHashes.has(migration.hash),
   );
-}
-
-export function verifyHyperdriveAlignment({
-  appDir,
-  databaseTarget,
-  runWrangler = (args) => {
-    const wranglerBin = path.join(appDir, "node_modules/.bin/wrangler");
-    return execFileSync(wranglerBin, args, {
-      cwd: appDir,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-  },
-}) {
-  const wranglerPath = path.join(appDir, "wrangler.jsonc");
-  if (!fs.existsSync(wranglerPath)) {
-    return;
-  }
-
-  const wranglerConfig = JSON.parse(
-    stripJsonc(fs.readFileSync(wranglerPath, "utf8")),
-  );
-  const bindings = Array.isArray(wranglerConfig.hyperdrive)
-    ? wranglerConfig.hyperdrive
-    : [];
-
-  for (const binding of bindings) {
-    if (!binding?.id) {
-      continue;
-    }
-    const output = runWrangler(["hyperdrive", "get", binding.id]);
-    const config = parseHyperdriveGetOutput(output);
-    if (!targetsMatch(databaseTarget, config.origin)) {
-      throw new Error(
-        [
-          `Refusing to run migrations: DATABASE_URL (${formatTarget(databaseTarget)}) does not match Cloudflare Hyperdrive binding ${binding.binding ?? "HYPERDRIVE"} (${binding.id}: ${formatTarget(config.origin)}).`,
-          "Update DATABASE_URL in Cloudflare Workers Build Variables and secrets (and Runtime Secrets) to point at the Hyperdrive database before deploying.",
-          "Set SKIP_HYPERDRIVE_CHECK=1 only if you intentionally target a separate database.",
-        ].join("\n"),
-      );
-    }
-    console.log(
-      `Verified DATABASE_URL matches Hyperdrive ${binding.binding ?? "HYPERDRIVE"} (${formatTarget(config.origin)}).`,
-    );
-  }
 }
 
 const DEFAULT_MIGRATE_MAX_ATTEMPTS = 3;
@@ -444,10 +272,6 @@ async function main() {
 
   const databaseUrl = process.env.DATABASE_URL?.trim();
   const databaseTarget = parseDatabaseTarget(databaseUrl);
-
-  if (shouldVerifyHyperdrive(process.env)) {
-    verifyHyperdriveAlignment({ appDir, databaseTarget });
-  }
 
   const status = await runDrizzleMigrate({
     appDir,

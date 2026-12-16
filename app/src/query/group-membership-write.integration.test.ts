@@ -13,8 +13,6 @@
  *   BLOSSOM_TEST_NEON_CONNECTION_URL matching database credentials using
  *                                  db.localtest.me as the host.
  */
-import { neon, neonConfig } from "@neondatabase/serverless";
-import { drizzle as drizzleNeon } from "drizzle-orm/neon-http";
 import { drizzle as drizzleNodePg } from "drizzle-orm/node-postgres";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -36,7 +34,7 @@ import { node, nodeGroup, proxyGroup, server } from "@/db/proxy-schema";
 
 const holder = vi.hoisted(() => ({
   db: undefined as unknown as Database,
-  driver: "node-postgres" as "node-postgres" | "neon-http",
+  driver: "node-postgres" as const,
 }));
 
 vi.mock("@/db", () => ({
@@ -102,8 +100,6 @@ import {
 import { rotateSubscriptionCredentials } from "@/query/subscription-write";
 
 const PG_URL = process.env.BLOSSOM_TEST_PG_URL;
-const NEON_URL = process.env.BLOSSOM_TEST_NEON_HTTP_URL;
-const NEON_CONNECTION_URL = process.env.BLOSSOM_TEST_NEON_CONNECTION_URL;
 
 function assertDisposable(raw: string) {
   const url = new URL(raw);
@@ -115,26 +111,6 @@ function assertDisposable(raw: string) {
   ) {
     throw new Error(
       "BLOSSOM_TEST_PG_URL must be a loopback database named blossom_disposable_*",
-    );
-  }
-}
-
-function assertLocalNeon(pgUrl: string) {
-  if (!NEON_URL || !NEON_CONNECTION_URL) {
-    throw new Error("Both Neon test URLs are required");
-  }
-  const endpoint = new URL(NEON_URL);
-  const connection = new URL(NEON_CONNECTION_URL);
-  const postgres = new URL(pgUrl);
-  if (
-    endpoint.protocol !== "http:" ||
-    !["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname) ||
-    connection.hostname !== "db.localtest.me" ||
-    connection.pathname !== postgres.pathname ||
-    connection.username !== postgres.username
-  ) {
-    throw new Error(
-      "Neon tests require a loopback proxy and matching disposable database",
     );
   }
 }
@@ -290,7 +266,6 @@ describe.skipIf(!PG_URL)(
   () => {
     beforeAll(async () => {
       assertDisposable(PG_URL!);
-      if (NEON_URL || NEON_CONNECTION_URL) assertLocalNeon(PG_URL!);
       const admin = new Pool({ connectionString: PG_URL, max: 40 });
       fx = { admin, adminDb: drizzleNodePg({ client: admin }) };
       await admin.query(
@@ -324,28 +299,13 @@ describe.skipIf(!PG_URL)(
             client: new Pool({ connectionString: PG_URL, max: 40 }),
           }) as unknown as Db,
       },
-      {
-        name: "neon-http (local Neon HTTP proxy → PostgreSQL)",
-        enabled: Boolean(NEON_URL),
-        make: () => {
-          neonConfig.fetchEndpoint = () => NEON_URL!;
-          neonConfig.useSecureWebSocket = false;
-          neonConfig.poolQueryViaFetch = true;
-          return drizzleNeon({
-            client: neon(NEON_CONNECTION_URL!),
-          }) as unknown as Db;
-        },
-      },
     ];
 
     for (const driver of drivers) {
       describe.skipIf(!driver.enabled)(driver.name, () => {
         beforeAll(() => {
           holder.db = driver.make();
-          holder.driver =
-            driver.enabled && driver.name.startsWith("neon")
-              ? "neon-http"
-              : "node-postgres";
+          holder.driver = "node-postgres";
         });
 
         it("ordered edits apply exact positions, bump the group revision, and record one authorization change", async () => {

@@ -66,9 +66,8 @@ import {
   type RecordTrafficReport,
 } from "./agent";
 
-type Driver = "node-postgres" | "neon-http";
+type Driver = "node-postgres";
 const drivers: Driver[] = ["node-postgres"];
-if (pgUrl && neonUrl && neonEndpoint) drivers.push("neon-http");
 
 const admin = new pg.Pool({ connectionString: pgUrl, max: 4 });
 
@@ -80,12 +79,7 @@ async function useDriver(driver: Driver) {
     hoisted.db = database;
     return { database, close: () => pool.end() };
   }
-  const { neon, neonConfig } = await import("@neondatabase/serverless");
-  const { drizzle } = await import("drizzle-orm/neon-http");
-  neonConfig.fetchEndpoint = () => neonEndpoint!;
-  const database = drizzle({ client: neon(neonUrl!) });
-  hoisted.db = database;
-  return { database, close: async () => {} };
+  throw new Error(`Unsupported driver: ${driver}`);
 }
 
 async function markerOf(serverId: string) {

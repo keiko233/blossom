@@ -234,7 +234,7 @@ async function verifySshOnboardingConnection(
   const capabilities = getSshRuntimeCapabilities();
   if (!capabilities.serverSshSupported) {
     throw new Error(
-      "Server-side SSH verification is unavailable on this deployment; configure SSH_GATEWAY_URL or use browser-direct",
+      "Server-side SSH verification is unavailable on this deployment; use browser-direct",
     );
   }
   const host = await resolveSshTargetIp(row.host);

@@ -18,7 +18,6 @@ import type { EmailProvider } from "@/lib/email-config";
 import { formatBytes, formatDateTime, formatUptimeSeconds } from "@/lib/format";
 import {
   classifyLatencyStatus,
-  type CloudflareRuntimeMetrics,
   type DeployRuntime,
   type LatencyStatus,
   type NodeRuntimeMetrics,
@@ -33,9 +32,6 @@ import {
 } from "@/query/settings";
 
 const RUNTIME_LABELS: Record<DeployRuntime, () => string> = {
-  cloudflare: () => m.admin_settings_status_runtime_cloudflare(),
-  vercel: () => m.admin_settings_status_runtime_vercel(),
-  netlify: () => m.admin_settings_status_runtime_netlify(),
   node: () => m.admin_settings_status_runtime_node(),
   unknown: () => m.admin_settings_status_runtime_unknown(),
 };
@@ -43,7 +39,6 @@ const RUNTIME_LABELS: Record<DeployRuntime, () => string> = {
 const EMAIL_PROVIDER_LABELS: Record<EmailProvider, () => string> = {
   resend: () => m.admin_settings_status_email_provider_resend(),
   smtp: () => m.admin_settings_status_email_provider_smtp(),
-  cloudflare: () => m.admin_settings_status_email_provider_cloudflare(),
 };
 
 const LATENCY_TONES: Record<
@@ -118,29 +113,6 @@ function LatencyValue({
   );
 }
 
-function CloudflareRuntimeRows({
-  metrics,
-}: {
-  metrics: CloudflareRuntimeMetrics;
-}): React.ReactElement {
-  const location = [metrics.colo, metrics.country].filter(Boolean).join(" · ");
-  return (
-    <>
-      {location ? (
-        <Row label={m.admin_settings_performance_colo()}>
-          <span className="font-mono text-xs">{location}</span>
-        </Row>
-      ) : null}
-      <Row label={m.admin_settings_performance_hyperdrive_fresh()}>
-        <ConfiguredBadge configured={metrics.hyperdriveFreshConfigured} />
-      </Row>
-      <Row label={m.admin_settings_performance_hyperdrive_cached()}>
-        <ConfiguredBadge configured={metrics.hyperdriveCachedConfigured} />
-      </Row>
-    </>
-  );
-}
-
 function NodeRuntimeRows({
   metrics,
   eventLoopLagMs,
@@ -205,36 +177,18 @@ function PerformanceRows({
   data: SystemPerformance;
 }): React.ReactElement {
   const metrics = data.metrics;
-  const showCached =
-    data.databaseCached.configured || data.runtime === "cloudflare";
-
   return (
     <dl className="divide-y">
       <Row label={m.admin_settings_performance_database_fresh()}>
         <LatencyValue ping={data.database} />
       </Row>
-      {showCached ? (
-        <Row label={m.admin_settings_performance_database_cached()}>
-          {data.databaseCached.configured ? (
-            <LatencyValue ping={data.databaseCached} />
-          ) : (
-            <ConfiguredBadge configured={false} />
-          )}
-        </Row>
-      ) : null}
-      {data.runtime !== "cloudflare" ? (
-        <Row label={m.admin_settings_performance_redis()}>
-          <ConfiguredBadge configured={metrics.redisConfigured} />
-        </Row>
-      ) : null}
-      {metrics.runtime === "cloudflare" ? (
-        <CloudflareRuntimeRows metrics={metrics} />
-      ) : (
-        <NodeRuntimeRows
-          eventLoopLagMs={data.eventLoopLagMs}
-          metrics={metrics}
-        />
-      )}
+      <Row label={m.admin_settings_performance_redis()}>
+        <ConfiguredBadge configured={metrics.redisConfigured} />
+      </Row>
+      <NodeRuntimeRows
+        eventLoopLagMs={data.eventLoopLagMs}
+        metrics={metrics}
+      />
       <Row label={m.admin_settings_performance_last_checked()}>
         <span className="text-xs text-muted-foreground tabular-nums">
           {formatDateTime(data.measuredAt)}

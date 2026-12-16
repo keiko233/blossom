@@ -58,9 +58,8 @@ import {
   sweepServerTrafficPeriods,
 } from "./server-traffic-store";
 
-type Driver = "node-postgres" | "neon-http";
+type Driver = "node-postgres";
 const drivers: Driver[] = ["node-postgres"];
-if (pgUrl && neonUrl && neonEndpoint) drivers.push("neon-http");
 
 const admin = new pg.Pool({ connectionString: pgUrl, max: 4 });
 
@@ -77,11 +76,7 @@ async function useDriver(driver: Driver) {
     hoisted.db = drizzle({ client: pool });
     return () => pool.end();
   }
-  const { neon, neonConfig } = await import("@neondatabase/serverless");
-  const { drizzle } = await import("drizzle-orm/neon-http");
-  neonConfig.fetchEndpoint = () => neonEndpoint!;
-  hoisted.db = drizzle({ client: neon(neonUrl!) });
-  return async () => {};
+  throw new Error(`Unsupported driver: ${driver}`);
 }
 
 interface QuotaSeed {

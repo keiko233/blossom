@@ -2,11 +2,6 @@ import nodemailer from "nodemailer";
 
 import type { EmailMessage, SmtpConfig } from "./email-config";
 
-/** Node and Vercel have no Cloudflare Email Service binding. */
-export function hasCloudflareSendEmailBinding(): boolean {
-  return false;
-}
-
 export async function sendSmtpEmail(
   config: SmtpConfig,
   message: EmailMessage,
@@ -31,14 +26,4 @@ export async function sendSmtpEmail(
   } finally {
     transport.close();
   }
-}
-
-/**
- * Cloudflare Workers Mail is unavailable off Cloudflare. The Cloudflare build
- * aliases this module away; this fallback only fails cleanly.
- */
-export async function sendCloudflareEmail(
-  _message: EmailMessage,
-): Promise<void> {
-  throw new Error("Cloudflare Email Service is not available on this runtime");
 }

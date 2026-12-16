@@ -12,10 +12,8 @@ const RECIPIENT = "person@example.test";
 
 const state = vi.hoisted(() => ({
   env: {} as Record<string, unknown>,
-  hasCloudflareBinding: false,
   resendSend: vi.fn(),
   smtpSend: vi.fn(),
-  cloudflareSend: vi.fn(),
 }));
 
 vi.mock("./env", () => ({
@@ -27,9 +25,7 @@ vi.mock("resend", () => ({
   },
 }));
 vi.mock("@/lib/email-transport", () => ({
-  hasCloudflareSendEmailBinding: () => state.hasCloudflareBinding,
   sendSmtpEmail: state.smtpSend,
-  sendCloudflareEmail: state.cloudflareSend,
 }));
 
 const RESEND_ENV = {
@@ -42,15 +38,9 @@ const SMTP_ENV = {
   SMTP_USER: FAKE_SMTP_USER,
   SMTP_PASSWORD: FAKE_SMTP_PASSWORD,
 };
-const CLOUDFLARE_ENV = { EMAIL_FROM: "noreply@example.test" };
-
-/** Provider resolution is dynamic, so only the env and binding need swapping. */
-function loadEmail(
-  env: Record<string, unknown>,
-  options: { hasCloudflareBinding?: boolean } = {},
-) {
+/** Provider resolution is dynamic, so only the env needs swapping. */
+function loadEmail(env: Record<string, unknown>) {
   state.env = env;
-  state.hasCloudflareBinding = options.hasCloudflareBinding ?? false;
   return emailModule;
 }
 
@@ -78,7 +68,6 @@ function expectNothingSensitive(text: string) {
 beforeEach(() => {
   state.resendSend.mockReset();
   state.smtpSend.mockReset();
-  state.cloudflareSend.mockReset();
   spies = (["log", "info", "debug", "warn", "error"] as const).map((method) =>
     vi.spyOn(console, method).mockImplementation(() => {}),
   );
@@ -114,20 +103,6 @@ describe("sendPasswordResetEmail", () => {
 
     expect(state.smtpSend).toHaveBeenCalledTimes(1);
     const [, message] = state.smtpSend.mock.calls[0]!;
-    expect(message.to).toBe(RECIPIENT);
-    expect(message.html).toContain(FAKE_URL);
-  });
-
-  it("sends through Cloudflare Workers Mail when the binding exists", async () => {
-    state.cloudflareSend.mockResolvedValue(undefined);
-    const { sendPasswordResetEmail } = await loadEmail(CLOUDFLARE_ENV, {
-      hasCloudflareBinding: true,
-    });
-
-    await expect(sendPasswordResetEmail(data)).resolves.toBeUndefined();
-
-    expect(state.cloudflareSend).toHaveBeenCalledTimes(1);
-    const [message] = state.cloudflareSend.mock.calls[0]!;
     expect(message.to).toBe(RECIPIENT);
     expect(message.html).toContain(FAKE_URL);
   });
@@ -170,19 +145,9 @@ describe("sendPasswordResetEmail", () => {
           ),
         ),
     ],
-    [
-      "Cloudflare",
-      CLOUDFLARE_ENV,
-      () =>
-        state.cloudflareSend.mockRejectedValue(
-          new Error(`binding rejected ${RECIPIENT} ${FAKE_URL}`),
-        ),
-    ],
   ])("fails generically when %s fails", async (_name, env, arrange) => {
     arrange();
-    const { sendPasswordResetEmail } = await loadEmail(env, {
-      hasCloudflareBinding: true,
-    });
+    const { sendPasswordResetEmail } = await loadEmail(env);
 
     const failure = await sendPasswordResetEmail(data).catch((e: unknown) => e);
 

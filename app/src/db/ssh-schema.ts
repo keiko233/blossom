@@ -98,6 +98,7 @@ export type NewSshCaKey = typeof sshCaKey.$inferInsert;
  * sessions and per-server agents. Its bearer token is stored hashed and is
  * never accepted by the agent API.
  */
+/** @deprecated Removed in Phase 1 self-hosted migration; drop via Drizzle migration in Phase 2. */
 export const sshGateway = pgTable("ssh_gateway", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),

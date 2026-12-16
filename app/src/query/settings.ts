@@ -2,17 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { eq, sql, type SQLWrapper } from "drizzle-orm";
 
-import { db, dbCached, getDatabaseDriver, type Database } from "@/db";
+import { db, getDatabaseDriver, type Database } from "@/db";
 import { plan } from "@/db/plan-schema";
 import { appSetting } from "@/db/settings-schema";
 import { fromInput } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
 import { getAuth, getEnabledSocialProviders } from "@/lib/auth";
-import {
-  getDatabaseRequest,
-  getFreshHyperdriveConnectionString,
-  getHyperdriveConnectionString,
-} from "@/lib/database-connection";
 import { getConfiguredEmailProvider, isEmailEnabled } from "@/lib/email";
 import { ensureAdmin } from "@/lib/ensure-admin";
 import { getServerEnv } from "@/lib/env";
@@ -21,7 +16,6 @@ import {
   readRuntimeMetrics,
   type DeployRuntime,
   type RuntimeMetrics,
-  type RuntimeMetricsRequestCf,
 } from "@/lib/runtime-info";
 import {
   defaultSettings,
@@ -114,10 +108,7 @@ async function measureDatabasePing(
  * Approximates event-loop lag by timing a zero-delay timer on runtimes that
  * have a real event loop. Workers runs differently, so it is skipped there.
  */
-async function measureEventLoopLag(
-  runtime: DeployRuntime,
-): Promise<number | null> {
-  if (runtime === "cloudflare") return null;
+async function measureEventLoopLag(): Promise<number | null> {
   if (typeof setTimeout !== "function") return null;
   const start = performance.now();
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -133,37 +124,16 @@ export const getSystemPerformance = createServerFn({ method: "GET" }).handler(
     await ensureAdmin();
 
     const runtime = detectDeployRuntime();
-    const cachedConnection = getHyperdriveConnectionString();
-    const freshConnection = getFreshHyperdriveConnectionString();
-    const cachedConfigured =
-      runtime === "cloudflare"
-        ? Boolean(cachedConnection)
-        : Boolean(cachedConnection && cachedConnection !== freshConnection);
-
-    let requestCf: RuntimeMetricsRequestCf | undefined;
-    try {
-      const request = getDatabaseRequest() as
-        | { cf?: RuntimeMetricsRequestCf }
-        | undefined;
-      requestCf = request?.cf;
-    } catch {
-      requestCf = undefined;
-    }
 
     const metricsEnv: Record<string, unknown> = {
       ...(typeof process === "undefined" ? {} : process.env),
-      ...(cachedConfigured ? { HYPERDRIVE: true } : {}),
-      ...(freshConnection ? { HYPERDRIVE_FRESH: true } : {}),
     };
 
-    const [database, databaseCached] = await Promise.all([
-      measureDatabasePing(db),
-      cachedConfigured
-        ? measureDatabasePing(dbCached)
-        : Promise.resolve<DatabasePingResult>({ ok: false, latencyMs: null }),
-    ]);
+    const database = await measureDatabasePing(db);
+    const cachedConfigured = false;
+    const databaseCached: DatabasePingResult = { ok: false, latencyMs: null };
 
-    const eventLoopLagMs = await measureEventLoopLag(runtime);
+    const eventLoopLagMs = await measureEventLoopLag();
 
     return {
       runtime,
@@ -174,7 +144,6 @@ export const getSystemPerformance = createServerFn({ method: "GET" }).handler(
         runtime,
         env: metricsEnv,
         process: typeof process === "undefined" ? undefined : process,
-        requestCf,
       }),
       measuredAt: new Date().toISOString(),
     };

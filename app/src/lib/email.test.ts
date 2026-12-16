@@ -15,10 +15,8 @@ const RECIPIENT = "person@example.test";
 
 const state = vi.hoisted(() => ({
   env: {} as Record<string, unknown>,
-  hasCloudflareBinding: false,
   resendSend: vi.fn(),
   smtpSend: vi.fn(),
-  cloudflareSend: vi.fn(),
 }));
 
 vi.mock("./env", () => ({
@@ -30,9 +28,7 @@ vi.mock("resend", () => ({
   },
 }));
 vi.mock("@/lib/email-transport", () => ({
-  hasCloudflareSendEmailBinding: () => state.hasCloudflareBinding,
   sendSmtpEmail: state.smtpSend,
-  sendCloudflareEmail: state.cloudflareSend,
 }));
 
 const RESEND_ENV = {
@@ -45,15 +41,9 @@ const SMTP_ENV = {
   SMTP_USER: FAKE_SMTP_USER,
   SMTP_PASSWORD: FAKE_SMTP_PASSWORD,
 };
-const CLOUDFLARE_ENV = { EMAIL_FROM: "noreply@example.test" };
-
-/** Provider resolution is dynamic, so only the env and binding need swapping. */
-function loadEmail(
-  env: Record<string, unknown>,
-  options: { hasCloudflareBinding?: boolean } = {},
-) {
+/** Provider resolution is dynamic, so only the env needs swapping. */
+function loadEmail(env: Record<string, unknown>) {
   state.env = env;
-  state.hasCloudflareBinding = options.hasCloudflareBinding ?? false;
   return emailModule;
 }
 
@@ -81,7 +71,6 @@ function expectNothingSensitive(text: string) {
 beforeEach(() => {
   state.resendSend.mockReset();
   state.smtpSend.mockReset();
-  state.cloudflareSend.mockReset();
   spies = (["log", "info", "debug", "warn", "error"] as const).map((method) =>
     vi.spyOn(console, method).mockImplementation(() => {}),
   );
@@ -130,21 +119,6 @@ describe("sendMagicLinkEmail", () => {
     expect(message.to).toBe(RECIPIENT);
     expect(message.html).toContain(FAKE_URL);
     expect(state.resendSend).not.toHaveBeenCalled();
-  });
-
-  it("sends through Cloudflare Workers Mail when the binding exists", async () => {
-    state.cloudflareSend.mockResolvedValue(undefined);
-    const { sendMagicLinkEmail } = await loadEmail(CLOUDFLARE_ENV, {
-      hasCloudflareBinding: true,
-    });
-
-    await expect(sendMagicLinkEmail(data)).resolves.toBeUndefined();
-
-    expect(state.cloudflareSend).toHaveBeenCalledTimes(1);
-    const [message] = state.cloudflareSend.mock.calls[0]!;
-    expect(message.from).toBe("noreply@example.test");
-    expect(message.to).toBe(RECIPIENT);
-    expect(message.html).toContain(FAKE_URL);
   });
 
   it.each([
@@ -216,18 +190,10 @@ describe("sendMagicLinkEmail", () => {
           ),
         ),
     ],
-    [
-      "Cloudflare throws",
-      CLOUDFLARE_ENV,
-      () =>
-        state.cloudflareSend.mockRejectedValue(
-          new Error(`binding rejected ${RECIPIENT} ${FAKE_URL}`),
-        ),
-    ],
   ])("fails generically when %s fails", async (_name, env, arrange) => {
     arrange();
     const { sendMagicLinkEmail, MAGIC_LINK_UNAVAILABLE_MESSAGE } =
-      await loadEmail(env, { hasCloudflareBinding: true });
+      await loadEmail(env);
 
     const failure = await sendMagicLinkEmail(data).catch((e: unknown) => e);
 

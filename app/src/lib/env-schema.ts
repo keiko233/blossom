@@ -15,7 +15,7 @@ export const serverEnvSchema = z.object({
   ),
   EMAIL_PROVIDER: z.preprocess(
     (val) => (val === "" ? undefined : val),
-    z.enum(["resend", "smtp", "cloudflare"]).optional(),
+    z.enum(["resend", "smtp"]).optional(),
   ),
   EMAIL_FROM: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
@@ -67,35 +67,6 @@ export const serverEnvSchema = z.object({
       )
       .optional(),
   ),
-  // Base URL of a registered `server-agent gateway`. When set, SSH sessions
-  // run through the gateway engine on every deploy target.
-  SSH_GATEWAY_URL: z.preprocess(
-    (val) => (val === "" ? undefined : val),
-    z
-      .string()
-      .url()
-      .refine(
-        (val) => {
-          const url = new URL(val);
-          if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
-            return url.protocol === "http:" || url.protocol === "https:";
-          }
-          return url.protocol === "https:";
-        },
-        {
-          message:
-            "SSH_GATEWAY_URL must use https:// (localhost http is allowed for development)",
-        },
-      )
-      .optional(),
-  ),
-  // Bearer credential the control plane presents to the registered gateway
-  // for background SSH operations. The browser never receives it; browsers
-  // use single-use tickets instead.
-  SSH_GATEWAY_TOKEN: z.preprocess(
-    (val) => (val === "" ? undefined : val),
-    z.string().min(16).optional(),
-  ),
   // Private ranges (RFC 1918, CGNAT/Tailscale, ULA) SSH may dial, comma or
   // whitespace separated. Loopback, link-local and metadata ranges can never
   // be allowed. Parsed to canonical CIDR strings.
@@ -123,11 +94,19 @@ export const serverEnvSchema = z.object({
   SING_BOX_BOOTSTRAP_DNS_SERVER: z
     .union([z.ipv4(), z.ipv6()])
     .default("8.8.8.8"),
-  // Optional shared backplane for agent WebSocket fan-out across Node/Vercel
-  // instances. Cloudflare uses the AgentSessionDO binding instead.
+  // Optional shared backplane for agent WebSocket fan-out across multiple Node instances.
   REDIS_URL: z.string().url().optional(),
   /** Scheduler-only bearer token for bounded maintenance routes. */
   MAINTENANCE_TOKEN: z.string().min(16).optional(),
+  /** Enable the built-in pg-boss maintenance scheduler in self-hosted Node (default: true). */
+  MAINTENANCE_SCHEDULER_ENABLED: z
+    .preprocess((val) => {
+      if (val === "" || val === undefined || val === null) return undefined;
+      if (val === true || val === "true") return true;
+      if (val === false || val === "false") return false;
+      return val;
+    }, z.boolean().optional())
+    .default(true),
 });
 
 export const clientEnvSchema = z.object({

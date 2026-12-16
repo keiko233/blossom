@@ -74,24 +74,16 @@ describe("SMTP configuration", () => {
 });
 
 describe("resolveEmailConfig", () => {
-  const noCloudflare = { hasCloudflareSendEmailBinding: false };
-  const cloudflare = { hasCloudflareSendEmailBinding: true };
-
   it("returns null when no sender is configured", () => {
-    expect(
-      resolveEmailConfig({ RESEND_API_KEY: "re_fake" }, cloudflare),
-    ).toBeNull();
+    expect(resolveEmailConfig({ RESEND_API_KEY: "re_fake" })).toBeNull();
   });
 
-  it("auto-detects Resend before SMTP and Cloudflare", () => {
-    const config = resolveEmailConfig(
-      {
-        EMAIL_FROM: FROM,
-        RESEND_API_KEY: "re_fake",
-        SMTP_HOST: "smtp.example.test",
-      },
-      cloudflare,
-    );
+  it("auto-detects Resend before SMTP", () => {
+    const config = resolveEmailConfig({
+      EMAIL_FROM: FROM,
+      RESEND_API_KEY: "re_fake",
+      SMTP_HOST: "smtp.example.test",
+    });
     expect(config).toEqual({
       provider: "resend",
       from: FROM,
@@ -99,75 +91,43 @@ describe("resolveEmailConfig", () => {
     });
   });
 
-  it("auto-detects SMTP before Cloudflare", () => {
-    const config = resolveEmailConfig(
-      {
-        EMAIL_FROM: FROM,
-        SMTP_HOST: "smtp.example.test",
-        SMTP_USER: "user",
-        SMTP_PASSWORD: "fake-smtp-password",
-      },
-      cloudflare,
-    );
+  it("auto-detects SMTP when Resend is unset", () => {
+    const config = resolveEmailConfig({
+      EMAIL_FROM: FROM,
+      SMTP_HOST: "smtp.example.test",
+      SMTP_USER: "user",
+      SMTP_PASSWORD: "fake-smtp-password",
+    });
     expect(config).toMatchObject({ provider: "smtp", from: FROM });
   });
 
-  it("auto-detects Cloudflare only when the binding exists", () => {
-    expect(resolveEmailConfig({ EMAIL_FROM: FROM }, noCloudflare)).toBeNull();
-    expect(resolveEmailConfig({ EMAIL_FROM: FROM }, cloudflare)).toEqual({
-      provider: "cloudflare",
-      from: FROM,
-    });
+  it("returns null when only EMAIL_FROM is set", () => {
+    expect(resolveEmailConfig({ EMAIL_FROM: FROM })).toBeNull();
   });
 
   it("does not fall back when EMAIL_PROVIDER is explicit but incomplete", () => {
     expect(
-      resolveEmailConfig(
-        { EMAIL_PROVIDER: "resend", EMAIL_FROM: FROM },
-        cloudflare,
-      ),
+      resolveEmailConfig({ EMAIL_PROVIDER: "resend", EMAIL_FROM: FROM }),
     ).toBeNull();
     expect(
-      resolveEmailConfig(
-        {
-          EMAIL_PROVIDER: "smtp",
-          EMAIL_FROM: FROM,
-          SMTP_HOST: "smtp.example.test",
-          SMTP_USER: "user",
-        },
-        noCloudflare,
-      ),
-    ).toBeNull();
-    expect(
-      resolveEmailConfig(
-        { EMAIL_PROVIDER: "cloudflare", EMAIL_FROM: FROM },
-        noCloudflare,
-      ),
+      resolveEmailConfig({
+        EMAIL_PROVIDER: "smtp",
+        EMAIL_FROM: FROM,
+        SMTP_HOST: "smtp.example.test",
+        SMTP_USER: "user",
+      }),
     ).toBeNull();
   });
 
   it("honours each explicit provider when configured", () => {
     expect(
-      resolveEmailConfig(
-        {
-          EMAIL_PROVIDER: "smtp",
-          EMAIL_FROM: FROM,
-          SMTP_HOST: "smtp.example.test",
-          RESEND_API_KEY: "re_fake",
-        },
-        noCloudflare,
-      ),
+      resolveEmailConfig({
+        EMAIL_PROVIDER: "smtp",
+        EMAIL_FROM: FROM,
+        SMTP_HOST: "smtp.example.test",
+        RESEND_API_KEY: "re_fake",
+      }),
     ).toMatchObject({ provider: "smtp" });
-    expect(
-      resolveEmailConfig(
-        {
-          EMAIL_PROVIDER: "cloudflare",
-          EMAIL_FROM: FROM,
-          RESEND_API_KEY: "re_fake",
-        },
-        cloudflare,
-      ),
-    ).toMatchObject({ provider: "cloudflare" });
   });
 });
 

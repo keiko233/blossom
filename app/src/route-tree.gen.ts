@@ -68,9 +68,6 @@ import { Route as ApiAgentGhcrTokenRouteImport } from './routes/api/agent/ghcr/t
 import { Route as ApiAgentGithubSplatRouteImport } from './routes/api/agent/github/$'
 import { Route as ApiAgentInstallTokenRouteImport } from './routes/api/agent/install/$token'
 import { Route as ApiAgentTunnelWsRouteImport } from './routes/api/agent/tunnel/ws'
-import { Route as ApiGatewayV1AuthorityRouteImport } from './routes/api/gateway/v1/authority'
-import { Route as ApiGatewayV1CertificateRouteImport } from './routes/api/gateway/v1/certificate'
-import { Route as ApiGatewayV1SignRouteImport } from './routes/api/gateway/v1/sign'
 import { Route as ApiSshOnboardingHostKeysRouteImport } from './routes/api/ssh/onboarding/host-keys'
 import { Route as adminAdminAccessClientRulesIndexRouteImport } from './routes/(admin)/admin/access/client-rules/index'
 import { Route as adminAdminAccessGroupsIndexRouteImport } from './routes/(admin)/admin/access/groups/index'
@@ -445,21 +442,6 @@ const ApiAgentTunnelWsRoute = ApiAgentTunnelWsRouteImport.update({
   path: '/api/agent/tunnel/ws',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiGatewayV1AuthorityRoute = ApiGatewayV1AuthorityRouteImport.update({
-  id: '/api/gateway/v1/authority',
-  path: '/api/gateway/v1/authority',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGatewayV1CertificateRoute = ApiGatewayV1CertificateRouteImport.update({
-  id: '/api/gateway/v1/certificate',
-  path: '/api/gateway/v1/certificate',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGatewayV1SignRoute = ApiGatewayV1SignRouteImport.update({
-  id: '/api/gateway/v1/sign',
-  path: '/api/gateway/v1/sign',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiSshOnboardingHostKeysRoute =
   ApiSshOnboardingHostKeysRouteImport.update({
     id: '/api/ssh/onboarding/host-keys',
@@ -770,9 +752,6 @@ export interface FileRoutesByFullPath {
   '/api/agent/github/$': typeof ApiAgentGithubSplatRoute
   '/api/agent/install/$token': typeof ApiAgentInstallTokenRoute
   '/api/agent/tunnel/ws': typeof ApiAgentTunnelWsRoute
-  '/api/gateway/v1/authority': typeof ApiGatewayV1AuthorityRoute
-  '/api/gateway/v1/certificate': typeof ApiGatewayV1CertificateRoute
-  '/api/gateway/v1/sign': typeof ApiGatewayV1SignRoute
   '/api/ssh/onboarding/host-keys': typeof ApiSshOnboardingHostKeysRoute
   '/admin/access/': typeof adminAdminAccessIndexRoute
   '/admin/networking/': typeof adminAdminNetworkingIndexRoute
@@ -860,9 +839,6 @@ export interface FileRoutesByTo {
   '/api/agent/github/$': typeof ApiAgentGithubSplatRoute
   '/api/agent/install/$token': typeof ApiAgentInstallTokenRoute
   '/api/agent/tunnel/ws': typeof ApiAgentTunnelWsRoute
-  '/api/gateway/v1/authority': typeof ApiGatewayV1AuthorityRoute
-  '/api/gateway/v1/certificate': typeof ApiGatewayV1CertificateRoute
-  '/api/gateway/v1/sign': typeof ApiGatewayV1SignRoute
   '/api/ssh/onboarding/host-keys': typeof ApiSshOnboardingHostKeysRoute
   '/admin/access': typeof adminAdminAccessIndexRoute
   '/admin/networking': typeof adminAdminNetworkingIndexRoute
@@ -970,9 +946,6 @@ export interface FileRoutesById {
   '/api/agent/github/$': typeof ApiAgentGithubSplatRoute
   '/api/agent/install/$token': typeof ApiAgentInstallTokenRoute
   '/api/agent/tunnel/ws': typeof ApiAgentTunnelWsRoute
-  '/api/gateway/v1/authority': typeof ApiGatewayV1AuthorityRoute
-  '/api/gateway/v1/certificate': typeof ApiGatewayV1CertificateRoute
-  '/api/gateway/v1/sign': typeof ApiGatewayV1SignRoute
   '/api/ssh/onboarding/host-keys': typeof ApiSshOnboardingHostKeysRoute
   '/(admin)/admin/access/': typeof adminAdminAccessIndexRoute
   '/(admin)/admin/networking/': typeof adminAdminNetworkingIndexRoute
@@ -1078,9 +1051,6 @@ export interface FileRouteTypes {
     | '/api/agent/github/$'
     | '/api/agent/install/$token'
     | '/api/agent/tunnel/ws'
-    | '/api/gateway/v1/authority'
-    | '/api/gateway/v1/certificate'
-    | '/api/gateway/v1/sign'
     | '/api/ssh/onboarding/host-keys'
     | '/admin/access/'
     | '/admin/networking/'
@@ -1168,9 +1138,6 @@ export interface FileRouteTypes {
     | '/api/agent/github/$'
     | '/api/agent/install/$token'
     | '/api/agent/tunnel/ws'
-    | '/api/gateway/v1/authority'
-    | '/api/gateway/v1/certificate'
-    | '/api/gateway/v1/sign'
     | '/api/ssh/onboarding/host-keys'
     | '/admin/access'
     | '/admin/networking'
@@ -1277,9 +1244,6 @@ export interface FileRouteTypes {
     | '/api/agent/github/$'
     | '/api/agent/install/$token'
     | '/api/agent/tunnel/ws'
-    | '/api/gateway/v1/authority'
-    | '/api/gateway/v1/certificate'
-    | '/api/gateway/v1/sign'
     | '/api/ssh/onboarding/host-keys'
     | '/(admin)/admin/access/'
     | '/(admin)/admin/networking/'
@@ -1355,9 +1319,6 @@ export interface RootRouteChildren {
   ApiAgentGithubSplatRoute: typeof ApiAgentGithubSplatRoute
   ApiAgentInstallTokenRoute: typeof ApiAgentInstallTokenRoute
   ApiAgentTunnelWsRoute: typeof ApiAgentTunnelWsRoute
-  ApiGatewayV1AuthorityRoute: typeof ApiGatewayV1AuthorityRoute
-  ApiGatewayV1CertificateRoute: typeof ApiGatewayV1CertificateRoute
-  ApiGatewayV1SignRoute: typeof ApiGatewayV1SignRoute
   ApiSshOnboardingHostKeysRoute: typeof ApiSshOnboardingHostKeysRoute
   ApiAdminServersIdStreamRoute: typeof ApiAdminServersIdStreamRoute
   ApiSshOnboardingInstallTokenRoute: typeof ApiSshOnboardingInstallTokenRoute
@@ -1799,27 +1760,6 @@ declare module '@tanstack/react-router' {
       path: '/api/agent/tunnel/ws'
       fullPath: '/api/agent/tunnel/ws'
       preLoaderRoute: typeof ApiAgentTunnelWsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/gateway/v1/authority': {
-      id: '/api/gateway/v1/authority'
-      path: '/api/gateway/v1/authority'
-      fullPath: '/api/gateway/v1/authority'
-      preLoaderRoute: typeof ApiGatewayV1AuthorityRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/gateway/v1/certificate': {
-      id: '/api/gateway/v1/certificate'
-      path: '/api/gateway/v1/certificate'
-      fullPath: '/api/gateway/v1/certificate'
-      preLoaderRoute: typeof ApiGatewayV1CertificateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/gateway/v1/sign': {
-      id: '/api/gateway/v1/sign'
-      path: '/api/gateway/v1/sign'
-      fullPath: '/api/gateway/v1/sign'
-      preLoaderRoute: typeof ApiGatewayV1SignRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ssh/onboarding/host-keys': {
@@ -2553,9 +2493,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentGithubSplatRoute: ApiAgentGithubSplatRoute,
   ApiAgentInstallTokenRoute: ApiAgentInstallTokenRoute,
   ApiAgentTunnelWsRoute: ApiAgentTunnelWsRoute,
-  ApiGatewayV1AuthorityRoute: ApiGatewayV1AuthorityRoute,
-  ApiGatewayV1CertificateRoute: ApiGatewayV1CertificateRoute,
-  ApiGatewayV1SignRoute: ApiGatewayV1SignRoute,
   ApiSshOnboardingHostKeysRoute: ApiSshOnboardingHostKeysRoute,
   ApiAdminServersIdStreamRoute: ApiAdminServersIdStreamRoute,
   ApiSshOnboardingInstallTokenRoute: ApiSshOnboardingInstallTokenRoute,

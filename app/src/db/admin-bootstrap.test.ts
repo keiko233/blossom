@@ -1,10 +1,8 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import type { Database } from "@blossom/database/server";
-import { neonConfig } from "@neondatabase/serverless";
 import { betterAuth } from "better-auth";
 import { admin, magicLink } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
-import { drizzle as drizzleNeonHttp } from "drizzle-orm/neon-http";
 import { drizzle as drizzleNodePg } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { randomUUID } from "node:crypto";
@@ -43,8 +41,6 @@ import type { RegistrationSettings } from "@/lib/settings";
  * loopback host and a database whose name contains "test".
  */
 const adminUrl = process.env.BLOSSOM_BOOTSTRAP_TEST_DATABASE_URL;
-const neonUrl = process.env.BLOSSOM_BOOTSTRAP_TEST_NEON_HTTP_URL;
-const neonEndpoint = process.env.BLOSSOM_BOOTSTRAP_TEST_NEON_HTTP_ENDPOINT;
 
 const MIGRATIONS = fileURLToPath(new URL("../../drizzle", import.meta.url));
 const BOOTSTRAP_MIGRATIONS = [
@@ -141,13 +137,10 @@ async function waitUntilBlocked(pid: number) {
   throw new Error(`backend ${pid} never blocked on a lock`);
 }
 
-describe.each(["node-postgres", "neon-http"] as const)(
+describe.each(["node-postgres"] as const)(
   "first-admin claim on %s",
-  (driver) => {
-    const enabled =
-      driver === "node-postgres"
-        ? Boolean(adminUrl)
-        : Boolean(adminUrl && neonUrl && neonEndpoint);
+  () => {
+    const enabled = Boolean(adminUrl);
     const suite = enabled ? describe : describe.skip;
 
     suite("against PostgreSQL", () => {
@@ -155,14 +148,8 @@ describe.each(["node-postgres", "neon-http"] as const)(
 
       beforeAll(async () => {
         assertDisposable(adminUrl!, true);
-        if (driver === "neon-http") assertDisposable(neonUrl!, false);
         pool = new Pool({ connectionString: adminUrl, max: 32 });
-        if (driver === "node-postgres") {
-          db = drizzleNodePg({ client: pool });
-        } else {
-          neonConfig.fetchEndpoint = neonEndpoint!;
-          db = drizzleNeonHttp(neonUrl!);
-        }
+        db = drizzleNodePg({ client: pool });
         await rebuild();
       });
 
@@ -317,10 +304,7 @@ describe.each(["node-postgres", "neon-http"] as const)(
           expect(later!.role).toBe("user");
         });
 
-        // Interactive transactions do not exist on neon-http.
-        const itInteractive = driver === "node-postgres" ? it : it.skip;
-
-        itInteractive.each([
+        it.each([
           { outcome: "ROLLBACK", secondRole: "admin", firstRole: undefined },
           { outcome: "COMMIT", secondRole: "user", firstRole: "admin" },
         ] as const)(
@@ -370,7 +354,7 @@ describe.each(["node-postgres", "neon-http"] as const)(
           },
         );
 
-        itInteractive(
+        it(
           "rolls the claim back with an aborted application transaction",
           async () => {
             await expect(

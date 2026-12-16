@@ -4,11 +4,7 @@ import type React from "react";
 import { render } from "react-email";
 import { Resend } from "resend";
 
-import {
-  hasCloudflareSendEmailBinding,
-  sendCloudflareEmail,
-  sendSmtpEmail,
-} from "@/lib/email-transport";
+import { sendSmtpEmail } from "@/lib/email-transport";
 import MagicLinkEmail from "@/templates/emails/magic-link";
 import PasswordResetEmail from "@/templates/emails/password-reset";
 
@@ -21,13 +17,10 @@ import {
 import { getServerEnv } from "./env";
 
 /**
- * Resolves the provider on every call, not at module load: Cloudflare reads the
- * `SEND_EMAIL` binding from the request's `env`, which only exists at runtime.
+ * Resolves the active email provider from server environment variables.
  */
 export function getConfiguredEmailConfig(): EmailConfig | null {
-  return resolveEmailConfig(getServerEnv(), {
-    hasCloudflareSendEmailBinding: hasCloudflareSendEmailBinding(),
-  });
+  return resolveEmailConfig(getServerEnv());
 }
 
 export function isEmailEnabled(): boolean {
@@ -82,9 +75,6 @@ async function deliver(
     }
     case "smtp":
       await sendSmtpEmail(config.smtp, message);
-      return;
-    case "cloudflare":
-      await sendCloudflareEmail(message);
       return;
   }
 }

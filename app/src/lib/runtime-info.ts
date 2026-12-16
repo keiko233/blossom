@@ -1,25 +1,13 @@
-export type DeployRuntime =
-  | "cloudflare"
-  | "vercel"
-  | "netlify"
-  | "node"
-  | "unknown";
+export type DeployRuntime = "node" | "unknown";
 
 /**
- * Best-effort guess of where the server is running. The build-time
- * `DEPLOY_TARGET` is not available at runtime, so this looks at what each host
- * exposes: Workers set `navigator.userAgent`, Vercel and Netlify set marker
- * environment variables. Informational only; never branch behaviour on it.
+ * Best-effort runtime check for the settings page. Informational only.
  */
 export function detectRuntime(input: {
   userAgent?: string | null;
   env?: Readonly<Record<string, string | undefined>>;
   hasNodeProcess?: boolean;
 }): DeployRuntime {
-  if (input.userAgent === "Cloudflare-Workers") return "cloudflare";
-  const env = input.env ?? {};
-  if (env.VERCEL) return "vercel";
-  if (env.NETLIFY) return "netlify";
   return input.hasNodeProcess === false ? "unknown" : "node";
 }
 
@@ -36,30 +24,14 @@ export interface RuntimeMetricsProcess {
   };
 }
 
-/** Structurally typed subset of Cloudflare's `request.cf` object we read. */
-export interface RuntimeMetricsRequestCf {
-  colo?: unknown;
-  country?: unknown;
-}
-
 export interface RuntimeMetricsInput {
   runtime: DeployRuntime;
   env?: Readonly<Record<string, unknown>> | null;
   process?: RuntimeMetricsProcess | null;
-  requestCf?: RuntimeMetricsRequestCf | null;
-}
-
-export interface CloudflareRuntimeMetrics {
-  runtime: "cloudflare";
-  colo: string | null;
-  country: string | null;
-  hyperdriveFreshConfigured: boolean;
-  hyperdriveCachedConfigured: boolean;
-  redisConfigured: boolean;
 }
 
 export interface NodeRuntimeMetrics {
-  runtime: "node" | "vercel" | "netlify" | "unknown";
+  runtime: DeployRuntime;
   nodeVersion: string | null;
   platform: string | null;
   uptimeSeconds: number | null;
@@ -70,7 +42,7 @@ export interface NodeRuntimeMetrics {
   redisConfigured: boolean;
 }
 
-export type RuntimeMetrics = CloudflareRuntimeMetrics | NodeRuntimeMetrics;
+export type RuntimeMetrics = NodeRuntimeMetrics;
 
 function readString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
@@ -80,11 +52,15 @@ function readNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function readNodeMetrics(
-  runtime: NodeRuntimeMetrics["runtime"],
+/**
+ * Non-sensitive runtime telemetry for the settings page. Pure: the caller
+ * injects the runtime, environment, and Node process so this can be unit
+ * tested without a real host.
+ */
+export function readRuntimeMetrics(
   input: RuntimeMetricsInput,
-  env: Readonly<Record<string, unknown>>,
 ): NodeRuntimeMetrics {
+  const env = input.env ?? {};
   const proc = input.process ?? null;
 
   const nodeVersion = readString(proc?.version);
@@ -117,60 +93,17 @@ function readNodeMetrics(
     }
   }
 
-  let region: string | null = null;
-  if (runtime === "vercel") {
-    region = readString(env.VERCEL_REGION);
-  } else if (runtime === "netlify") {
-    region = readString(env.AWS_REGION) ?? readString(env.REGION);
-  }
-
   return {
-    runtime,
+    runtime: input.runtime,
     nodeVersion,
     platform,
     uptimeSeconds,
     memoryRssBytes,
     memoryHeapUsedBytes,
     memoryHeapTotalBytes,
-    region,
+    region: null,
     redisConfigured: Boolean(env.REDIS_URL),
   };
-}
-
-/**
- * Non-sensitive runtime telemetry for the settings page. Pure: the caller
- * injects the runtime, environment, Node process and Cloudflare `request.cf`,
- * so this can be unit tested without a real host. Never returns connection
- * strings, URLs, tokens or secrets — only names, flags and numeric gauges.
- */
-export function readRuntimeMetrics(
-  input: RuntimeMetricsInput & { runtime: "cloudflare" },
-): CloudflareRuntimeMetrics;
-export function readRuntimeMetrics(
-  input: RuntimeMetricsInput & {
-    runtime: Exclude<DeployRuntime, "cloudflare">;
-  },
-): NodeRuntimeMetrics;
-export function readRuntimeMetrics(input: RuntimeMetricsInput): RuntimeMetrics;
-export function readRuntimeMetrics(input: RuntimeMetricsInput): RuntimeMetrics {
-  const env = input.env ?? {};
-  const redisConfigured = Boolean(env.REDIS_URL);
-
-  if (input.runtime === "cloudflare") {
-    const requestCf = input.requestCf ?? null;
-    return {
-      runtime: "cloudflare",
-      colo: readString(requestCf?.colo),
-      country: readString(requestCf?.country),
-      hyperdriveFreshConfigured: Boolean(
-        env.HYPERDRIVE_FRESH ?? env.HYPERDRIVE,
-      ),
-      hyperdriveCachedConfigured: Boolean(env.HYPERDRIVE),
-      redisConfigured,
-    };
-  }
-
-  return readNodeMetrics(input.runtime, input, env);
 }
 
 export type LatencyStatus = "good" | "moderate" | "slow" | "error";

@@ -18,7 +18,6 @@ use blossom_oauth as oauth;
 use blossom_pty as pty;
 #[cfg(unix)]
 use blossom_service as service;
-use blossom_ssh_gateway as gateway;
 use blossom_ssh_tunnel as ssh_tunnel;
 
 pub(crate) const AGENT_CAPABILITIES: &[&str] = &[
@@ -61,9 +60,6 @@ pub(crate) enum Command {
     #[cfg(unix)]
     #[command(hide = true)]
     ServiceControl(service::ServiceControlArgs),
-    /// Run the browser-facing SSH gateway. Reads only `GATEWAY_*`; never
-    /// launches sing-box, loads proxy config, or self-updates.
-    Gateway(gateway::GatewayArgs),
     /// Run the loopback-only `browser_direct` bridge on an admin workstation.
     /// Reads only `LOCAL_BRIDGE_*`; never launches sing-box or self-updates.
     LocalBridge(local_bridge::LocalBridgeArgs),
@@ -750,32 +746,12 @@ mod tests {
         let cli = Cli::from_arg_matches(&matches).expect("bridge decodes");
         assert!(matches!(cli.command, Some(Command::LocalBridge(_))));
 
-        let gateway_args = [
-            "gateway",
-            "--gateway-id",
-            "gw_test",
-            "--control-plane-url",
-            "https://blossom.example.com/api",
-            "--ticket-public-key",
-            "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
-            "--allowed-origins",
-            "https://blossom.example.com",
-        ];
-        let mut argv = vec!["server-agent"];
-        argv.extend_from_slice(&gateway_args);
-        let matches = Cli::command()
-            .try_get_matches_from(&argv)
-            .expect("gateway parses");
-        reject_agent_flags(&matches, "gateway").expect("no agent flags given");
-        let cli = Cli::from_arg_matches(&matches).expect("gateway decodes");
-        assert!(matches!(cli.command, Some(Command::Gateway(_))));
-
         let mut argv = vec!["server-agent", "--token", "agt_test", "--pty-enabled"];
-        argv.extend_from_slice(&gateway_args);
+        argv.extend_from_slice(&bridge_args);
         let matches = Cli::command()
             .try_get_matches_from(&argv)
             .expect("clap accepts the mix");
-        let error = reject_agent_flags(&matches, "gateway").expect_err("agent flags refused");
+        let error = reject_agent_flags(&matches, "local-bridge").expect_err("agent flags refused");
         assert!(error.to_string().contains("--token"));
         assert!(error.to_string().contains("--pty-enabled"));
     }

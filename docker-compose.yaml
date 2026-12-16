@@ -11,24 +11,16 @@ services:
       test: ["CMD-SHELL", "pg_isready -U blossom"]
       interval: 5s
       retries: 10
-  migrate:
-    build:
-      context: .
-      target: builder
-    working_dir: /repo/app
-    command: pnpm db:migrate
-    environment:
-      DATABASE_URL: postgresql://blossom:blossom@db:5432/blossom
-    depends_on:
-      db:
-        condition: service_healthy
   app:
+    # For prebuilt releases, replace `build: .` with:
+    # image: ghcr.io/keiko233/blossom:latest
     build: .
     ports:
       - "3000:3000"
     environment:
       DATABASE_URL: postgresql://blossom:blossom@db:5432/blossom
-      DATABASE_DRIVER: node-postgres
+      AUTO_MIGRATE: "true"
+      MAINTENANCE_SCHEDULER_ENABLED: "true"
       BETTER_AUTH_URL: http://localhost:3000
       BETTER_AUTH_SECRET: change-me
       # Optional: displayed app name (defaults to Blossom)
@@ -44,7 +36,5 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
 volumes:
   pgdata:

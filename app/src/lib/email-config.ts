@@ -1,10 +1,7 @@
 /**
- * Provider selection for transactional email. This module is deliberately
- * pure: the caller passes the environment values and whether the Cloudflare
- * `SEND_EMAIL` binding exists, so the same rules can be tested for every
- * runtime.
+ * Provider selection for transactional email.
  */
-export const EMAIL_PROVIDERS = ["resend", "smtp", "cloudflare"] as const;
+export const EMAIL_PROVIDERS = ["resend", "smtp"] as const;
 
 export type EmailProvider = (typeof EMAIL_PROVIDERS)[number];
 
@@ -34,8 +31,7 @@ export interface SmtpConfig {
 
 export type EmailConfig =
   | { provider: "resend"; from: string; apiKey: string }
-  | { provider: "smtp"; from: string; smtp: SmtpConfig }
-  | { provider: "cloudflare"; from: string };
+  | { provider: "smtp"; from: string; smtp: SmtpConfig };
 
 export interface EmailAddress {
   email: string;
@@ -101,12 +97,9 @@ export function resolveSmtpConfig(env: EmailEnv): SmtpConfig | null {
 /**
  * Resolves the active provider. An explicit `EMAIL_PROVIDER` never falls back
  * to another provider: if its own requirements are missing, the result is
- * `null`. Without it, Resend wins over SMTP, which wins over Cloudflare.
+ * `null`. Without it, Resend wins over SMTP.
  */
-export function resolveEmailConfig(
-  env: EmailEnv,
-  options: { hasCloudflareSendEmailBinding: boolean },
-): EmailConfig | null {
+export function resolveEmailConfig(env: EmailEnv): EmailConfig | null {
   const from = resolveEmailFrom(env);
   if (!from) return null;
 
@@ -121,10 +114,6 @@ export function resolveEmailConfig(
         const smtp = resolveSmtpConfig(env);
         return smtp ? { provider: "smtp", from, smtp } : null;
       }
-      case "cloudflare":
-        return options.hasCloudflareSendEmailBinding
-          ? { provider: "cloudflare", from }
-          : null;
     }
   }
 
@@ -134,16 +123,12 @@ export function resolveEmailConfig(
   const smtp = resolveSmtpConfig(env);
   if (smtp) return { provider: "smtp", from, smtp };
 
-  if (options.hasCloudflareSendEmailBinding) {
-    return { provider: "cloudflare", from };
-  }
-
   return null;
 }
 
 /**
- * Parses `"Display Name <addr@example.com>"` or `"addr@example.com"` into the
- * structured address Cloudflare Email Service and worker-mailer accept.
+ * Parses `"Display Name <addr@example.com>"` or `"addr@example.com"` into a
+ * structured address.
  */
 export function parseEmailAddress(value: string): EmailAddress {
   const trimmed = value.trim();

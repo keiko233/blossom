@@ -1,13 +1,10 @@
-import type {
-  GatewayTicketTarget,
-  ServerSshProfileDTO,
-} from "@blossom/contracts/ssh";
+import type { ServerSshProfileDTO } from "@blossom/contracts/ssh";
 import { createServerFn } from "@tanstack/react-start";
 import { and, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { server } from "@/db/proxy-schema";
-import { serverSshProfile, sshGateway, sshKey } from "@/db/ssh-schema";
+import { serverSshProfile } from "@/db/ssh-schema";
 import { fromInput } from "@/lib/admin-audit";
 import type { AuditJson } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
@@ -21,10 +18,7 @@ import {
 } from "@/lib/ssh-schemas";
 import { ensureSshStepUp } from "@/lib/ssh-step-up";
 import { resolveSshTargetIp } from "@/lib/ssh-target";
-import {
-  mintGatewaySessionTicket,
-  mintLocalBridgeTargetTicket,
-} from "@/lib/ssh-tickets";
+import { mintLocalBridgeTargetTicket } from "@/lib/ssh-tickets";
 import { toServerSshProfileDTO } from "@/query/ssh-dto";
 
 export const SSH_PROFILES_QUERY_KEY = ["admin", "ssh-profiles"] as const;
@@ -187,7 +181,7 @@ export const mintSshSessionTicket = createServerFn({ method: "POST" })
   .validator(mintSshSessionTicketSchema)
   .handler(async ({ data }) => {
     await ensureAdmin();
-    const session = await ensureSshStepUp();
+    await ensureSshStepUp();
     const [row] = await db
       .select({
         serverEnabled: server.enabled,
@@ -200,56 +194,6 @@ export const mintSshSessionTicket = createServerFn({ method: "POST" })
     if (!row) throw new Error("SSH profile not found");
     if (!row.serverEnabled || !row.profile.sshEnabled) {
       throw new Error("SSH is disabled for this server");
-    }
-
-    if (data.kind === "gateway") {
-      const [gateway] = await db
-        .select()
-        .from(sshGateway)
-        .where(
-          and(eq(sshGateway.id, data.gatewayId), eq(sshGateway.enabled, true)),
-        )
-        .limit(1);
-      if (!gateway) throw new Error("SSH gateway not found or disabled");
-      // The gateway pins full host keys; fingerprint-only pins cannot be used.
-      const pinnedHostKeys = row.profile.pinnedHostKeys.flatMap((key) =>
-        key.publicKey ? [`${key.algorithm} ${key.publicKey}`] : [],
-      );
-      if (pinnedHostKeys.length === 0) {
-        throw new Error("The gateway requires pinned host public keys");
-      }
-      let auth: GatewayTicketTarget["auth"] = { strategy: "ca" };
-      if (row.profile.authStrategy === "static_key") {
-        const [key] = row.profile.sshKeyId
-          ? await db
-              .select({ publicKey: sshKey.publicKey })
-              .from(sshKey)
-              .where(eq(sshKey.id, row.profile.sshKeyId))
-              .limit(1)
-          : [];
-        if (!key) throw new Error("SSH key not found");
-        auth = { strategy: "static_key", publicKey: key.publicKey };
-      }
-      const { ticket, claims } = mintGatewaySessionTicket({
-        gatewayId: gateway.id,
-        serverId: row.profile.serverId,
-        channelKind: data.channel,
-        adminUserId: session.user.id,
-        authSessionId: session.session.id,
-        target: {
-          host: row.profile.host,
-          port: row.profile.port,
-          username: row.profile.username,
-          pinnedHostKeys,
-          auth,
-        },
-      });
-      return {
-        kind: "gateway" as const,
-        ticket,
-        claims,
-        expiresAt: new Date(claims.exp * 1000),
-      };
     }
 
     const targetIp = await resolveSshTargetIp(row.profile.host);

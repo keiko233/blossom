@@ -4,8 +4,6 @@
  * BLOSSOM_TEST_PG_URL is set; see group-membership-write.integration.test.ts
  * for the variables. The public schema is DROPPED and rebuilt.
  */
-import { neon, neonConfig } from "@neondatabase/serverless";
-import { drizzle as drizzleNeon } from "drizzle-orm/neon-http";
 import { drizzle as drizzleNodePg } from "drizzle-orm/node-postgres";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -37,8 +35,6 @@ import {
 import { admitManagedRollout } from "@/query/managed-topology-write";
 
 const PG_URL = process.env.BLOSSOM_TEST_PG_URL;
-const NEON_URL = process.env.BLOSSOM_TEST_NEON_HTTP_URL;
-const NEON_CONNECTION_URL = process.env.BLOSSOM_TEST_NEON_CONNECTION_URL;
 
 const FP_B1 = `sha256:${"b".repeat(64)}`;
 const FP_A2 = `sha256:${"a".repeat(64)}`;
@@ -190,7 +186,7 @@ describe.skipIf(!PG_URL)("managed rollout transitions", () => {
   }
 
   const drivers: {
-    name: "node-postgres" | "neon-http";
+    name: "node-postgres";
     enabled: boolean;
     make: () => Database;
   }[] = [
@@ -201,18 +197,6 @@ describe.skipIf(!PG_URL)("managed rollout transitions", () => {
         drizzleNodePg({
           client: new Pool({ connectionString: PG_URL, max: 10 }),
         }) as unknown as Database,
-    },
-    {
-      name: "neon-http",
-      enabled: Boolean(NEON_URL && NEON_CONNECTION_URL),
-      make: () => {
-        neonConfig.fetchEndpoint = () => NEON_URL!;
-        neonConfig.useSecureWebSocket = false;
-        neonConfig.poolQueryViaFetch = true;
-        return drizzleNeon({
-          client: neon(NEON_CONNECTION_URL!),
-        }) as unknown as Database;
-      },
     },
   ];
 

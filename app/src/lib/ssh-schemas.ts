@@ -158,23 +158,11 @@ export const toggleSshProfileSchema = z
   })
   .strict();
 
-export const mintSshSessionTicketSchema = z.discriminatedUnion("kind", [
-  z
-    .object({
-      kind: z.literal("gateway"),
-      serverId: sshIdSchema,
-      gatewayId: sshIdSchema,
-      // Exec tickets bind a command chosen by the control plane, never the
-      // browser, so only interactive channels can be minted here.
-      channel: z.enum(["pty", "sftp"]),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("local_bridge"),
-      serverId: sshIdSchema,
-    })
-    .strict(),
-]);
+export const mintSshSessionTicketSchema = z
+  .object({
+    kind: z.literal("local_bridge"),
+    serverId: sshIdSchema,
+  })
+  .strict();
 
 export const sshProfileIdSchema = z.object({ serverId: sshIdSchema }).strict();

@@ -125,23 +125,6 @@ export function attachCrosswsHooks(
   return response;
 }
 
-/** Vercel bounds a function's lifetime, so agents reconnect before it ends. */
-const VERCEL_RECONNECT_BEFORE_SECONDS = 240;
-
-export function withRuntimeReconnectHint(
-  welcome: AgentWsWelcomePayload,
-  runtime: { vercel?: boolean } = {
-    vercel: Boolean(process.env.VERCEL),
-  },
-): AgentWsWelcomePayload {
-  return runtime.vercel
-    ? { ...welcome, reconnectBeforeSeconds: VERCEL_RECONNECT_BEFORE_SECONDS }
-    : welcome;
-}
-
-function reconnectBeforeSecondsForRuntime(): number | undefined {
-  return process.env.VERCEL ? VERCEL_RECONNECT_BEFORE_SECONDS : undefined;
-}
 
 export class RedisBackplane implements RealtimeBackplane {
   private readonly publisher: Redis;
@@ -366,7 +349,7 @@ export class NitroRealtimeHub implements RealtimeHub {
     server: Server,
     welcome: AgentWsWelcomePayload,
   ): Promise<Response> {
-    const effectiveWelcome = withRuntimeReconnectHint(welcome);
+    const effectiveWelcome = welcome;
     const hooks = this.createHooks(server.id, effectiveWelcome);
     return attachCrosswsHooks(
       new Response(null, {
@@ -491,7 +474,6 @@ export class NitroRealtimeHub implements RealtimeHub {
             pending: started.pending,
             peer,
             store: this.v2Store,
-            reconnectBeforeSeconds: reconnectBeforeSecondsForRuntime(),
             onPtyFrame: (frame) =>
               this.deliverV2PtyFrame(serverId, started.sessionId, frame),
             onLogFrame: (text) =>

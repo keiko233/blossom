@@ -8,32 +8,22 @@ vi.hoisted(() => {
   process.env.BETTER_AUTH_URL ??= "http://localhost:3000";
 });
 
-const maintenance = vi.hoisted(() => ({
-  token: "scheduled-maintenance-token" as string | undefined,
-  calls: [] as { path: string; method: string; authorization: string | null }[],
+const maintenanceScheduler = vi.hoisted(() => ({
+  ensureMaintenanceSchedulerStarted: vi.fn(async () => null),
 }));
 
 vi.mock("@/lib/env", () => ({
   getServerEnv: () => ({
-    MAINTENANCE_TOKEN: maintenance.token,
+    MAINTENANCE_TOKEN: "scheduled-maintenance-token",
     BETTER_AUTH_URL: "http://localhost:3000",
   }),
 }));
 
+vi.mock("@/lib/maintenance-scheduler", () => maintenanceScheduler);
+
 vi.mock("@tanstack/react-start/server-entry", () => ({
   default: {
-    fetch: async (request: Request) => {
-      const { pathname } = new URL(request.url);
-      if (pathname.startsWith("/api/maintenance/")) {
-        maintenance.calls.push({
-          path: pathname,
-          method: request.method,
-          authorization: request.headers.get("authorization"),
-        });
-        return pathname.endsWith("/managed-rollouts")
-          ? new Response(null, { status: 500 })
-          : new Response("{}");
-      }
+    fetch: async () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       return new Response(getLocale());
     },
@@ -62,41 +52,14 @@ describe("server locale handling", () => {
   });
 });
 
-describe("server scheduled handler", () => {
-  it("runs every maintenance sweep with the token and survives a failing one", async () => {
-    maintenance.calls.length = 0;
-    const pending: Promise<unknown>[] = [];
-    server.scheduled({}, {}, { waitUntil: (promise) => pending.push(promise) });
-    await Promise.all(pending);
+describe("server maintenance scheduler", () => {
+  it("starts the pg-boss scheduler on each fetch", async () => {
+    const callsBeforeFetch =
+      maintenanceScheduler.ensureMaintenanceSchedulerStarted.mock.calls.length;
 
-    expect(maintenance.calls).toEqual(
-      [
-        "/api/maintenance/server-metrics",
-        "/api/maintenance/managed-rollouts",
-        "/api/maintenance/server-traffic",
-        "/api/maintenance/certificates",
-      ].map((path) => ({
-        path,
-        method: "POST",
-        authorization: "Bearer scheduled-maintenance-token",
-      })),
-    );
-  });
-
-  it("skips the sweeps when no maintenance token is configured", async () => {
-    maintenance.calls.length = 0;
-    maintenance.token = undefined;
-    try {
-      const pending: Promise<unknown>[] = [];
-      server.scheduled(
-        {},
-        {},
-        { waitUntil: (promise) => pending.push(promise) },
-      );
-      await Promise.all(pending);
-      expect(maintenance.calls).toEqual([]);
-    } finally {
-      maintenance.token = "scheduled-maintenance-token";
-    }
+    await server.fetch(new Request("http://localhost/"));
+    expect(
+      maintenanceScheduler.ensureMaintenanceSchedulerStarted.mock.calls.length,
+    ).toBeGreaterThan(callsBeforeFetch);
   });
 });
