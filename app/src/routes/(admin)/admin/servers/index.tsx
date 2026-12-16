@@ -1,5 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { PlusIcon, ServerIcon } from "lucide-react";
+import {
+  FolderTreeIcon,
+  PlusIcon,
+  ServerIcon,
+  ShieldCheckIcon,
+  UploadIcon,
+} from "lucide-react";
 import type React from "react";
 
 import { WorkspaceViewport } from "@/components/app-shell/workspace";
@@ -19,7 +25,7 @@ export const Route = createFileRoute("/(admin)/admin/servers/")({
   component: RouteComponent,
 });
 
-/** Shown in the workspace when no server is selected. */
+/** Shown in the workspace when no host is selected. */
 function RouteComponent(): React.ReactElement {
   const { data: servers } = useServerList();
   const noServers = servers?.length === 0;
@@ -42,10 +48,24 @@ function RouteComponent(): React.ReactElement {
             </EmptyDescription>
           )}
         </EmptyHeader>
-        <Button render={<Link to="/admin/servers/new" />}>
-          <PlusIcon />
-          {m.admin_proxies_servers_add()}
-        </Button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button render={<Link to="/admin/servers/new" />}>
+            <PlusIcon />
+            {m.admin_proxies_servers_add()}
+          </Button>
+          <Button variant="outline" render={<Link to="/admin/servers/import" />}>
+            <UploadIcon />
+            Bulk CSV Import
+          </Button>
+          <Button variant="outline" render={<Link to="/admin/servers/groups" />}>
+            <FolderTreeIcon />
+            Host Groups
+          </Button>
+          <Button variant="outline" render={<Link to="/admin/servers/ssh-ca" />}>
+            <ShieldCheckIcon />
+            SSH CA & Keys
+          </Button>
+        </div>
       </Empty>
     </WorkspaceViewport>
   );
