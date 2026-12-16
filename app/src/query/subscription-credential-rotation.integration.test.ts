@@ -20,9 +20,7 @@
  * query is one HTTP request with no interactive transaction, against a local
  * proxy in front of PostgreSQL. It is NOT a test against Neon's hosted service.
  */
-import { neon, neonConfig } from "@neondatabase/serverless";
 import { eq } from "drizzle-orm";
-import { drizzle as drizzleNeon } from "drizzle-orm/neon-http";
 import { drizzle as drizzleNodePg } from "drizzle-orm/node-postgres";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -384,22 +382,6 @@ describe.skipIf(!PG_URL)("credential rotation on disposable PostgreSQL", () => {
         drizzleNodePg({
           client: new Pool({ connectionString: PG_URL, max: 40 }),
         }) as unknown as Db,
-    },
-    {
-      name: "neon-http (local Neon HTTP proxy → PostgreSQL)",
-      enabled: Boolean(NEON_URL),
-      make: () => {
-        neonConfig.fetchEndpoint = () => NEON_URL!;
-        neonConfig.useSecureWebSocket = false;
-        neonConfig.poolQueryViaFetch = true;
-        neonConfig.fetchFunction = (...args: Parameters<typeof fetch>) => {
-          neonCalls += 1;
-          return fetch(...args);
-        };
-        return drizzleNeon({
-          client: neon(NEON_CONNECTION_URL!),
-        }) as unknown as Db;
-      },
     },
   ];
 

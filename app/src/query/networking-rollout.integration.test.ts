@@ -7,8 +7,6 @@
  */
 import type { ManagedIntentRouteRule } from "@blossom/contracts/agent-config-v3";
 import { managedStageIntentSchema } from "@blossom/contracts/agent-config-v3";
-import { neon, neonConfig } from "@neondatabase/serverless";
-import { drizzle as drizzleNeon } from "drizzle-orm/neon-http";
 import { drizzle as drizzleNodePg } from "drizzle-orm/node-postgres";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -44,8 +42,6 @@ import {
 } from "@/query/networking-rollout";
 
 const PG_URL = process.env.BLOSSOM_TEST_PG_URL;
-const NEON_URL = process.env.BLOSSOM_TEST_NEON_HTTP_URL;
-const NEON_CONNECTION_URL = process.env.BLOSSOM_TEST_NEON_CONNECTION_URL;
 
 function assertDisposable(raw: string) {
   const url = new URL(raw);
@@ -168,7 +164,7 @@ describe.skipIf(!PG_URL)("networking rollout admission", () => {
   });
 
   const drivers: {
-    name: "node-postgres" | "neon-http";
+    name: "node-postgres";
     enabled: boolean;
     make: () => Database;
   }[] = [
@@ -179,18 +175,6 @@ describe.skipIf(!PG_URL)("networking rollout admission", () => {
         drizzleNodePg({
           client: new Pool({ connectionString: PG_URL, max: 10 }),
         }) as unknown as Database,
-    },
-    {
-      name: "neon-http",
-      enabled: Boolean(NEON_URL && NEON_CONNECTION_URL),
-      make: () => {
-        neonConfig.fetchEndpoint = () => NEON_URL!;
-        neonConfig.useSecureWebSocket = false;
-        neonConfig.poolQueryViaFetch = true;
-        return drizzleNeon({
-          client: neon(NEON_CONNECTION_URL!),
-        }) as unknown as Database;
-      },
     },
   ];
 

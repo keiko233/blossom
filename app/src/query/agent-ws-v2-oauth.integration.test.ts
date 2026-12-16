@@ -73,9 +73,8 @@ const ORIGIN = "http://localhost:3000";
 const RESOURCES = getOAuthResourceIdentifiers(ORIGIN);
 const OPERATOR = "oauth-operator";
 
-type Driver = "node-postgres" | "neon-http";
+type Driver = "node-postgres";
 const drivers: Driver[] = ["node-postgres"];
-if (pgUrl && neonUrl && neonEndpoint) drivers.push("neon-http");
 
 const admin = new Pool({ connectionString: pgUrl, max: 4 });
 afterAll(async () => {
@@ -106,13 +105,7 @@ async function useDriver(driver: Driver) {
       close: () => pool.end(),
     };
   }
-  const { neon, neonConfig } = await import("@neondatabase/serverless");
-  const { drizzle: neonDrizzle } = await import("drizzle-orm/neon-http");
-  neonConfig.fetchEndpoint = () => neonEndpoint!;
-  return {
-    database: neonDrizzle({ client: neon(neonUrl!) }) as Database,
-    close: async () => {},
-  };
+  throw new Error(`Unsupported driver: ${driver}`);
 }
 
 async function tokenFor(clientId: string, secret: string) {

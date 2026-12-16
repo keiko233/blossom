@@ -2,16 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { eq, sql, type SQLWrapper } from "drizzle-orm";
 
-import { db, dbCached, getDatabaseDriver, type Database } from "@/db";
+import { db, getDatabaseDriver, type Database } from "@/db";
 import { plan } from "@/db/plan-schema";
 import { appSetting } from "@/db/settings-schema";
 import { fromInput } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
 import { getAuth, getEnabledSocialProviders } from "@/lib/auth";
-import {
-  getFreshHyperdriveConnectionString,
-  getHyperdriveConnectionString,
-} from "@/lib/database-connection";
 import { getConfiguredEmailProvider, isEmailEnabled } from "@/lib/email";
 import { ensureAdmin } from "@/lib/ensure-admin";
 import { getServerEnv } from "@/lib/env";
@@ -128,22 +124,14 @@ export const getSystemPerformance = createServerFn({ method: "GET" }).handler(
     await ensureAdmin();
 
     const runtime = detectDeployRuntime();
-    const cachedConnection = getHyperdriveConnectionString();
-    const freshConnection = getFreshHyperdriveConnectionString();
-    const cachedConfigured = Boolean(
-      cachedConnection && cachedConnection !== freshConnection,
-    );
 
     const metricsEnv: Record<string, unknown> = {
       ...(typeof process === "undefined" ? {} : process.env),
     };
 
-    const [database, databaseCached] = await Promise.all([
-      measureDatabasePing(db),
-      cachedConfigured
-        ? measureDatabasePing(dbCached)
-        : Promise.resolve<DatabasePingResult>({ ok: false, latencyMs: null }),
-    ]);
+    const database = await measureDatabasePing(db);
+    const cachedConfigured = false;
+    const databaseCached: DatabasePingResult = { ok: false, latencyMs: null };
 
     const eventLoopLagMs = await measureEventLoopLag();
 
