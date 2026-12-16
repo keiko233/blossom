@@ -10,12 +10,13 @@
     blossom_principals_dir: /etc/ssh/auth_principals
 
   tasks:
-    - name: Validate active Blossom SSH CA public key is provided
+    - name: Validate active Blossom SSH CA public key and POSIX username
       ansible.builtin.assert:
         that:
           - blossom_ca_public_key is defined
           - blossom_ca_public_key | length > 20
-        fail_msg: "blossom_ca_public_key must be provided by Blossom control plane"
+          - blossom_ssh_user is match('^[a-z_][a-z0-9_-]{0,31}$')
+        fail_msg: "Invalid blossom_ca_public_key or blossom_ssh_user"
 
     - name: Ensure managed SSH operations user exists
       ansible.builtin.user:
@@ -23,6 +24,15 @@
         shell: /bin/bash
         create_home: true
         state: present
+
+    - name: Configure passwordless sudoers drop-in for managed operations user
+      ansible.builtin.copy:
+        dest: "/etc/sudoers.d/90-blossom-{{ blossom_ssh_user }}"
+        content: "{{ blossom_ssh_user }} ALL=(ALL) NOPASSWD:ALL\n"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "visudo -cf %s"
 
     - name: Install Blossom TrustedUserCAKeys file
       ansible.builtin.copy:
@@ -56,20 +66,29 @@
         group: root
         mode: "0755"
 
+    - name: Ensure sshd_config includes sshd_config.d drop-ins
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        insertbefore: BOF
+        line: "Include /etc/ssh/sshd_config.d/*.conf"
+        state: present
+
     - name: Write Blossom SSH CA sshd drop-in configuration
       ansible.builtin.copy:
         dest: /etc/ssh/sshd_config.d/90-blossom-ca.conf
         owner: root
         group: root
         mode: "0644"
+        backup: true
         content: |
           TrustedUserCAKeys {{ blossom_ca_file }}
-          AuthorizedPrincipalsFile {{ blossom_principals_dir }}/%u
           PubkeyAuthentication yes
           {% if disable_password_auth | bool %}
           PasswordAuthentication no
           KbdInteractiveAuthentication no
           {% endif %}
+          Match User {{ blossom_ssh_user }}
+            AuthorizedPrincipalsFile {{ blossom_principals_dir }}/%u
       register: sshd_dropin
 
     - name: Validate sshd configuration before reload

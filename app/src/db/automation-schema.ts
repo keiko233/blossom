@@ -12,6 +12,7 @@ import {
 
 import { user } from "./auth-schema";
 import { server } from "./proxy-schema";
+import type { JsonValue } from "@/orpc/proxy/schema";
 
 export const AUTOMATION_PLAYBOOK_SOURCES = ["builtin", "custom"] as const;
 export type AutomationPlaybookSource =
@@ -55,7 +56,7 @@ export const automationPlaybook = pgTable(
     yamlContent: text("yaml_content"),
     /** JSON Schema / UI form descriptor for extra_vars. */
     varsSchemaJson: jsonb("vars_schema_json")
-      .$type<Record<string, unknown>>()
+      .$type<Record<string, JsonValue>>()
       .notNull()
       .default({}),
     requiresStepUp: boolean("requires_step_up").notNull().default(true),
@@ -89,7 +90,7 @@ export const automationJob = pgTable(
       .notNull()
       .default([]),
     extraVarsJson: jsonb("extra_vars_json")
-      .$type<Record<string, unknown>>()
+      .$type<Record<string, JsonValue>>()
       .notNull()
       .default({}),
     checkMode: boolean("check_mode").notNull().default(false),
@@ -155,7 +156,7 @@ export const automationJobEvent = pgTable(
     eventType: text("event_type").notNull(),
     taskName: text("task_name"),
     stdout: text("stdout").notNull().default(""),
-    payloadJson: jsonb("payload_json").$type<Record<string, unknown>>(),
+    payloadJson: jsonb("payload_json").$type<Record<string, JsonValue>>(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
@@ -180,7 +181,7 @@ export const automationSchedule = pgTable(
       .notNull()
       .default([]),
     extraVarsJson: jsonb("extra_vars_json")
-      .$type<Record<string, unknown>>()
+      .$type<Record<string, JsonValue>>()
       .notNull()
       .default({}),
     enabled: boolean("enabled").notNull().default(true),

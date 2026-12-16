@@ -1,13 +1,13 @@
-import { sshPrincipalForServer } from "@blossom/contracts/ssh";
+import {
+  SSH_USER_CERT_MAX_TTL_SECONDS,
+  sshPrincipalForServer,
+} from "@blossom/contracts/ssh";
 import { createFileRoute } from "@tanstack/react-router";
 import { eq } from "drizzle-orm";
 import { timingSafeEqual } from "node:crypto";
 
 import { db } from "@/db";
-import {
-  automationJob,
-  automationPlaybook,
-} from "@/db/automation-schema";
+import { automationJob, automationPlaybook } from "@/db/automation-schema";
 import { resolveAutomationTargetHosts } from "@/lib/automation-queue";
 import { getServerEnv } from "@/lib/env";
 import { loadActiveSshCaKey } from "@/lib/ssh-ca";
@@ -21,9 +21,17 @@ const NO_STORE_HEADERS: HeadersInit = {
   "cache-control": "no-store",
 };
 
-const WORKER_CERT_TTL_SECONDS = 15 * 60;
+/** Strictly within `SSH_USER_CERT_MAX_TTL_SECONDS` (300s) including 10s skew. */
+const WORKER_CERT_BACKDATE_SECONDS = 10;
+const WORKER_CERT_FORWARD_SECONDS =
+  SSH_USER_CERT_MAX_TTL_SECONDS - WORKER_CERT_BACKDATE_SECONDS;
 
-function verifyWorkerBearer(request: Request, expected: string | undefined): Response | null {
+const SAFE_KNOWN_HOSTS_FIELD_RE = /^[^\r\n\t ]+$/;
+
+function verifyWorkerBearer(
+  request: Request,
+  expected: string | undefined,
+): Response | null {
   if (!expected) {
     return Response.json(
       { error: "automation_worker_disabled" },
@@ -45,12 +53,12 @@ function verifyWorkerBearer(request: Request, expected: string | undefined): Res
 }
 
 /**
- * Internal worker-only endpoint that mints an ephemeral 15-minute OpenSSH user
- * certificate scoped strictly to the target hosts of an active automation job.
+ * Internal worker-only endpoint that mints per-host ephemeral OpenSSH user
+ * certificates (TTL <= 300s, single principal per host) scoped strictly to the
+ * target hosts of an active automation job.
  *
  * Security boundary: `ansible-worker` NEVER receives `SSH_CREDENTIAL_MASTER_KEY`
- * or the CA private key. It only receives a short-lived ephemeral keypair +
- * signed user certificate + pinned `known_hosts` for this job.
+ * or the CA private key.
  */
 export const Route = createFileRoute(
   "/api/internal/automation/jobs/$jobId/credentials",
@@ -62,100 +70,91 @@ export const Route = createFileRoute(
         const denied = verifyWorkerBearer(request, env.AUTOMATION_WORKER_TOKEN);
         if (denied) return denied;
 
-        const [job] = await db
-          .select()
-          .from(automationJob)
-          .where(eq(automationJob.id, params.jobId))
-          .limit(1);
-        if (!job) {
-          return Response.json(
-            { error: "job_not_found" },
-            { status: 404, headers: NO_STORE_HEADERS },
-          );
-        }
-        if (job.status !== "queued" && job.status !== "running") {
-          return Response.json(
-            { error: "job_not_active", status: job.status },
-            { status: 409, headers: NO_STORE_HEADERS },
-          );
-        }
-
-        const targets = await resolveAutomationTargetHosts(
-          [],
-          job.targetServerIds,
-        );
-        if (targets.length === 0) {
-          return Response.json(
-            { error: "no_ssh_targets" },
-            { status: 400, headers: NO_STORE_HEADERS },
-          );
-        }
-
-        const caRow = await loadActiveSshCaKey(db);
-        const caPrivateKeyPem = decryptSshSecret(
-          caRow.privateKeyCiphertext,
-          { kind: "ssh_ca_key", id: caRow.id, version: caRow.keyVersion },
-          sshCredentialMasterKey(),
-        );
-
-        const ephemeralKey = generateSshEd25519KeyPair();
-        const nowSeconds = Math.floor(Date.now() / 1000);
-        const validBefore = nowSeconds + WORKER_CERT_TTL_SECONDS;
-        const principals = Array.from(
-          new Set(targets.map((t) => sshPrincipalForServer(t.serverId))),
-        );
-
-        const signed = signSshUserCertificate({
-          caPrivateKeyPem,
-          caPublicKey: caRow.publicKey,
-          publicKey: ephemeralKey.publicKey,
-          principals,
-          keyId: `blossom-automation:${job.id}`,
-          validAfter: nowSeconds - 30,
-          validBefore,
-          criticalOptions: {},
-          extensions: {},
-        });
-
-        let customYaml: string | null = null;
-        if (job.playbookId) {
-          const [pb] = await db
-            .select({ yamlContent: automationPlaybook.yamlContent })
-            .from(automationPlaybook)
-            .where(eq(automationPlaybook.id, job.playbookId))
+        try {
+          const [job] = await db
+            .select()
+            .from(automationJob)
+            .where(eq(automationJob.id, params.jobId))
             .limit(1);
-          customYaml = pb?.yamlContent ?? null;
-        }
-
-        const knownHostsLines: string[] = [];
-        for (const host of targets) {
-          const hostPattern =
-            host.sshPort === 22
-              ? host.sshHost
-              : `[${host.sshHost}]:${host.sshPort}`;
-          for (const pin of host.pinnedHostKeys) {
-            knownHostsLines.push(
-              `${hostPattern} ${pin.algorithm} ${pin.publicKey}`,
+          if (!job) {
+            return Response.json(
+              { error: "job_not_found" },
+              { status: 404, headers: NO_STORE_HEADERS },
             );
           }
-        }
+          if (job.status !== "queued" && job.status !== "running") {
+            return Response.json(
+              { error: "job_not_active", status: job.status },
+              { status: 409, headers: NO_STORE_HEADERS },
+            );
+          }
 
-        return Response.json(
-          {
-            jobId: job.id,
-            playbookSlug: job.playbookSlug,
-            checkMode: job.checkMode,
-            extraVars: job.extraVarsJson,
-            customYaml,
-            expiresAt: new Date(validBefore * 1000).toISOString(),
-            ssh: {
-              privateKeyPem: ephemeralKey.privateKeyPem,
-              publicKey: ephemeralKey.publicKey,
-              certificate: signed.certificate,
+          const targets = await resolveAutomationTargetHosts(
+            [],
+            job.targetServerIds,
+          );
+          if (targets.length === 0) {
+            return Response.json(
+              { error: "no_ssh_targets" },
+              { status: 400, headers: NO_STORE_HEADERS },
+            );
+          }
+
+          const caRow = await loadActiveSshCaKey(db);
+          const caPrivateKeyPem = decryptSshSecret(
+            caRow.privateKeyCiphertext,
+            { kind: "ssh_ca_key", id: caRow.id, version: caRow.keyVersion },
+            sshCredentialMasterKey(),
+          );
+
+          const nowSeconds = Math.floor(Date.now() / 1000);
+          const validAfter = nowSeconds - WORKER_CERT_BACKDATE_SECONDS;
+          const validBefore = nowSeconds + WORKER_CERT_FORWARD_SECONDS;
+
+          let customYaml: string | null = null;
+          if (job.playbookId) {
+            const [pb] = await db
+              .select({ yamlContent: automationPlaybook.yamlContent })
+              .from(automationPlaybook)
+              .where(eq(automationPlaybook.id, job.playbookId))
+              .limit(1);
+            customYaml = pb?.yamlContent ?? null;
+          }
+
+          const knownHostsLines: string[] = [];
+          const hostsPayload = targets.map((t) => {
+            // Mint one least-privilege ephemeral keypair + single-principal cert per host.
+            const ephemeralKey = generateSshEd25519KeyPair();
+            const signed = signSshUserCertificate({
+              caPrivateKeyPem,
               caPublicKey: caRow.publicKey,
-              knownHosts: knownHostsLines.join("\n"),
-            },
-            hosts: targets.map((t) => ({
+              publicKey: ephemeralKey.publicKey,
+              principals: [sshPrincipalForServer(t.serverId)],
+              keyId: `blossom-automation:${job.id}:${t.serverId}`,
+              validAfter,
+              validBefore,
+              criticalOptions: {},
+              extensions: {},
+            });
+
+            if (SAFE_KNOWN_HOSTS_FIELD_RE.test(t.sshHost)) {
+              const hostPattern =
+                t.sshPort === 22
+                  ? t.sshHost
+                  : `[${t.sshHost}]:${t.sshPort}`;
+              for (const pin of t.pinnedHostKeys) {
+                if (
+                  SAFE_KNOWN_HOSTS_FIELD_RE.test(pin.algorithm) &&
+                  SAFE_KNOWN_HOSTS_FIELD_RE.test(pin.publicKey)
+                ) {
+                  knownHostsLines.push(
+                    `${hostPattern} ${pin.algorithm} ${pin.publicKey}`,
+                  );
+                }
+              }
+            }
+
+            return {
               serverId: t.serverId,
               name: t.name,
               sshHost: t.sshHost,
@@ -163,10 +162,39 @@ export const Route = createFileRoute(
               sshUsername: t.sshUsername,
               proxyEnabled: t.proxyEnabled,
               groupSlugs: t.groupSlugs,
-            })),
-          },
-          { status: 200, headers: NO_STORE_HEADERS },
-        );
+              sshPrivateKeyPem: ephemeralKey.privateKeyPem,
+              sshCertificate: signed.certificate,
+            };
+          });
+
+          return Response.json(
+            {
+              jobId: job.id,
+              playbookSlug: job.playbookSlug,
+              checkMode: job.checkMode,
+              extraVars: job.extraVarsJson,
+              customYaml,
+              expiresAt: new Date(validBefore * 1000).toISOString(),
+              ssh: {
+                caPublicKey: caRow.publicKey,
+                knownHosts: knownHostsLines.join("\n"),
+              },
+              hosts: hostsPayload,
+            },
+            { status: 200, headers: NO_STORE_HEADERS },
+          );
+        } catch (error) {
+          return Response.json(
+            {
+              error: "credential_mint_failed",
+              message:
+                error instanceof Error
+                  ? error.message
+                  : "Failed to mint automation credentials",
+            },
+            { status: 503, headers: NO_STORE_HEADERS },
+          );
+        }
       },
     },
   },

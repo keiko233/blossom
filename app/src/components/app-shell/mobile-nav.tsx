@@ -17,6 +17,7 @@ const mobileNavGridVariants = cva("grid gap-1", {
       3: "grid-cols-3",
       4: "grid-cols-4",
       5: "grid-cols-5",
+      6: "grid-cols-6",
     },
   },
 });
@@ -46,7 +47,7 @@ export interface MobileNavProps extends Omit<
   "aria-label"
 > {
   label: string;
-  columns?: 2 | 3 | 4 | 5;
+  columns?: 2 | 3 | 4 | 5 | 6;
 }
 
 /**

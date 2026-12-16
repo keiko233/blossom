@@ -1,5 +1,4 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { CalendarClockIcon, PlayIcon } from "lucide-react";
 import type React from "react";
 
 import { AdminWorkspaceFrame } from "../../_modules/admin-workspace-frame";
@@ -14,16 +13,13 @@ function AutomationWorkspaceRoute(): React.ReactElement {
       title="Automation"
       sections={[
         {
-          id: "playbooks-and-jobs",
           label: "Playbooks & Jobs",
           href: "/admin/automation",
-          icon: PlayIcon,
+          prefix: "/admin/automation/jobs",
         },
         {
-          id: "schedules",
           label: "Schedules",
           href: "/admin/automation/schedules",
-          icon: CalendarClockIcon,
         },
       ]}
     >

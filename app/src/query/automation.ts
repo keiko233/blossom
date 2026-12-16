@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
@@ -14,11 +14,13 @@ import {
 import { fromInput, fromResult } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
 import {
+  assertSafeCustomPlaybookYaml,
   assertSafeExtraVars,
   BUILTIN_PLAYBOOKS,
   getBuiltinPlaybook,
 } from "@/lib/automation-builtin-playbooks";
 import {
+  AUTOMATION_EVENTS_CHANNEL,
   enqueueAutomationJob,
   resolveAutomationTargetHosts,
 } from "@/lib/automation-queue";
@@ -36,7 +38,13 @@ export const AUTOMATION_SCHEDULES_QUERY_KEY = [
 ] as const;
 
 const PLAYBOOK_SLUG_REGEX = /^[a-z0-9][a-z0-9-]{1,62}$/;
-const CRON_REGEX = /^[\d*/,-]+(\s+[\d*/,-]+){4}$/;
+const CRON_FIELD_REGEX = /^(\*|[0-5]?\d)(\/\d+)?(-[0-5]?\d)?(,(\*|[0-5]?\d)(\/\d+)?(-[0-5]?\d)?)*$/;
+
+function isValidFiveFieldCron(expr: string): boolean {
+  const parts = expr.trim().split(/\s+/);
+  if (parts.length !== 5) return false;
+  return parts.every((p) => CRON_FIELD_REGEX.test(p));
+}
 
 const savePlaybookSchema = z
   .object({
@@ -45,7 +53,7 @@ const savePlaybookSchema = z
     name: z.string().trim().min(1).max(120),
     description: z.string().trim().max(500).default(""),
     yamlContent: z.string().min(1).max(64 * 1024),
-    varsSchemaJson: z.record(z.string(), z.unknown()).default({}),
+    varsSchemaJson: z.record(z.string(), z.json()).default({}),
     requiresStepUp: z.boolean().default(true),
   })
   .strict();
@@ -57,7 +65,7 @@ const createJobSchema = z
     playbookSlug: z.string().trim().regex(PLAYBOOK_SLUG_REGEX),
     targetGroupIds: z.array(z.string().min(1).max(64)).max(50).default([]),
     targetServerIds: z.array(z.string().min(1).max(64)).max(200).default([]),
-    extraVarsJson: z.record(z.string(), z.unknown()).default({}),
+    extraVarsJson: z.record(z.string(), z.json()).default({}),
     checkMode: z.boolean().default(false),
   })
   .strict()
@@ -73,10 +81,10 @@ const createScheduleSchema = z
     cronExpression: z
       .string()
       .trim()
-      .regex(CRON_REGEX, "Must be a valid 5-field cron expression"),
+      .refine(isValidFiveFieldCron, "Must be a valid 5-field cron expression"),
     targetGroupIds: z.array(z.string().min(1).max(64)).max(50).default([]),
     targetServerIds: z.array(z.string().min(1).max(64)).max(200).default([]),
-    extraVarsJson: z.record(z.string(), z.unknown()).default({}),
+    extraVarsJson: z.record(z.string(), z.json()).default({}),
     enabled: z.boolean().default(true),
   })
   .strict()
@@ -116,11 +124,13 @@ export const saveAutomationPlaybook = createServerFn({ method: "POST" })
   .validator(savePlaybookSchema)
   .handler(async ({ data }) => {
     await ensureAdmin();
+    await ensureSshStepUp();
     if (getBuiltinPlaybook(data.slug)) {
       throw new Error(
         `Slug "${data.slug}" is reserved by a built-in Blossom playbook`,
       );
     }
+    assertSafeCustomPlaybookYaml(data.yamlContent);
 
     if (data.id) {
       const [updated] = await db
@@ -254,6 +264,41 @@ async function resolvePlaybookRef(slug: string): Promise<{
   return { playbookId: custom.id, playbookFile: null };
 }
 
+async function dispatchQueuedJob(
+  jobId: string,
+  playbookSlug: string,
+  playbookFile: string | null,
+  checkMode: boolean,
+): Promise<string | null> {
+  try {
+    const pgBossJobId = await enqueueAutomationJob({
+      jobId,
+      playbookSlug,
+      playbookFile,
+      checkMode,
+    });
+    if (pgBossJobId) {
+      await db
+        .update(automationJob)
+        .set({ pgBossJobId })
+        .where(eq(automationJob.id, jobId));
+    }
+    return pgBossJobId;
+  } catch (error) {
+    await db
+      .update(automationJob)
+      .set({
+        status: "failed",
+        finishedAt: new Date(),
+        summaryMessage: `Failed to enqueue job: ${
+          error instanceof Error ? error.message : "unknown error"
+        }`,
+      })
+      .where(eq(automationJob.id, jobId));
+    throw error;
+  }
+}
+
 export const createAutomationJob = createServerFn({ method: "POST" })
   .middleware([
     adminAudit("automation.job_create", {
@@ -263,6 +308,7 @@ export const createAutomationJob = createServerFn({ method: "POST" })
   ])
   .validator(createJobSchema)
   .handler(async ({ data }) => {
+    await ensureAdmin();
     const session = await ensureSshStepUp();
     assertSafeExtraVars(data.extraVarsJson);
 
@@ -308,18 +354,12 @@ export const createAutomationJob = createServerFn({ method: "POST" })
       return [row!];
     });
 
-    const pgBossJobId = await enqueueAutomationJob({
+    const pgBossJobId = await dispatchQueuedJob(
       jobId,
-      playbookSlug: data.playbookSlug,
+      data.playbookSlug,
       playbookFile,
-      checkMode: data.checkMode,
-    });
-    if (pgBossJobId) {
-      await db
-        .update(automationJob)
-        .set({ pgBossJobId })
-        .where(eq(automationJob.id, jobId));
-    }
+      data.checkMode,
+    );
 
     return { ...created!, pgBossJobId, targetCount: targets.length };
   });
@@ -337,6 +377,7 @@ export const retryFailedAutomationHosts = createServerFn({ method: "POST" })
   ])
   .validator(idInputSchema)
   .handler(async ({ data }) => {
+    await ensureAdmin();
     const session = await ensureSshStepUp();
     const [original] = await db
       .select()
@@ -394,18 +435,12 @@ export const retryFailedAutomationHosts = createServerFn({ method: "POST" })
       return [row!];
     });
 
-    const pgBossJobId = await enqueueAutomationJob({
-      jobId: newJobId,
-      playbookSlug: original.playbookSlug,
+    const pgBossJobId = await dispatchQueuedJob(
+      newJobId,
+      original.playbookSlug,
       playbookFile,
-      checkMode: original.checkMode,
-    });
-    if (pgBossJobId) {
-      await db
-        .update(automationJob)
-        .set({ pgBossJobId })
-        .where(eq(automationJob.id, newJobId));
-    }
+      original.checkMode,
+    );
 
     return { ...created!, pgBossJobId, targetCount: targets.length };
   });
@@ -427,9 +462,27 @@ export const cancelAutomationJob = createServerFn({ method: "POST" })
         finishedAt: new Date(),
         summaryMessage: "Cancelled by administrator",
       })
-      .where(eq(automationJob.id, data.id))
+      .where(
+        and(
+          eq(automationJob.id, data.id),
+          inArray(automationJob.status, ["queued", "running"]),
+        ),
+      )
       .returning();
-    if (!updated) throw new Error("Automation job not found");
+    if (!updated) {
+      throw new Error("Automation job is not active or does not exist");
+    }
+
+    // Wake active SSE listeners immediately.
+    const notifyPayload = JSON.stringify({
+      jobId: updated.id,
+      kind: "done",
+      status: "cancelled",
+    });
+    await db.execute(
+      sql`SELECT pg_notify(${AUTOMATION_EVENTS_CHANNEL}, ${notifyPayload})`,
+    );
+
     return updated;
   });
 
@@ -453,6 +506,7 @@ export const createAutomationSchedule = createServerFn({ method: "POST" })
   .validator(createScheduleSchema)
   .handler(async ({ data }) => {
     const session = await ensureAdmin();
+    await ensureSshStepUp();
     assertSafeExtraVars(data.extraVarsJson);
     await resolvePlaybookRef(data.playbookSlug);
 
@@ -483,6 +537,7 @@ export const toggleAutomationSchedule = createServerFn({ method: "POST" })
   .validator(toggleScheduleSchema)
   .handler(async ({ data }) => {
     await ensureAdmin();
+    await ensureSshStepUp();
     const [updated] = await db
       .update(automationSchedule)
       .set({ enabled: data.enabled })

@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { and, asc, eq, gt } from "drizzle-orm";
-import { Client } from "pg";
+import pg from "pg";
 
 import { db } from "@/db";
 import { automationJob, automationJobEvent } from "@/db/automation-schema";
 import { AUTOMATION_EVENTS_CHANNEL } from "@/lib/automation-queue";
 import { getAdminSession } from "@/lib/ensure-admin";
 import { getServerEnv } from "@/lib/env";
+
+const { Client } = pg;
 
 const NO_STORE_HEADERS = {
   "cache-control": "private, no-cache, no-store, no-transform",
@@ -28,12 +30,12 @@ export const Route = createFileRoute("/api/automation/jobs/$jobId/events")({
           return new Response(null, { status: 403, headers: NO_STORE_HEADERS });
         }
 
-        const [job] = await db
+        const [initialJob] = await db
           .select({ id: automationJob.id, status: automationJob.status })
           .from(automationJob)
           .where(eq(automationJob.id, params.jobId))
           .limit(1);
-        if (!job) {
+        if (!initialJob) {
           return new Response(null, { status: 404, headers: NO_STORE_HEADERS });
         }
 
@@ -49,39 +51,50 @@ export const Route = createFileRoute("/api/automation/jobs/$jobId/events")({
             : 0;
 
         const encoder = new TextEncoder();
+        let closed = false;
+        let heartbeat: ReturnType<typeof setInterval> | undefined;
+        let pgClient: InstanceType<typeof Client> | null = null;
+
+        const cleanup = async (
+          controller?: ReadableStreamDefaultController<Uint8Array>,
+        ) => {
+          if (closed) return;
+          closed = true;
+          if (heartbeat) {
+            clearInterval(heartbeat);
+            heartbeat = undefined;
+          }
+          if (pgClient) {
+            const client = pgClient;
+            pgClient = null;
+            try {
+              await client.query(`UNLISTEN ${AUTOMATION_EVENTS_CHANNEL}`);
+            } catch {
+              // ignore
+            }
+            try {
+              await client.end();
+            } catch {
+              // ignore
+            }
+          }
+          if (controller) {
+            try {
+              controller.close();
+            } catch {
+              // already closed
+            }
+          }
+        };
+
         const stream = new ReadableStream<Uint8Array>({
           async start(controller) {
-            let closed = false;
-            let heartbeat: ReturnType<typeof setInterval> | undefined;
-            let pgClient: Client | null = null;
-
-            const cleanup = async () => {
-              if (closed) return;
-              closed = true;
-              if (heartbeat) clearInterval(heartbeat);
-              if (pgClient) {
-                const client = pgClient;
-                pgClient = null;
-                try {
-                  await client.query(`UNLISTEN ${AUTOMATION_EVENTS_CHANNEL}`);
-                } catch {
-                  // ignore
-                }
-                try {
-                  await client.end();
-                } catch {
-                  // ignore
-                }
-              }
-              try {
-                controller.close();
-              } catch {
-                // already closed
-              }
-            };
-
+            if (request.signal.aborted) {
+              await cleanup(controller);
+              return;
+            }
             request.signal.addEventListener("abort", () => {
-              void cleanup();
+              void cleanup(controller);
             });
 
             const send = (chunk: string) => {
@@ -89,57 +102,56 @@ export const Route = createFileRoute("/api/automation/jobs/$jobId/events")({
               try {
                 controller.enqueue(encoder.encode(chunk));
               } catch {
-                void cleanup();
+                void cleanup(controller);
               }
             };
 
-            // 1. Replay missed events since afterSeq.
-            const backlog = await db
-              .select()
-              .from(automationJobEvent)
-              .where(
-                and(
-                  eq(automationJobEvent.jobId, params.jobId),
-                  gt(automationJobEvent.seq, afterSeq),
-                ),
-              )
-              .orderBy(asc(automationJobEvent.seq))
-              .limit(1000);
+            let lastSentSeq = afterSeq;
+            let replaying = true;
+            const buffered: Array<{
+              kind?: string;
+              seq?: number;
+              status?: string;
+              [key: string]: unknown;
+            }> = [];
 
-            for (const row of backlog) {
-              send(
-                formatSseFrame(
-                  "job_event",
-                  {
-                    seq: row.seq,
-                    serverId: row.serverId,
-                    eventType: row.eventType,
-                    taskName: row.taskName,
-                    stdout: row.stdout,
-                    createdAt: row.createdAt,
-                  },
-                  row.seq,
-                ),
-              );
-            }
+            const dispatchNotification = (parsed: {
+              kind?: string;
+              seq?: number;
+              status?: string;
+              [key: string]: unknown;
+            }) => {
+              if (parsed.kind === "done") {
+                send(formatSseFrame("job_done", parsed));
+                void cleanup(controller);
+                return;
+              }
+              if (
+                typeof parsed.seq === "number" &&
+                parsed.seq <= lastSentSeq
+              ) {
+                return;
+              }
+              if (typeof parsed.seq === "number") {
+                lastSentSeq = parsed.seq;
+              }
+              send(formatSseFrame("job_event", parsed, parsed.seq));
+            };
 
-            if (
-              job.status === "succeeded" ||
-              job.status === "failed" ||
-              job.status === "cancelled"
-            ) {
-              send(formatSseFrame("job_done", { status: job.status }));
-              await cleanup();
-              return;
-            }
-
-            // 2. Subscribe to PostgreSQL LISTEN for live worker events.
+            // 1. Subscribe to PostgreSQL LISTEN BEFORE querying backlog so no
+            // events or terminal `done` notifications are missed in the gap.
             try {
-              pgClient = new Client({
+              const client = new Client({
                 connectionString: getServerEnv().DATABASE_URL,
               });
-              await pgClient.connect();
-              pgClient.on("notification", (msg) => {
+              pgClient = client;
+              await client.connect();
+              if (closed || request.signal.aborted) {
+                await cleanup(controller);
+                return;
+              }
+
+              client.on("notification", (msg) => {
                 if (
                   msg.channel !== AUTOMATION_EVENTS_CHANNEL ||
                   !msg.payload
@@ -154,32 +166,102 @@ export const Route = createFileRoute("/api/automation/jobs/$jobId/events")({
                     status?: string;
                   };
                   if (parsed.jobId !== params.jobId) return;
-                  if (parsed.kind === "done") {
-                    send(formatSseFrame("job_done", parsed));
-                    void cleanup();
+                  if (replaying) {
+                    buffered.push(parsed);
                   } else {
-                    send(formatSseFrame("job_event", parsed, parsed.seq));
+                    dispatchNotification(parsed);
                   }
                 } catch {
-                  // ignore malformed notifications
+                  // ignore malformed payloads
                 }
               });
-              pgClient.on("error", () => {
-                void cleanup();
+              client.on("error", () => {
+                void cleanup(controller);
               });
-              await pgClient.query(`LISTEN ${AUTOMATION_EVENTS_CHANNEL}`);
 
-              heartbeat = setInterval(() => {
-                send(": keepalive\n\n");
-              }, 15_000);
+              await client.query(`LISTEN ${AUTOMATION_EVENTS_CHANNEL}`);
+              if (closed || request.signal.aborted) {
+                await cleanup(controller);
+                return;
+              }
+
+              // 2. Replay backlog and re-read authoritative job status.
+              const [backlog, currentRows] = await Promise.all([
+                db
+                  .select()
+                  .from(automationJobEvent)
+                  .where(
+                    and(
+                      eq(automationJobEvent.jobId, params.jobId),
+                      gt(automationJobEvent.seq, afterSeq),
+                    ),
+                  )
+                  .orderBy(asc(automationJobEvent.seq))
+                  .limit(1000),
+                db
+                  .select({ status: automationJob.status })
+                  .from(automationJob)
+                  .where(eq(automationJob.id, params.jobId))
+                  .limit(1),
+              ]);
+              if (closed || request.signal.aborted) {
+                await cleanup(controller);
+                return;
+              }
+
+              for (const row of backlog) {
+                if (row.seq > lastSentSeq) lastSentSeq = row.seq;
+                send(
+                  formatSseFrame(
+                    "job_event",
+                    {
+                      seq: row.seq,
+                      serverId: row.serverId,
+                      eventType: row.eventType,
+                      taskName: row.taskName,
+                      stdout: row.stdout,
+                      createdAt: row.createdAt,
+                    },
+                    row.seq,
+                  ),
+                );
+              }
+
+              const currentStatus = currentRows[0]?.status ?? initialJob.status;
+              if (
+                currentStatus === "succeeded" ||
+                currentStatus === "failed" ||
+                currentStatus === "cancelled"
+              ) {
+                send(formatSseFrame("job_done", { status: currentStatus }));
+                await cleanup(controller);
+                return;
+              }
+
+              // 3. Drain buffered live notifications received during replay.
+              replaying = false;
+              for (const item of buffered) {
+                if (closed) return;
+                dispatchNotification(item);
+              }
+              buffered.length = 0;
+
+              if (!closed) {
+                heartbeat = setInterval(() => {
+                  send(": keepalive\n\n");
+                }, 15_000);
+              }
             } catch {
               send(
                 formatSseFrame("job_error", {
                   error: "Failed to subscribe to live job events",
                 }),
               );
-              await cleanup();
+              await cleanup(controller);
             }
+          },
+          cancel() {
+            void cleanup();
           },
         });
 

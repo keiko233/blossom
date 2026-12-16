@@ -1,3 +1,5 @@
+import type { JsonValue } from "@/orpc/proxy/schema";
+
 export interface BuiltinPlaybookVarSpec {
   name: string;
   label: string;
@@ -124,6 +126,7 @@ export function getBuiltinPlaybook(
 
 const SECRET_KEY_RE =
   /(password|passwd|secret|private_?key|token|passphrase|ssh_pass|become_pass|winrm_pass|api_?key|access_?key|credential|bearer|jwt|vault)/i;
+const RESERVED_CONTROL_VAR_RE = /^(ansible_|blossom_)/i;
 const PEM_KEY_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
 const MAX_EXTRA_VARS_BYTES = 16 * 1024;
 const MAX_EXTRA_VARS_DEPTH = 6;
@@ -131,9 +134,12 @@ const MAX_EXTRA_VARS_NODES = 200;
 
 /**
  * Validates that `extraVars` passed to an automation job or schedule do not
- * contain secret-like keys, PEM private keys, or oversized payloads.
+ * contain secret-like keys, Ansible/Blossom control overrides (`ansible_*`,
+ * `blossom_*`), PEM private keys, or oversized payloads.
  */
-export function assertSafeExtraVars(vars: Record<string, unknown>): void {
+export function assertSafeExtraVars(
+  vars: Record<string, JsonValue> | Record<string, unknown>,
+): void {
   const raw = JSON.stringify(vars);
   if (raw.length > MAX_EXTRA_VARS_BYTES) {
     throw new Error(
@@ -172,6 +178,11 @@ export function assertSafeExtraVars(vars: Record<string, unknown>): void {
             `Secret-like key "${k}" is forbidden in extraVars; credentials are minted ephemerally by the control plane`,
           );
         }
+        if (RESERVED_CONTROL_VAR_RE.test(k)) {
+          throw new Error(
+            `Control variable "${k}" cannot be overridden via extraVars`,
+          );
+        }
         walk(v, depth + 1);
       }
     }
@@ -179,14 +190,57 @@ export function assertSafeExtraVars(vars: Record<string, unknown>): void {
   walk(vars, 0);
 }
 
+const UNSAFE_CUSTOM_PLAYBOOK_PATTERNS: ReadonlyArray<{
+  pattern: RegExp;
+  reason: string;
+}> = [
+  {
+    pattern: /\bconnection\s*:\s*['"]?local['"]?/i,
+    reason: "Custom playbooks may not use connection: local",
+  },
+  {
+    pattern: /\bdelegate_to\s*:\s*['"]?(localhost|127\.0\.0\.1|::1)['"]?/i,
+    reason: "Custom playbooks may not delegate tasks to localhost",
+  },
+  {
+    pattern: /\blocal_action\s*:/i,
+    reason: "Custom playbooks may not use local_action",
+  },
+  {
+    pattern: /\b(lookup|query)\s*\(\s*['"](env|pipe|file|lines|csvfile|password|ini)['"]/i,
+    reason: "Custom playbooks may not use controller-side lookup plugins",
+  },
+  {
+    pattern: PEM_KEY_RE,
+    reason: "Custom playbooks may not embed private key material",
+  },
+];
+
 /**
- * Redacts accidental private keys or bearer tokens from streamed Ansible stdout.
+ * Static safety gate for admin-authored custom playbooks to prevent execution
+ * on the isolated worker controller itself.
+ */
+export function assertSafeCustomPlaybookYaml(yamlContent: string): void {
+  for (const { pattern, reason } of UNSAFE_CUSTOM_PLAYBOOK_PATTERNS) {
+    if (pattern.test(yamlContent)) {
+      throw new Error(reason);
+    }
+  }
+}
+
+/**
+ * Redacts accidental private keys, SSH certs, or bearer tokens from streamed Ansible stdout.
  */
 export function scrubAutomationOutput(text: string): string {
   return text
     .replace(
       /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g,
       "[REDACTED PRIVATE KEY]",
+    )
+    .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*/g, "[REDACTED PRIVATE KEY]")
+    .replace(
+      /ssh-ed25519-cert-v01@openssh\.com\s+[A-Za-z0-9+/=]+/g,
+      "ssh-ed25519-cert-v01@openssh.com [REDACTED]",
     )
     .replace(/(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, "$1[REDACTED]");
 }

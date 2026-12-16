@@ -8,18 +8,35 @@
     ssh_port: 22
 
   tasks:
-    - name: Apply sysctl network and BBR baseline tuning
+    - name: Apply baseline sysctl network security settings
       ansible.posix.sysctl:
         name: "{{ item.name }}"
         value: "{{ item.value }}"
         sysctl_file: /etc/sysctl.d/99-blossom-baseline.conf
         reload: true
       loop:
+        - { name: "net.ipv4.tcp_syncookies", value: "1" }
+        # Loose reverse path filtering (2) avoids breaking asymmetric multi-homed proxy routing.
+        - { name: "net.ipv4.conf.all.rp_filter", value: "2" }
+
+    - name: Apply TCP BBR congestion control tuning
+      ansible.posix.sysctl:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/99-blossom-bbr.conf
+        reload: true
+      loop:
         - { name: "net.core.default_qdisc", value: "fq" }
         - { name: "net.ipv4.tcp_congestion_control", value: "bbr" }
-        - { name: "net.ipv4.tcp_syncookies", value: "1" }
-        - { name: "net.ipv4.conf.all.rp_filter", value: "1" }
       when: enable_bbr | bool
+
+    - name: Ensure sshd_config.d directory exists
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
 
     - name: Apply hardened sshd drop-in defaults
       ansible.builtin.copy:

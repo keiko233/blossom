@@ -1,5 +1,5 @@
 import { and, inArray, lt } from "drizzle-orm";
-import { PgBoss } from "pg-boss";
+import PgBoss from "pg-boss";
 
 import { db } from "@/db";
 import { automationJob, automationJobEvent } from "@/db/automation-schema";
@@ -115,6 +115,16 @@ export async function resolveAutomationTargetHosts(
     if (!profile || !profile.sshEnabled) {
       continue;
     }
+    const validPins = (profile.pinnedHostKeys ?? [])
+      .filter(
+        (k): k is typeof k & { publicKey: string } =>
+          typeof k.publicKey === "string" && k.publicKey.trim().length > 0,
+      )
+      .map((k) => ({
+        algorithm: k.algorithm,
+        publicKey: k.publicKey.trim(),
+      }));
+
     hosts.push({
       serverId: s.id,
       name: s.name,
@@ -124,10 +134,7 @@ export async function resolveAutomationTargetHosts(
       sshUsername: profile.username,
       proxyEnabled: s.proxyEnabled,
       groupSlugs: slugsByServer.get(s.id) ?? [],
-      pinnedHostKeys: (profile.pinnedHostKeys ?? []).map((k) => ({
-        algorithm: k.algorithm,
-        publicKey: k.publicKey,
-      })),
+      pinnedHostKeys: validPins,
     });
   }
   return hosts;

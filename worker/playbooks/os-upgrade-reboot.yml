@@ -28,10 +28,20 @@
       register: debian_reboot_flag
       when: ansible_os_family == "Debian"
 
+    - name: Check whether RedHat/Rocky/Alma requires a reboot
+      ansible.builtin.command: needs-restarting -r
+      register: redhat_reboot_check
+      failed_when: redhat_reboot_check.rc not in [0, 1]
+      changed_when: false
+      when: ansible_os_family == "RedHat"
+      ignore_errors: true
+
     - name: Reboot host cleanly when kernel update requires it
       ansible.builtin.reboot:
         msg: "Blossom automation scheduled OS upgrade reboot"
         reboot_timeout: "{{ reboot_timeout | int }}"
       when:
         - allow_reboot | bool
-        - (debian_reboot_flag.stat.exists | default(false))
+        - >-
+          ((debian_reboot_flag.stat | default({})).exists | default(false))
+          or ((redhat_reboot_check.rc | default(0)) == 1)

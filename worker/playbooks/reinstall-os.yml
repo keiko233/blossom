@@ -6,7 +6,6 @@
   vars:
     target_distro: debian-12
     confirm_destructive_reinstall: false
-    reinstall_wait_timeout: 900
 
   tasks:
     - name: Enforce explicit destructive confirmation gate
@@ -41,9 +40,4 @@
         owner: root
         group: root
         mode: "0600"
-        content: |
-          {
-            "serverId": "{{ blossom_server_id }}",
-            "targetDistro": "{{ target_distro }}",
-            "requestedAt": "{{ ansible_date_time.iso8601 }}"
-          }
+        content: "{{ {'serverId': blossom_server_id, 'targetDistro': target_distro, 'requestedAt': ansible_date_time.iso8601} | to_nice_json }}\n"

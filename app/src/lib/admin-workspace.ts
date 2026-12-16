@@ -8,6 +8,7 @@
 export const ADMIN_WORKSPACE_IDS = [
   "overview",
   "servers",
+  "automation",
   "networking",
   "access",
   "operations",
