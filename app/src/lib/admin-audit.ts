@@ -158,6 +158,14 @@ export const ADMIN_AUDIT_ACTIONS = [
   "ssh.logs_query",
   "ssh.sftp_list",
   "ssh.sftp_mutate",
+  "automation.playbook_save",
+  "automation.playbook_delete",
+  "automation.job_create",
+  "automation.job_retry",
+  "automation.job_cancel",
+  "automation.schedule_create",
+  "automation.schedule_toggle",
+  "automation.schedule_delete",
 ] as const;
 
 export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];
@@ -180,6 +188,7 @@ export const ADMIN_AUDIT_ACTION_FAMILIES = [
   "managed",
   "hostgroup",
   "ssh",
+  "automation",
 ] as const;
 
 export type AdminAuditActionFamily =
@@ -211,6 +220,9 @@ export const ADMIN_AUDIT_TARGET_TYPES = [
   "ssh_key",
   "ssh_ca_key",
   "ssh_onboarding",
+  "automation_playbook",
+  "automation_job",
+  "automation_schedule",
 ] as const;
 
 export type AdminAuditTargetType = (typeof ADMIN_AUDIT_TARGET_TYPES)[number];
