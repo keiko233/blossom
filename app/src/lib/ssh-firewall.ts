@@ -1,3 +1,8 @@
+/**
+ * @deprecated Prefer Ansible firewall tasks in `worker/playbooks/baseline-hardening.yml`
+ * executed via the isolated `ansible-worker` for declarative host firewall management.
+ * Kept temporarily for single-host legacy fallback.
+ */
 import {
   execText,
   shellQuote,

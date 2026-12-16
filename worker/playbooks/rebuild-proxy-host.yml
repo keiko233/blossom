@@ -1,0 +1,13 @@
+---
+# End-to-end host rebuild pipeline:
+# 1. Guarded clean OS reinstall marker & validation
+# 2. Baseline OS & SSH hardening (sysctl BBR, sshd drop-in, unattended-upgrades)
+# 3. Deploy & enroll Blossom server-agent (Docker + short-lived OAuth grant)
+- name: Stage 1 — Reinstall Linux OS (Destructive Guarded Flow)
+  ansible.builtin.import_playbook: reinstall-os.yml
+
+- name: Stage 2 — OS & SSH Baseline Hardening
+  ansible.builtin.import_playbook: baseline-hardening.yml
+
+- name: Stage 3 — Deploy & Enroll Blossom Server Agent
+  ansible.builtin.import_playbook: deploy-blossom-agent.yml

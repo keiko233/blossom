@@ -1,3 +1,8 @@
+/**
+ * @deprecated Prefer the idempotent Ansible playbook `worker/playbooks/baseline-hardening.yml`
+ * executed via the isolated `ansible-worker` for fleet-wide SSH & OS hardening.
+ * Kept temporarily for single-host legacy fallback.
+ */
 import {
   execText,
   shellQuote,

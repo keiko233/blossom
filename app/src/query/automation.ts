@@ -564,3 +564,80 @@ export const deleteAutomationSchedule = createServerFn({ method: "POST" })
     if (!deleted) throw new Error("Schedule not found");
     return deleted;
   });
+
+const triggerHostRebuildSchema = z
+  .object({
+    serverId: z.string().min(1).max(64),
+    targetDistro: z
+      .enum(["debian-12", "ubuntu-24.04", "alpine-3.20"])
+      .default("debian-12"),
+    confirmDestructiveReinstall: z.literal(true),
+  })
+  .strict();
+
+/**
+ * Triggers the end-to-end `rebuild-proxy-host` Ansible pipeline for a single
+ * host (reinstall OS -> baseline hardening -> deploy & enroll `server-agent`).
+ */
+export const triggerHostProxyRebuild = createServerFn({ method: "POST" })
+  .middleware([
+    adminAudit("automation.host_rebuild", {
+      targetType: "automation_job",
+      targetId: fromResult("id"),
+    }),
+  ])
+  .validator(triggerHostRebuildSchema)
+  .handler(async ({ data }) => {
+    await ensureAdmin();
+    const session = await ensureSshStepUp();
+    const targets = await resolveAutomationTargetHosts([], [data.serverId]);
+    if (targets.length === 0) {
+      throw new Error(
+        "Target host does not have an enabled SSH profile for automated rebuild",
+      );
+    }
+
+    const extraVars = {
+      target_distro: data.targetDistro,
+      confirm_destructive_reinstall: true,
+    };
+    assertSafeExtraVars(extraVars);
+
+    const jobId = randomUUID();
+    const [created] = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(automationJob)
+        .values({
+          id: jobId,
+          playbookId: null,
+          playbookSlug: "rebuild-proxy-host",
+          status: "queued",
+          targetGroupIds: [],
+          targetServerIds: [data.serverId],
+          extraVarsJson: extraVars,
+          checkMode: false,
+          triggeredByUserId: session.user.id,
+        })
+        .returning();
+
+      await tx.insert(automationJobHost).values(
+        targets.map((t) => ({
+          id: randomUUID(),
+          jobId,
+          serverId: t.serverId,
+          hostLabel: `${t.name} (${t.sshHost}:${t.sshPort})`,
+          status: "pending" as const,
+        })),
+      );
+      return [row!];
+    });
+
+    const pgBossJobId = await dispatchQueuedJob(
+      jobId,
+      "rebuild-proxy-host",
+      "rebuild-proxy-host.yml",
+      false,
+    );
+
+    return { ...created!, pgBossJobId, targetCount: targets.length };
+  });

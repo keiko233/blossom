@@ -384,8 +384,8 @@ def execute_automation_job(
             playbook_path.write_text(creds["customYaml"], encoding="utf-8")
         elif playbook_file:
             src_playbook = resolve_builtin_playbook(str(playbook_file))
+            shutil.copytree(PLAYBOOKS_DIR, project_dir, dirs_exist_ok=True)
             playbook_path = project_dir / src_playbook.name
-            shutil.copy2(src_playbook, playbook_path)
         else:
             raise ValueError("Job has neither builtin playbookFile nor customYaml")
 
