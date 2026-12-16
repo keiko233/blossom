@@ -1,0 +1,736 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "28b13ff9-aaca-4106-b20b-70c2d6c480d3",
+  "prevIds": [
+    "ef6a08cb-e200-4a4a-b703-91fb68b93999"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "host_group"
+      ],
+      "writes": [
+        "s|tbl|public.host_group",
+        "n|tbl|public.host_group",
+        "e|tbl|public.host_group",
+        "n|rel|public.host_group",
+        "n|type|public.host_group",
+        "n|rel|public.host_group_pkey",
+        "n|rel|public.host_group_slug_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "host_group_member"
+      ],
+      "writes": [
+        "s|tbl|public.host_group_member",
+        "n|tbl|public.host_group_member",
+        "e|tbl|public.host_group_member",
+        "n|rel|public.host_group_member",
+        "n|type|public.host_group_member",
+        "n|rel|public.host_group_member_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ssh_gateway"
+      ],
+      "writes": [
+        "s|tbl|public.ssh_gateway",
+        "n|tbl|public.ssh_gateway",
+        "e|tbl|public.ssh_gateway",
+        "n|rel|public.ssh_gateway",
+        "n|type|public.ssh_gateway"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "server",
+        "proxy_enabled"
+      ],
+      "writes": [
+        "s|col|public.server.proxy_enabled",
+        "n|col|public.server.proxy_enabled",
+        "e|col|public.server.proxy_enabled"
+      ],
+      "reads": [
+        "n|tbl|public.server",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "server",
+        "tags"
+      ],
+      "writes": [
+        "s|col|public.server.tags",
+        "n|col|public.server.tags",
+        "e|col|public.server.tags"
+      ],
+      "reads": [
+        "n|tbl|public.server",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "server",
+        "os_facts"
+      ],
+      "writes": [
+        "s|col|public.server.os_facts",
+        "n|col|public.server.os_facts",
+        "e|col|public.server.os_facts"
+      ],
+      "reads": [
+        "n|tbl|public.server",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "server",
+        "server_proxy_enabled_idx"
+      ],
+      "writes": [
+        "s|idx|public.server_proxy_enabled_idx",
+        "n|idx|public.server_proxy_enabled_idx",
+        "e|idx|public.server_proxy_enabled_idx",
+        "n|rel|public.server_proxy_enabled_idx"
+      ],
+      "reads": [
+        "n|tbl|public.server",
+        "n|sch|public",
+        "n|col|public.server.proxy_enabled"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "host_group",
+        "host_group_parent_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.host_group_parent_id_idx",
+        "n|idx|public.host_group_parent_id_idx",
+        "e|idx|public.host_group_parent_id_idx",
+        "n|rel|public.host_group_parent_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.host_group",
+        "n|sch|public",
+        "n|col|public.host_group.parent_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "host_group_member",
+        "host_group_member_server_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.host_group_member_server_id_idx",
+        "n|idx|public.host_group_member_server_id_idx",
+        "e|idx|public.host_group_member_server_id_idx",
+        "n|rel|public.host_group_member_server_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.host_group_member",
+        "n|sch|public",
+        "n|col|public.host_group_member.server_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "host_group"
+      ],
+      "writes": [
+        "s|fk|public.host_group.host_group_parent_id_host_group_id_fkey",
+        "n|fk|public.host_group.host_group_parent_id_host_group_id_fkey",
+        "e|fk|public.host_group.host_group_parent_id_host_group_id_fkey",
+        "n|con|public.host_group.host_group_parent_id_host_group_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.host_group",
+        "n|sch|public",
+        "n|tbl|public.host_group",
+        "n|sch|public",
+        "n|col|public.host_group.parent_id",
+        "n|col|public.host_group.id",
+        "e|uniqueness|public.host_group.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "host_group_member"
+      ],
+      "writes": [
+        "s|fk|public.host_group_member.host_group_member_group_id_host_group_id_fkey",
+        "n|fk|public.host_group_member.host_group_member_group_id_host_group_id_fkey",
+        "e|fk|public.host_group_member.host_group_member_group_id_host_group_id_fkey",
+        "n|con|public.host_group_member.host_group_member_group_id_host_group_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.host_group_member",
+        "n|sch|public",
+        "n|tbl|public.host_group",
+        "n|sch|public",
+        "n|col|public.host_group_member.group_id",
+        "n|col|public.host_group.id",
+        "e|uniqueness|public.host_group.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "host_group_member"
+      ],
+      "writes": [
+        "s|fk|public.host_group_member.host_group_member_server_id_server_id_fkey",
+        "n|fk|public.host_group_member.host_group_member_server_id_server_id_fkey",
+        "e|fk|public.host_group_member.host_group_member_server_id_server_id_fkey",
+        "n|con|public.host_group_member.host_group_member_server_id_server_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.host_group_member",
+        "n|sch|public",
+        "n|tbl|public.server",
+        "n|sch|public",
+        "n|col|public.host_group_member.server_id",
+        "n|col|public.server.id",
+        "e|uniqueness|public.server.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "host_group",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "host_group_member",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server",
+        "name": "proxy_enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server",
+        "name": "tags",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server",
+        "name": "os_facts",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "parent_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "color",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "variables_json",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group_member",
+        "name": "group_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group_member",
+        "name": "server_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group_member",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "server",
+        "name": "server_proxy_enabled_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "proxy_enabled",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "host_group_parent_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "parent_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group_member",
+        "name": "host_group_member_server_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "server_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "host_group_parent_id_host_group_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "parent_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "host_group",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group_member",
+        "name": "host_group_member_group_id_host_group_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "group_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "host_group",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group_member",
+        "name": "host_group_member_server_id_server_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "server_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "server",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group_member",
+        "name": "host_group_member_pkey",
+        "columns": [
+          "group_id",
+          "server_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "host_group_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_group",
+        "name": "host_group_slug_key",
+        "nameExplicit": false,
+        "columns": [
+          "slug"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"ssh_gateway\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ssh_gateway\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ssh_gateway\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ssh_gateway\",\"base_url\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ssh_gateway\",\"egress_ip\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ssh_gateway\",\"token_hash\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ssh_gateway\",\"token_prefix\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ssh_gateway\",\"enabled\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ssh_gateway\",\"last_seen_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ssh_gateway\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ssh_gateway\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"ssh_gateway\",\"ssh_gateway_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"ssh_gateway\",\"ssh_gateway_token_hash_key\"]"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { server } from "./proxy-schema.ts";
+import type { JsonValue } from "@/orpc/proxy/schema";
 
 /**
  * Logical host group mapped directly to an Ansible Inventory `[group]`.
@@ -27,7 +28,7 @@ export const hostGroup = pgTable(
     }),
     color: text("color"),
     variablesJson: jsonb("variables_json")
-      .$type<Record<string, unknown>>()
+      .$type<Record<string, JsonValue>>()
       .default({})
       .notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
