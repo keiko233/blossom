@@ -23,14 +23,24 @@ ARG VITE_APP_NAME
 ENV VITE_APP_NAME=${VITE_APP_NAME:-Blossom}
 RUN pnpm --filter @blossom/app build
 
+# The Nitro bundle inlines pg and drizzle-orm, but scripts/docker-entrypoint.mjs
+# imports them at runtime for AUTO_MIGRATE. Install just those two packages,
+# at the versions app/package.json declares, so the entrypoint can resolve them.
+FROM base AS migrate-deps
+WORKDIR /migrate-deps
+COPY app/package.json /tmp/app-package.json
+RUN node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync("/tmp/app-package.json")).dependencies;fs.writeFileSync("package.json",JSON.stringify({private:true,dependencies:{pg:d.pg,"drizzle-orm":d["drizzle-orm"]}}))' \
+    && npm install --omit=dev --ignore-scripts --no-audit --no-fund
+
 FROM node:26-alpine AS runner
 ENV NODE_ENV=production
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
-# nitro node-server output is self-contained; bundle drizzle migrations + entrypoint for AUTO_MIGRATE=true
+# nitro node-server output is self-contained; bundle drizzle migrations + entrypoint (and its pg/drizzle-orm) for AUTO_MIGRATE=true
 COPY --from=builder --chown=app:app /repo/app/.output ./.output
 COPY --from=builder --chown=app:app /repo/app/drizzle ./drizzle
 COPY --from=builder --chown=app:app /repo/app/scripts/docker-entrypoint.mjs ./scripts/docker-entrypoint.mjs
+COPY --from=migrate-deps --chown=app:app /migrate-deps/node_modules ./node_modules
 USER app
 ENV PORT=3000
 EXPOSE 3000
