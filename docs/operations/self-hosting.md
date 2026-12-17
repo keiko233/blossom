@@ -8,18 +8,18 @@ Verified (code), from `docker-compose.yaml` and `Dockerfile`:
 
 - `db` is `postgres:19-alpine` with the user, password and database all set to `blossom`, data in the named volume `pgdata`, and **no published port** (only reachable from other Compose services).
 - `migrate` builds the `builder` image stage and runs `pnpm db:migrate`; `app` starts only after it completes successfully.
-- `app` listens on port 3000 (`PORT=3000`, published as `3000:3000`) and runs as a non-root user.
-- `BETTER_AUTH_SECRET` is the placeholder `change-me`, `BETTER_AUTH_URL` is `http://localhost:3000`, and **`CERTIFICATE_MASTER_KEY` is not set**. Certificate features fail with "Certificate management requires CERTIFICATE_MASTER_KEY" until it is provided (`app/src/lib/certificate-crypto.ts`).
+- `app` listens on port 3000 (`PORT=3000`) and runs as a non-root user. It is published as `${APP_PORT:-3000}:3000`.
+- `POSTGRES_PASSWORD`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `CERTIFICATE_MASTER_KEY` and `SSH_CREDENTIAL_MASTER_KEY` are read from the environment (Compose interpolation, e.g. a `.env` file or a platform's environment settings). Unset, they fall back to `blossom`, `http://localhost:3000`, the placeholder `change-me`, and empty. **With `CERTIFICATE_MASTER_KEY` unset** certificate features fail with "Certificate management requires CERTIFICATE_MASTER_KEY" until it is provided (`app/src/lib/certificate-crypto.ts`).
 
-Treat the committed file as a starting point, not a production configuration.
+Treat the defaults as a starting point, not a production configuration. See the README's [self-hosting quickstart](../../README.md#self-hosting-quickstart) for the variable table. On platforms that already use host port 3000 (Dokploy, for example), set `APP_PORT` (or `127.0.0.1:<port>` to keep it off the network) and route traffic through the platform's reverse proxy instead.
 
 ## Secrets: keep them out of the committed file
 
-The Compose file contains secrets inline. Do not commit real values. A practical pattern, **Unverified** end to end but using standard Compose features:
+Do not put real values in `docker-compose.yaml`. The secrets are Compose variables, so supply them from outside the checkout. A practical pattern, **Unverified** end to end but using standard Compose features:
 
-1. Create an untracked env file next to `docker-compose.yaml`, for example `app.env`, readable only by the deploy user (`chmod 600 app.env`), and add it to `.gitignore` or keep it outside the checkout.
-2. Reference it from the `app` service with `env_file: [app.env]` and remove the inline `BETTER_AUTH_SECRET`/`DATABASE_URL` values (and change the database password; `blossom` is public knowledge).
-3. Keep the `migrate` service's `DATABASE_URL` consistent with the `db` service's credentials.
+1. Create an untracked `.env` next to `docker-compose.yaml`, readable only by the deploy user (`chmod 600 .env`), or set the same variables in your platform's environment settings. Check that `.env` is git-ignored before committing anything.
+2. Set `BETTER_AUTH_SECRET`, `CERTIFICATE_MASTER_KEY`, `BETTER_AUTH_URL` and a new `POSTGRES_PASSWORD` (`blossom` is public knowledge). The `db` and `app` services (and the optional `ansible-worker`) all read `POSTGRES_PASSWORD`, so their credentials stay consistent. Use URL-safe characters (for example hex), because it is embedded in `DATABASE_URL`.
+3. `POSTGRES_PASSWORD` only initialises a new `pgdata` volume. To change it on an existing database, change the role's password in PostgreSQL as well.
 
 Generate the two secrets once and store them in a password manager or secret store, **separately from database backups** (see [Backup and recovery](backup-restore.md#keys-that-backups-do-not-contain)):
 

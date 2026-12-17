@@ -132,7 +132,18 @@ This brings up:
 - `migrate` — One-shot service that runs `pnpm db:migrate` against `db`.
 - `app` — The Node server on <http://localhost:3000>, with a health check at `/api/health`.
 
-Before any real deployment, change the placeholder `BETTER_AUTH_SECRET` and set `BETTER_AUTH_URL` to your public domain in `docker-compose.yaml`. `VITE_APP_NAME` is a Docker build ARG; rebuild the image to change the bundled client app name.
+Before any real deployment, override the placeholder `BETTER_AUTH_SECRET` and set `BETTER_AUTH_URL` to your public `https://` URL. `docker-compose.yaml` reads these from the environment (a `.env` file next to it, or the variables a platform such as Dokploy injects) and falls back to its development defaults when they are unset:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `BETTER_AUTH_URL` | `http://localhost:3000` | Public URL of the app. |
+| `BETTER_AUTH_SECRET` | `change-me` | better-auth secret. |
+| `CERTIFICATE_MASTER_KEY` | unset | Enables certificate management. |
+| `SSH_CREDENTIAL_MASTER_KEY` | unset | Enables stored SSH keys. |
+| `POSTGRES_PASSWORD` | `blossom` | Database password; use URL-safe characters, and note it only takes effect when the `pgdata` volume is first created. |
+| `APP_PORT` | `3000` | Host side of the published app port. It may include a bind address, e.g. `127.0.0.1:3010`. Set it when `3000` is already taken. |
+
+`VITE_APP_NAME` is a Docker build ARG; rebuild the image to change the bundled client app name.
 
 To skip building locally, point the `app` service at the prebuilt image (`image: ghcr.io/keiko233/blossom:latest` instead of `build: .`) — the `migrate` service still builds the `builder` stage locally, since migrations are not part of the runtime image.
 

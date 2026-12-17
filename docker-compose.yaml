@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: blossom
       POSTGRES_USER: blossom
-      POSTGRES_PASSWORD: blossom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blossom}
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
@@ -16,13 +16,15 @@ services:
     # image: ghcr.io/keiko233/blossom:latest
     build: .
     ports:
-      - "3000:3000"
+      - "${APP_PORT:-3000}:3000"
     environment:
-      DATABASE_URL: postgresql://blossom:blossom@db:5432/blossom
+      DATABASE_URL: postgresql://blossom:${POSTGRES_PASSWORD:-blossom}@db:5432/blossom
       AUTO_MIGRATE: "true"
       MAINTENANCE_SCHEDULER_ENABLED: "true"
-      BETTER_AUTH_URL: http://localhost:3000
-      BETTER_AUTH_SECRET: change-me
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-change-me}
+      CERTIFICATE_MASTER_KEY: ${CERTIFICATE_MASTER_KEY:-}
+      SSH_CREDENTIAL_MASTER_KEY: ${SSH_CREDENTIAL_MASTER_KEY:-}
       # Shared bearer token with optional ansible-worker (min 24 chars):
       # AUTOMATION_WORKER_TOKEN:
       # Optional: displayed app name (defaults to Blossom)
@@ -50,7 +52,7 @@ services:
       - /tmp/blossom-runner:uid=10001,gid=10001,mode=0700,size=128m,noexec
       - /home/blossom/.ansible:uid=10001,gid=10001,mode=0700,size=64m
     environment:
-      DATABASE_URL: postgresql://blossom:blossom@db:5432/blossom
+      DATABASE_URL: postgresql://blossom:${POSTGRES_PASSWORD:-blossom}@db:5432/blossom
       BLOSSOM_INTERNAL_URL: http://app:3000
       TMPDIR: /tmp/blossom-runner
       AUTOMATION_WORKER_TOKEN: ${AUTOMATION_WORKER_TOKEN:?AUTOMATION_WORKER_TOKEN must be set when enabling the automation profile}
