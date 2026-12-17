@@ -59,7 +59,7 @@ async function runAutoMigrate() {
       console.log(
         `[entrypoint] Running Drizzle migrations from ${migrationsFolder}...`,
       );
-      const db = drizzleNodePg.drizzle(client);
+      const db = drizzleNodePg.drizzle({ client });
       await migratorMod.migrate(db, { migrationsFolder });
       console.log("[entrypoint] Database migrations are up to date.");
       return;
