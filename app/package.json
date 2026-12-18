@@ -96,7 +96,7 @@
     "@svgr/plugin-jsx": "^8.1.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",
-    "@tanstack/devtools-vite": "0.8.7",
+    "@tanstack/devtools-vite": "0.8.8",
     "@tanstack/react-devtools": "^0.10.13",
     "@tanstack/react-query-devtools": "^5.105.0",
     "@tanstack/react-router-devtools": "^1.167.2",
