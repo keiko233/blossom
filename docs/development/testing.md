@@ -28,6 +28,34 @@ Statements are **Established** unless marked **Recommended**.
 - The integrated OAuth/WS runtime check is the manual `tests/integration/blossom/oauth-runtime.mjs` harness. It starts a disposable PostgreSQL cluster, the built Node app on an HTTPS admin/installer origin and a loopback HTTP agent origin, the real Rust `enroll` CLI and v2 agent, and the fake-systemd installer sandbox. With no protocol flag it covers OAuth promotion, revocation, re-enrollment, and an explicit `replace` generation; an explicitly selected static backup token on the same default entry point; the authenticated Connection and Overview admin functions; the v2 admin PTY relay; retained log tail, search, and context; a temporary log-level apply/ack/restore; and the absence of legacy HTTP config, heartbeat, and traffic polling. It needs a disposable approved-release entry whose digests match the built agent and test sing-box archive; that entry is test data and must not be committed. It is not wired into CI and does not exercise a real browser, workerd, a real systemd host, or a full 900 s token renewal.
 - Structural tests exist and will fail on omissions: `lib/admin-audit.test.ts` requires every POST server function in `query/` to be audited or explicitly exempted; `lib/env-schema.test.ts` covers environment parsing.
 
+#### Disposable PostgreSQL with Docker or Podman
+
+For local runs of the real-PostgreSQL suites, start a throwaway `postgres:19-alpine` container bound to loopback on an ephemeral host port (replace `podman` with `docker` if you use Docker):
+
+```bash
+ENGINE=podman # or docker
+NAME="blossom-test-pg-$$"
+trap '"$ENGINE" stop "$NAME" >/dev/null 2>&1' EXIT
+
+"$ENGINE" run -d --rm --name "$NAME" \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=disposable \
+  -e POSTGRES_DB=blossom_test \
+  -p 127.0.0.1::5432 \
+  docker.io/library/postgres:19-alpine
+
+PORT=$("$ENGINE" port "$NAME" 5432 | awk -F: '{print $NF}')
+until "$ENGINE" exec "$NAME" pg_isready -U postgres -d blossom_test >/dev/null 2>&1; do
+  sleep 0.5
+done
+
+# First-admin bootstrap and initial signup tests:
+BLOSSOM_BOOTSTRAP_TEST_DATABASE_URL="postgres://postgres:disposable@127.0.0.1:${PORT}/blossom_test" \
+  pnpm --filter @blossom/app exec vitest run src/db/admin-bootstrap.test.ts
+```
+
+For suites that share the `blossom_test*` database, pass `BLOSSOM_TEST_DATABASE_URL="postgres://postgres:disposable@127.0.0.1:${PORT}/blossom_test"` and `BLOSSOM_TEST_CONFIRM_DISPOSABLE=yes` with `vitest run --no-file-parallelism`. For suites guarded by `BLOSSOM_TEST_PG_URL`, create a database named `blossom_disposable_*` instead. Always stop only the container you started; `--rm` removes it on exit.
+
 ### Server agent (cargo)
 
 - Inline unit tests in each crate; `cargo test --workspace --locked` from the repo root. No sing-box binary or network needed.

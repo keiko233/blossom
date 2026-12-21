@@ -16,9 +16,17 @@ import * as schema from "@/db/schema";
 import { getSettings } from "@/query/settings-store";
 import { grantSignupTrial } from "@/query/trial-grant";
 
+import {
+  runInitialAdminSignUp,
+  type InitialAdminSignUpResult,
+} from "./auth-initial-admin";
 import { createPasswordRecovery } from "./auth-password-recovery";
 import { createRegistrationHooks } from "./auth-registration-hooks";
-import { emailSignInSchema, emailSignUpSchema } from "./auth-schema";
+import {
+  emailSignInSchema,
+  emailSignUpSchema,
+  initialAdminSignUpSchema,
+} from "./auth-schema";
 import {
   isEmailEnabled,
   sendMagicLinkEmail,
@@ -162,6 +170,50 @@ export const emailSignIn = createServerFn({
       headers,
     });
     return result;
+  });
+
+const isAdminBootstrapClaimed = createServerOnlyFn(
+  async (): Promise<boolean> => {
+    const [row] = await db
+      .select({ id: schema.adminBootstrap.id })
+      .from(schema.adminBootstrap)
+      .limit(1);
+    return Boolean(row);
+  },
+);
+
+export const getNeedsAdminSetup = createServerFn({
+  method: "GET",
+}).handler(async (): Promise<boolean> => {
+  try {
+    return !(await isAdminBootstrapClaimed());
+  } catch (error) {
+    console.error("[auth] could not check admin bootstrap status", error);
+    return false;
+  }
+});
+
+export type { InitialAdminSignUpResult };
+
+export const initialAdminSignUp = createServerFn({
+  method: "POST",
+})
+  .validator(initialAdminSignUpSchema)
+  .handler(async ({ data }): Promise<InitialAdminSignUpResult> => {
+    const headers = getRequestHeaders();
+    const auth = getAuth();
+    return runInitialAdminSignUp(
+      {
+        isClaimed: isAdminBootstrapClaimed,
+        getRegistration: async () => (await getSettings()).registration,
+        signUpEmail: (input) =>
+          auth.api.signUpEmail({
+            body: input,
+            headers,
+          }),
+      },
+      data,
+    );
   });
 
 export const emailSignUp = createServerFn({
