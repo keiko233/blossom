@@ -1,0 +1,184 @@
+name: "[CI] Auto-merge Pull Requests"
+
+on:
+  workflow_run:
+    workflows:
+      - "[CI] Run App and Agent Tests"
+    types:
+      - completed
+  pull_request_target:
+    types:
+      - labeled
+      - ready_for_review
+
+permissions:
+  actions: read
+  checks: read
+  contents: write
+  pull-requests: write
+  statuses: read
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number || github.event.workflow_run.head_sha || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  auto-merge:
+    name: Auto-merge PR
+    runs-on: ubuntu-latest
+    # Metadata-only: never check out or execute untrusted PR code.
+    if: >-
+      (
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success'
+      ) ||
+      (
+        github.event_name == 'pull_request_target' &&
+        (
+          github.event.action == 'ready_for_review' ||
+          (github.event.action == 'labeled' && github.event.label.name == 'automerge')
+        )
+      )
+    steps:
+      - name: Evaluate and merge eligible PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER_EVENT: ${{ github.event.pull_request.number || '' }}
+          WORKFLOW_HEAD_SHA: ${{ github.event.workflow_run.head_sha || '' }}
+          CI_WORKFLOW_FILE: test.yml
+          CURRENT_JOB_NAME: Auto-merge PR
+        run: |
+          set -euo pipefail
+
+          # Resolve candidate PR number(s) targeting main from this repository.
+          if [ "$EVENT_NAME" = "pull_request_target" ]; then
+            pr_numbers="$PR_NUMBER_EVENT"
+          else
+            pr_numbers="$(gh api --paginate "repos/${REPO}/pulls?state=open&base=main&per_page=100" \
+              --jq ".[] | select(.head.sha == \"${WORKFLOW_HEAD_SHA}\") | .number")"
+          fi
+
+          if [ -z "$pr_numbers" ]; then
+            echo "No open PR targeting main matched this event; skipping."
+            exit 0
+          fi
+
+          check_pr() {
+            local pr_number="$1"
+            echo "Evaluating PR #${pr_number}..."
+
+            local pr_json
+            pr_json="$(gh api "repos/${REPO}/pulls/${pr_number}")"
+
+            local state draft base_ref head_repo head_sha has_automerge has_opt_out
+            state="$(jq -r '.state' <<< "$pr_json")"
+            draft="$(jq -r '.draft' <<< "$pr_json")"
+            base_ref="$(jq -r '.base.ref' <<< "$pr_json")"
+            head_repo="$(jq -r '.head.repo.full_name // ""' <<< "$pr_json")"
+            head_sha="$(jq -r '.head.sha' <<< "$pr_json")"
+            has_automerge="$(jq -r '[.labels[].name] | index("automerge") != null' <<< "$pr_json")"
+            has_opt_out="$(jq -r '[.labels[].name] | any(. == "no-automerge" or . == "do-not-merge" or . == "hold")' <<< "$pr_json")"
+
+            if [ "$state" != "open" ] || [ "$draft" = "true" ] || [ "$base_ref" != "main" ]; then
+              echo "Skipping PR #${pr_number}: state=${state}, draft=${draft}, base=${base_ref}."
+              return 0
+            fi
+
+            if [ "$head_repo" != "$REPO" ]; then
+              echo "Skipping PR #${pr_number}: fork PR (${head_repo:-unknown})."
+              return 0
+            fi
+
+            if [ "$has_opt_out" = "true" ]; then
+              echo "Skipping PR #${pr_number}: has opt-out label."
+              return 0
+            fi
+
+            if [ "$has_automerge" != "true" ]; then
+              echo "Skipping PR #${pr_number}: missing 'automerge' label."
+              return 0
+            fi
+
+            # Confirm the latest CI pull_request run for this head SHA succeeded.
+            local ci_run
+            ci_run="$(gh api "repos/${REPO}/actions/workflows/${CI_WORKFLOW_FILE}/runs?head_sha=${head_sha}&event=pull_request&per_page=1" \
+              --jq '.workflow_runs[0] | if . then "\(.status):\(.conclusion // "")" else "" end')"
+            if [ "$ci_run" != "completed:success" ]; then
+              echo "Skipping PR #${pr_number}: latest ${CI_WORKFLOW_FILE} run is '${ci_run:-none}'."
+              return 0
+            fi
+
+            # Confirm all other check runs on this commit completed without failure.
+            local bad_checks
+            bad_checks="$(gh api --paginate "repos/${REPO}/commits/${head_sha}/check-runs?per_page=100" \
+              | jq -r --arg current "$CURRENT_JOB_NAME" '
+                .check_runs[]
+                | select(.name != $current)
+                | select(.status != "completed" or (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral"))
+                | "\(.name)=\(.status):\(.conclusion // "")"')"
+            if [ -n "$bad_checks" ]; then
+              echo "Skipping PR #${pr_number}: check runs not green:"
+              echo "$bad_checks"
+              return 0
+            fi
+
+            # Confirm legacy commit statuses (if any) are green.
+            local status_summary status_total status_state
+            status_summary="$(gh api "repos/${REPO}/commits/${head_sha}/status" --jq '"\(.total_count):\(.state)"')"
+            status_total="${status_summary%%:*}"
+            status_state="${status_summary#*:}"
+            if [ "$status_total" != "0" ] && [ "$status_state" != "success" ]; then
+              echo "Skipping PR #${pr_number}: commit status state is '${status_state}'."
+              return 0
+            fi
+
+            # Wait briefly if GitHub has not finished computing mergeability yet.
+            local merge_json mergeable merge_state current_head
+            for attempt in 1 2 3; do
+              merge_json="$(gh pr view "$pr_number" --repo "$REPO" --json mergeable,mergeStateStatus,headRefOid)"
+              mergeable="$(jq -r '.mergeable' <<< "$merge_json")"
+              merge_state="$(jq -r '.mergeStateStatus' <<< "$merge_json")"
+              current_head="$(jq -r '.headRefOid' <<< "$merge_json")"
+              if [ "$current_head" != "$head_sha" ]; then
+                echo "Skipping PR #${pr_number}: head SHA moved (${head_sha} -> ${current_head})."
+                return 0
+              fi
+              if [ "$mergeable" != "UNKNOWN" ] && [ "$merge_state" != "UNKNOWN" ]; then
+                break
+              fi
+              sleep $((attempt * 2))
+            done
+
+            if [ "$mergeable" != "MERGEABLE" ]; then
+              echo "Skipping PR #${pr_number}: mergeable=${mergeable}, mergeStateStatus=${merge_state}."
+              return 0
+            fi
+
+            # Note: merges performed with GITHUB_TOKEN do not trigger push workflows
+            # (including main-images.yml). That keeps Renovate merges from rebuilding
+            # GHCR images; non-Renovate merges can be dispatched manually if needed,
+            # and are otherwise picked up by the next normal push to main.
+            case "$merge_state" in
+              CLEAN)
+                echo "Squash-merging PR #${pr_number} (${head_sha})..."
+                gh pr merge "$pr_number" --repo "$REPO" --squash --match-head-commit "$head_sha"
+                ;;
+              BLOCKED|BEHIND|HAS_HOOKS)
+                echo "Enabling native auto-merge for PR #${pr_number} (${merge_state})..."
+                if ! gh pr merge "$pr_number" --repo "$REPO" --auto --squash --match-head-commit "$head_sha"; then
+                  echo "Could not enable native auto-merge for PR #${pr_number}; leaving open."
+                fi
+                ;;
+              *)
+                echo "Skipping PR #${pr_number}: mergeStateStatus=${merge_state}."
+                ;;
+            esac
+          }
+
+          while IFS= read -r pr_number; do
+            [ -n "$pr_number" ] || continue
+            check_pr "$pr_number"
+          done <<< "$pr_numbers"

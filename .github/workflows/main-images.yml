@@ -49,31 +49,46 @@ jobs:
             exit 0
           fi
 
+          # Ignore Renovate-only commits so dependency bumps merged directly
+          # (or by Renovate's app) do not rebuild and push GHCR images. Any
+          # non-Renovate commit in base_sha..HEAD still triggers the images
+          # whose inputs it changed, even if a Renovate push cancelled it.
           build_app=false
           build_server_agent=false
-          while IFS= read -r path; do
-            [ -n "$path" ] || continue
-            case "$path" in
-              .github/workflows/docker.yml|.github/workflows/main-images.yml)
-                build_app=true
-                build_server_agent=true
-                ;;
-              Dockerfile|.dockerignore|package.json|pnpm-lock.yaml|pnpm-workspace.yaml)
-                build_app=true
-                ;;
-              app/*|packages/*)
-                case "$path" in
-                  *.test.ts|*.md) ;;
-                  *) build_app=true ;;
-                esac
-                ;;
-              server-agent/Dockerfile|server-agent/.dockerignore|server-agent/scripts/entrypoint.sh)
-                build_server_agent=true
-                ;;
-            esac
-          done < <(git -c core.quotepath=false diff --name-only --no-renames "$base_sha" "$GITHUB_SHA")
+          renovate_commits=0
+          other_commits=0
+          while IFS=$'\t' read -r sha author_email author_name; do
+            [ -n "$sha" ] || continue
+            if [ "$author_name" = "renovate[bot]" ] || [ "$author_email" = "29139614+renovate[bot]@users.noreply.github.com" ]; then
+              renovate_commits=$((renovate_commits + 1))
+              continue
+            fi
 
-          echo "Baseline: ${base_sha}, build_app=${build_app}, build_server_agent=${build_server_agent}"
+            other_commits=$((other_commits + 1))
+            while IFS= read -r path; do
+              [ -n "$path" ] || continue
+              case "$path" in
+                .github/workflows/docker.yml|.github/workflows/main-images.yml)
+                  build_app=true
+                  build_server_agent=true
+                  ;;
+                Dockerfile|.dockerignore|package.json|pnpm-lock.yaml|pnpm-workspace.yaml)
+                  build_app=true
+                  ;;
+                app/*|packages/*)
+                  case "$path" in
+                    *.test.ts|*.md) ;;
+                    *) build_app=true ;;
+                  esac
+                  ;;
+                server-agent/Dockerfile|server-agent/.dockerignore|server-agent/scripts/entrypoint.sh)
+                  build_server_agent=true
+                  ;;
+              esac
+            done < <(git -c core.quotepath=false diff-tree --no-commit-id --name-only --no-renames -r -m --first-parent "$sha")
+          done < <(git -c core.quotepath=false log --format='%H%x09%ae%x09%an' "${base_sha}..${GITHUB_SHA}")
+
+          echo "Baseline: ${base_sha}, renovate_commits=${renovate_commits}, other_commits=${other_commits}, build_app=${build_app}, build_server_agent=${build_server_agent}"
           echo "build_app=${build_app}" >> "$GITHUB_OUTPUT"
           echo "build_server_agent=${build_server_agent}" >> "$GITHUB_OUTPUT"
 
