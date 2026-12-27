@@ -271,7 +271,7 @@ function RouteComponent(): React.ReactElement {
     }),
     columnHelper.display({
       id: "actions",
-      header: () => <span className="sr-only">Actions</span>,
+      header: () => <span className="sr-only">{m.common_table_actions()}</span>,
       cell: (info) => {
         const plan = info.row.original;
         return (
@@ -288,7 +288,7 @@ function RouteComponent(): React.ReactElement {
                     variant="ghost"
                   />
                 }
-                aria-label="Actions"
+                aria-label={m.common_table_actions()}
               >
                 <EllipsisIcon />
               </MenuTrigger>

@@ -95,4 +95,4 @@ Formatting and lint passing does not finish TypeScript/React review. Before comp
 1. Distinct responsibilities are cleanly separated by single blank lines; no giant single-line Tailwind strings or `*_CLASS` constants.
 2. Reusable UI parts sit in `components/ui/` or route-appropriate `_modules/` with clear `data-slot` names and `cva()`/`cn()`.
 3. Client bundles import zero server-only modules (`@blossom/database/server`, `@/db`, `node:*`) and persist zero ephemeral secrets.
-4. Both `app/messages/en.json` and `app/messages/zh-cn.json` stay in sync, and `tsc --noEmit`, `pnpm test`, and affected `build:<target>` checks pass.
+4. Zero hardcoded user-visible English or Chinese strings remain in changed UI/route files (including `crumb`, `aria-label`, `placeholder`, `sr-only`, toasts, and mapped catalog/status labels). Both `app/messages/en.json` and `app/messages/zh-cn.json` stay in sync with matching `{placeholder}` parameters, and `i18n-integrity.test.ts`, `tsc --noEmit`, `pnpm test`, and affected `build:<target>` checks pass.

@@ -31,7 +31,7 @@ import { listSshKeys, SSH_KEYS_QUERY_KEY } from "@/query/ssh-keys";
 
 export const Route = createFileRoute("/(admin)/admin/servers/import")({
   staticData: {
-    crumb: () => "Bulk CSV Import",
+    crumb: () => m.admin_proxies_servers_bulk_import_crumb(),
   },
   component: BulkImportHostsPage,
 });
@@ -77,7 +77,9 @@ function BulkImportHostsPage(): React.ReactElement {
     },
     onError: (err) => {
       setSubmitError(
-        err instanceof Error ? err.message : "Failed to import hosts",
+        err instanceof Error
+          ? err.message
+          : m.admin_proxies_servers_bulk_import_failed(),
       );
     },
   });
@@ -88,23 +90,30 @@ function BulkImportHostsPage(): React.ReactElement {
         <div className="flex items-center gap-2">
           <UploadIcon className="size-5 text-muted-foreground" />
           <div>
-            <h1 className="text-xl font-semibold">Bulk CSV Host Import</h1>
+            <h1 className="text-xl font-semibold">
+              {m.admin_proxies_servers_bulk_import_title()}
+            </h1>
             <p className="text-sm text-muted-foreground">
-              Onboard pure-SSH or proxy-enabled VPS hosts with groups and tags
-              in a single transaction.
+              {m.admin_proxies_servers_bulk_import_description()}
             </p>
           </div>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle>CSV Input</CardTitle>
+            <CardTitle>
+              {m.admin_proxies_servers_bulk_import_input_title()}
+            </CardTitle>
             <CardDescription>
-              Required headers: <code>name,host</code>. Optional:{" "}
+              {m.admin_proxies_servers_bulk_import_input_desc_required()}{" "}
+              <code>name,host</code>.{" "}
+              {m.admin_proxies_servers_bulk_import_input_desc_optional()}{" "}
               <code>
                 port,username,authStrategy,tags,groups,proxyEnabled,remark
               </code>{" "}
-              (separate multiple tags/groups with <code>;</code>).
+              {m.admin_proxies_servers_bulk_import_input_desc_separator_prefix()}{" "}
+              <code>;</code>
+              {m.admin_proxies_servers_bulk_import_input_desc_separator_suffix()}
             </CardDescription>
           </CardHeader>
           <CardPanel className="flex flex-col gap-4">
@@ -120,8 +129,9 @@ function BulkImportHostsPage(): React.ReactElement {
                 onChange={(e) => setDefaultProxyEnabled(e.target.checked)}
               />
               <span>
-                Enable proxy workload (<code>proxyEnabled</code>) by default
-                when omitted in CSV
+                {m.admin_proxies_servers_bulk_import_default_proxy_prefix()}
+                <code>proxyEnabled</code>
+                {m.admin_proxies_servers_bulk_import_default_proxy_suffix()}
               </span>
             </Label>
 
@@ -129,7 +139,10 @@ function BulkImportHostsPage(): React.ReactElement {
               <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
                 {preview.errors.map((err) => (
                   <div key={`${err.line}-${err.message}`}>
-                    Line {err.line}: {err.message}
+                    {m.admin_proxies_servers_bulk_import_line_error({
+                      line: err.line,
+                      message: err.message,
+                    })}
                   </div>
                 ))}
               </div>
@@ -173,8 +186,13 @@ function BulkImportHostsPage(): React.ReactElement {
                 onClick={() => importMutation.mutate()}
               >
                 <UploadIcon className="size-4" />
-                Import {preview.rows.length} Host
-                {preview.rows.length === 1 ? "" : "s"}
+                {preview.rows.length === 1
+                  ? m.admin_proxies_servers_bulk_import_submit_one({
+                      count: preview.rows.length,
+                    })
+                  : m.admin_proxies_servers_bulk_import_submit_other({
+                      count: preview.rows.length,
+                    })}
               </Button>
               {submitError ? (
                 <span className="text-sm text-destructive">{submitError}</span>
@@ -185,17 +203,31 @@ function BulkImportHostsPage(): React.ReactElement {
 
         <Card>
           <CardHeader>
-            <CardTitle>Preview ({preview.rows.length})</CardTitle>
+            <CardTitle>
+              {m.admin_proxies_servers_bulk_import_preview_title({
+                count: preview.rows.length,
+              })}
+            </CardTitle>
           </CardHeader>
           <CardPanel className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b text-muted-foreground">
                 <tr>
-                  <th className="py-2 pr-4">Name</th>
-                  <th className="py-2 pr-4">SSH Target</th>
-                  <th className="py-2 pr-4">Mode</th>
-                  <th className="py-2 pr-4">Groups</th>
-                  <th className="py-2">Tags</th>
+                  <th className="py-2 pr-4">
+                    {m.admin_proxies_servers_bulk_import_col_name()}
+                  </th>
+                  <th className="py-2 pr-4">
+                    {m.admin_proxies_servers_bulk_import_col_target()}
+                  </th>
+                  <th className="py-2 pr-4">
+                    {m.admin_proxies_servers_bulk_import_col_mode()}
+                  </th>
+                  <th className="py-2 pr-4">
+                    {m.admin_proxies_servers_bulk_import_col_groups()}
+                  </th>
+                  <th className="py-2">
+                    {m.admin_proxies_servers_bulk_import_col_tags()}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -209,7 +241,9 @@ function BulkImportHostsPage(): React.ReactElement {
                       <Badge
                         variant={row.proxyEnabled ? "default" : "secondary"}
                       >
-                        {row.proxyEnabled ? "Proxy + SSH" : "SSH Only"}
+                        {row.proxyEnabled
+                          ? m.admin_proxies_servers_host_mode_proxy_ssh()
+                          : m.admin_proxies_servers_host_mode_ssh_only()}
                       </Badge>
                     </td>
                     <td className="py-2 pr-4 font-mono">

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { m } from "@/paraglide/messages";
 import {
   createHostGroup,
   deleteHostGroup,
@@ -27,7 +28,7 @@ import { listServers, SERVERS_QUERY_KEY } from "@/query/servers";
 
 export const Route = createFileRoute("/(admin)/admin/servers/groups")({
   staticData: {
-    crumb: () => "Host Groups",
+    crumb: () => m.admin_proxies_servers_groups_crumb(),
   },
   component: HostGroupsPage,
 });
@@ -68,7 +69,11 @@ function HostGroupsPage(): React.ReactElement {
       void queryClient.invalidateQueries({ queryKey: HOST_GROUPS_QUERY_KEY });
     },
     onError: (err) => {
-      setError(err instanceof Error ? err.message : "Failed to create group");
+      setError(
+        err instanceof Error
+          ? err.message
+          : m.admin_proxies_servers_groups_create_failed(),
+      );
     },
   });
 
@@ -105,20 +110,25 @@ function HostGroupsPage(): React.ReactElement {
         <div className="flex items-center gap-2">
           <FolderTreeIcon className="size-5 text-muted-foreground" />
           <div>
-            <h1 className="text-xl font-semibold">Host Groups</h1>
+            <h1 className="text-xl font-semibold">
+              {m.admin_proxies_servers_groups_title()}
+            </h1>
             <p className="text-sm text-muted-foreground">
-              Organize hosts into groups mapped directly to Ansible inventory
-              sections.
+              {m.admin_proxies_servers_groups_description()}
             </p>
           </div>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle>Create Group</CardTitle>
+            <CardTitle>
+              {m.admin_proxies_servers_groups_create_title()}
+            </CardTitle>
             <CardDescription>
-              Use a lowercase Ansible-compatible slug (e.g.{" "}
-              <code>prod_tokyo</code> or <code>edge_jp</code>).
+              {m.admin_proxies_servers_groups_create_desc_prefix()}{" "}
+              <code>prod_tokyo</code>{" "}
+              {m.admin_proxies_servers_groups_create_desc_or()}{" "}
+              <code>edge_jp</code>).
             </CardDescription>
           </CardHeader>
           <CardPanel>
@@ -130,7 +140,9 @@ function HostGroupsPage(): React.ReactElement {
               }}
             >
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="hg-slug">Slug</Label>
+                <Label htmlFor="hg-slug">
+                  {m.admin_proxies_servers_groups_field_slug()}
+                </Label>
                 <Input
                   id="hg-slug"
                   placeholder="prod_tokyo"
@@ -140,20 +152,24 @@ function HostGroupsPage(): React.ReactElement {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="hg-name">Display Name</Label>
+                <Label htmlFor="hg-name">
+                  {m.admin_proxies_servers_groups_field_name()}
+                </Label>
                 <Input
                   id="hg-name"
-                  placeholder="Tokyo Production"
+                  placeholder={m.admin_proxies_servers_groups_field_name_placeholder()}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="hg-desc">Description</Label>
+                <Label htmlFor="hg-desc">
+                  {m.admin_proxies_servers_groups_field_description()}
+                </Label>
                 <Input
                   id="hg-desc"
-                  placeholder="Optional description"
+                  placeholder={m.admin_proxies_servers_groups_field_description_placeholder()}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
@@ -161,7 +177,7 @@ function HostGroupsPage(): React.ReactElement {
               <div className="flex items-center gap-3 sm:col-span-3">
                 <Button type="submit" disabled={createMutation.isPending}>
                   <PlusIcon className="size-4" />
-                  Create Group
+                  {m.admin_proxies_servers_groups_create_submit()}
                 </Button>
                 {error ? (
                   <span className="text-sm text-destructive">{error}</span>
@@ -174,14 +190,20 @@ function HostGroupsPage(): React.ReactElement {
         <div className="grid gap-6 md:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Groups ({groups.length})</CardTitle>
+              <CardTitle>
+                {m.admin_proxies_servers_groups_list_title({
+                  count: groups.length,
+                })}
+              </CardTitle>
             </CardHeader>
             <CardPanel className="flex flex-col gap-2">
               {isPending ? (
-                <p className="text-sm text-muted-foreground">Loading...</p>
+                <p className="text-sm text-muted-foreground">
+                  {m.admin_proxies_servers_groups_loading()}
+                </p>
               ) : groups.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No host groups yet.
+                  {m.admin_proxies_servers_groups_empty()}
                 </p>
               ) : (
                 groups.map((group) => (
@@ -200,13 +222,18 @@ function HostGroupsPage(): React.ReactElement {
                     >
                       <span className="font-medium">{group.name}</span>
                       <span className="font-mono text-xs text-muted-foreground">
-                        [{group.slug}] · {group.serverIds.length} hosts
+                        [{group.slug}] ·{" "}
+                        {m.admin_proxies_servers_groups_hosts_count({
+                          count: group.serverIds.length,
+                        })}
                       </span>
                     </button>
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Delete ${group.name}`}
+                      aria-label={m.admin_proxies_servers_groups_delete_aria({
+                        name: group.name,
+                      })}
                       onClick={() => deleteMutation.mutate(group.id)}
                     >
                       <Trash2Icon className="size-4" />
@@ -221,13 +248,15 @@ function HostGroupsPage(): React.ReactElement {
             <CardHeader>
               <CardTitle>
                 {selectedGroup
-                  ? `Members: ${selectedGroup.name}`
-                  : "Group Members"}
+                  ? m.admin_proxies_servers_groups_members_selected_title({
+                      name: selectedGroup.name,
+                    })
+                  : m.admin_proxies_servers_groups_members_title()}
               </CardTitle>
               <CardDescription>
                 {selectedGroup
-                  ? "Toggle hosts belonging to this inventory group."
-                  : "Select a group on the left to manage host memberships."}
+                  ? m.admin_proxies_servers_groups_members_desc_selected()
+                  : m.admin_proxies_servers_groups_members_desc_empty()}
               </CardDescription>
             </CardHeader>
             <CardPanel className="flex flex-col gap-2">
@@ -250,15 +279,19 @@ function HostGroupsPage(): React.ReactElement {
                           {host.address}
                         </span>
                       </span>
-                      <Badge variant={host.proxyEnabled ? "default" : "secondary"}>
-                        {host.proxyEnabled ? "Proxy + SSH" : "SSH Only"}
+                      <Badge
+                        variant={host.proxyEnabled ? "default" : "secondary"}
+                      >
+                        {host.proxyEnabled
+                          ? m.admin_proxies_servers_host_mode_proxy_ssh()
+                          : m.admin_proxies_servers_host_mode_ssh_only()}
                       </Badge>
                     </label>
                   );
                 })
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  No group selected.
+                  {m.admin_proxies_servers_groups_no_selection()}
                 </p>
               )}
             </CardPanel>

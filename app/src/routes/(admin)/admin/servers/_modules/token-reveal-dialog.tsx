@@ -87,7 +87,7 @@ export const TokenRevealDialog = createCallable<TokenRevealProps, void>(
                 type="button"
                 variant="secondary"
                 size="icon"
-                aria-label="Copy"
+                aria-label={m.common_action_copy()}
                 disabled={copying !== null}
                 loading={copying === "token"}
                 onClick={() =>
@@ -113,7 +113,7 @@ export const TokenRevealDialog = createCallable<TokenRevealProps, void>(
                   type="button"
                   variant="secondary"
                   size="icon"
-                  aria-label="Copy"
+                  aria-label={m.common_action_copy()}
                   disabled={copying !== null}
                   loading={copying === "command"}
                   onClick={() =>

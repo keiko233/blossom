@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { m } from "@/paraglide/messages";
 import { triggerHostProxyRebuild } from "@/query/automation";
 
 export interface HostRebuildCardProps {
@@ -40,7 +41,7 @@ export function HostRebuildCard({
   const rebuildMutation = useMutation({
     mutationFn: () => {
       if (!confirmed) {
-        throw new Error("Destructive rebuild confirmation is required");
+        throw new Error(m.admin_proxies_servers_rebuild_confirm_required());
       }
       return triggerHostProxyRebuild({
         data: {
@@ -59,7 +60,9 @@ export function HostRebuildCard({
     },
     onError: (err) => {
       setError(
-        err instanceof Error ? err.message : "Failed to trigger host rebuild",
+        err instanceof Error
+          ? err.message
+          : m.admin_proxies_servers_rebuild_failed(),
       );
     },
   });
@@ -68,18 +71,20 @@ export function HostRebuildCard({
     <Card>
       <CardHeader className="border-b py-4">
         <CardTitle className="text-sm font-semibold">
-          Rebuild & Restore Proxy Workload
+          {m.admin_proxies_servers_rebuild_title()}
         </CardTitle>
         <CardDescription>
-          Runs the Ansible <code>rebuild-proxy-host</code> pipeline on{" "}
-          <strong>{serverName}</strong>: OS reinstall preparation, baseline
-          hardening, and automatic <code>server-agent</code> OAuth enrollment.
+          {m.admin_proxies_servers_rebuild_description({
+            playbook: "rebuild-proxy-host",
+            server: serverName,
+            agent: "server-agent",
+          })}
         </CardDescription>
       </CardHeader>
       <CardPanel className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`rebuild-distro-${serverId}`}>
-            Target Linux Distribution
+            {m.admin_proxies_servers_rebuild_distro_label()}
           </Label>
           <select
             id={`rebuild-distro-${serverId}`}
@@ -102,8 +107,7 @@ export function HostRebuildCard({
             onChange={(e) => setConfirmed(e.target.checked)}
           />
           <span>
-            I understand this is a destructive rebuild operation on{" "}
-            <strong>{serverName}</strong>.
+            {m.admin_proxies_servers_rebuild_confirm({ server: serverName })}
           </span>
         </Label>
 
@@ -116,7 +120,7 @@ export function HostRebuildCard({
             onClick={() => rebuildMutation.mutate()}
           >
             <RotateCcwIcon className="size-4" />
-            Rebuild & Restore Proxy
+            {m.admin_proxies_servers_rebuild_submit()}
           </Button>
           {error ? (
             <span className="text-xs text-destructive">{error}</span>

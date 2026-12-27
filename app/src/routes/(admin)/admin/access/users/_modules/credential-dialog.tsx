@@ -50,7 +50,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
           type="button"
           variant="secondary"
           size="icon"
-          aria-label="Copy"
+          aria-label={m.common_action_copy()}
           loading={isCopying}
           onClick={() => void copy()}
         >

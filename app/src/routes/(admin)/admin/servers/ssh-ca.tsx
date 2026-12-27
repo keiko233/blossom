@@ -101,7 +101,9 @@ function SshKeysHubPage(): React.ReactElement {
     },
     onError: (err) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to generate SSH key",
+        err instanceof Error
+          ? err.message
+          : m.admin_proxies_servers_ssh_keys_generate_failed(),
       );
     },
   });
@@ -130,7 +132,9 @@ function SshKeysHubPage(): React.ReactElement {
     },
     onError: (err) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to import SSH key",
+        err instanceof Error
+          ? err.message
+          : m.admin_proxies_servers_ssh_keys_import_failed(),
       );
     },
   });
@@ -147,7 +151,9 @@ function SshKeysHubPage(): React.ReactElement {
     },
     onError: (err) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to delete SSH key",
+        err instanceof Error
+          ? err.message
+          : m.admin_proxies_servers_ssh_keys_delete_failed(),
       );
     },
   });
@@ -160,7 +166,9 @@ function SshKeysHubPage(): React.ReactElement {
     },
     onError: (err) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to initialize SSH CA",
+        err instanceof Error
+          ? err.message
+          : m.admin_proxies_servers_ssh_ca_init_failed(),
       );
     },
   });
@@ -173,7 +181,9 @@ function SshKeysHubPage(): React.ReactElement {
     },
     onError: (err) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to rotate SSH CA",
+        err instanceof Error
+          ? err.message
+          : m.admin_proxies_servers_ssh_ca_rotate_failed(),
       );
     },
   });
@@ -340,7 +350,7 @@ function SshKeysHubPage(): React.ReactElement {
                       onClick={() => rotateCaMutation.mutate()}
                     >
                       <RefreshCwIcon className="size-4" />
-                      Rotate SSH CA
+                      {m.admin_proxies_servers_ssh_ca_rotate()}
                     </Button>
                   ) : (
                     <Button
@@ -350,15 +360,14 @@ function SshKeysHubPage(): React.ReactElement {
                       onClick={() => generateCaMutation.mutate()}
                     >
                       <KeyRoundIcon className="size-4" />
-                      Initialize SSH CA
+                      {m.admin_proxies_servers_ssh_ca_init()}
                     </Button>
                   )}
                 </div>
                 {caKeys.length === 0 ? (
                   <Alert>
                     <AlertDescription>
-                      No SSH CA initialized. Static SSH keys above are used by
-                      default.
+                      {m.admin_proxies_servers_ssh_ca_empty()}
                     </AlertDescription>
                   </Alert>
                 ) : (
@@ -376,7 +385,11 @@ function SshKeysHubPage(): React.ReactElement {
                             ca.status === "active" ? "success" : "secondary"
                           }
                         >
-                          {ca.status}
+                          {ca.status === "active"
+                            ? m.admin_proxies_servers_ssh_ca_status_active()
+                            : ca.status === "retired"
+                              ? m.admin_proxies_servers_ssh_ca_status_retired()
+                              : m.admin_proxies_servers_ssh_ca_status_revoked()}
                         </Badge>
                       </div>
                       <code className="rounded bg-muted/50 p-2 text-xs break-all">

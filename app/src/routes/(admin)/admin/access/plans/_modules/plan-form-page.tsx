@@ -142,7 +142,7 @@ export function PlanFormPage({ plan }: PlanFormPageProps): React.ReactElement {
                         value={field.state.value}
                         onValueChange={(v) => field.handleChange(v)}
                         onBlur={field.handleBlur}
-                        placeholder="Premium Monthly"
+                        placeholder={m.admin_plans_field_name_placeholder()}
                       />
                     </Field>
                   )}

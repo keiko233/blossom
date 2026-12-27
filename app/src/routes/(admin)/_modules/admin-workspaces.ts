@@ -26,7 +26,7 @@ export function adminWorkspaceLinks() {
     },
     {
       id: "automation",
-      label: "Automation",
+      label: m.admin_workspace_automation(),
       href: "/admin/automation",
       icon: WorkflowIcon,
     },

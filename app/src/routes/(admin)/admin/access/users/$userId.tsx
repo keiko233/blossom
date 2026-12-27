@@ -392,7 +392,7 @@ function RouteComponent(): React.ReactElement {
                   variant="ghost"
                 />
               }
-              aria-label="Actions"
+              aria-label={m.common_table_actions()}
             >
               <EllipsisIcon />
             </MenuTrigger>
@@ -478,7 +478,9 @@ function RouteComponent(): React.ReactElement {
                           {m.admin_users_subs_col_traffic()}
                         </TableHead>
                         <TableHead>
-                          <span className="sr-only">Actions</span>
+                          <span className="sr-only">
+                            {m.common_table_actions()}
+                          </span>
                         </TableHead>
                       </TableRow>
                     </TableHeader>
@@ -527,7 +529,7 @@ function RouteComponent(): React.ReactElement {
                                       variant="ghost"
                                     />
                                   }
-                                  aria-label="Actions"
+                                  aria-label={m.common_table_actions()}
                                 >
                                   <EllipsisIcon />
                                 </MenuTrigger>

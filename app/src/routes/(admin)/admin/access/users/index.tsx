@@ -413,7 +413,7 @@ function RouteComponent(): React.ReactElement {
     }),
     columnHelper.display({
       id: "actions",
-      header: () => <span className="sr-only">Actions</span>,
+      header: () => <span className="sr-only">{m.common_table_actions()}</span>,
       cell: (info) => {
         const user = info.row.original;
         const isSelf = user.id === currentUser.id;
@@ -428,7 +428,7 @@ function RouteComponent(): React.ReactElement {
                     variant="ghost"
                   />
                 }
-                aria-label="Actions"
+                aria-label={m.common_table_actions()}
               >
                 <EllipsisIcon />
               </MenuTrigger>

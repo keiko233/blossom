@@ -64,7 +64,7 @@ Non-negotiable rules restated because violations carry high risk:
 
 - Run `pnpm` and `cargo` workspace commands from the repo root (app-only: `pnpm --filter @blossom/app <script>`; agent-only: `cargo test --workspace --locked`).
 - Never hand-edit generated files (`app/src/route-tree.gen.ts`, `app/src/paraglide/`, `app/drizzle/*/snapshot.json`, `server-agent/openapi/spec*.json`, lockfiles). Regenerate them as documented in [Generated files](docs/development/generated-files.md). After changing the agent-facing OpenAPI surface, regenerate `server-agent/openapi/spec*.json` and rebuild/test `server-agent/`.
-- All user-visible UI strings go through Paraglide (`m.some_key()`), with keys added in matching logical order to both `app/messages/en.json` and `app/messages/zh-cn.json`.
+- All user-visible UI strings go through Paraglide (`m.some_key()`), with keys added in matching logical order and identical `{placeholder}` parameters to both `app/messages/en.json` and `app/messages/zh-cn.json`. **Zero hardcoded English or Chinese copy** is permitted in routes, workspace navigation, breadcrumbs (`staticData.crumb`), form labels/placeholders, button/dialog/empty/error states, `aria-label`/`sr-only` labels, toasts, `Confirm.call(...)`, or UI renderings of backend catalog/status enums (map slugs/states to `m.*()`). Structural checks in `app/src/lib/i18n-integrity.test.ts` enforce locale key parity, placeholder parity, built-in playbook coverage, and hardcoded-label guardrails. See [App conventions](docs/development/app.md#internationalisation) and [UI design standard](docs/development/ui-design.md#9-i18n-and-tests-for-ui-work).
 
 ## 7. Code Style & Conventions
 
@@ -91,4 +91,4 @@ Follow [Workflow](docs/development/workflow.md).
 
 ## 10. Final Review
 
-Before finishing any task: the diff contains only requested changes; generated files are current or untouched; relevant checks ran (or omissions are explicitly reported); and no secrets, `.env.local` files, or build outputs are staged.
+Before finishing any task: the diff contains only requested changes; generated files are current or untouched; every user-visible string goes through Paraglide in both `en.json` and `zh-cn.json` with `i18n-integrity.test.ts` passing; relevant checks ran (or omissions are explicitly reported); and no secrets, `.env.local` files, or build outputs are staged.

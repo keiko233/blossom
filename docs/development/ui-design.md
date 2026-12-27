@@ -220,8 +220,9 @@ Blossom's primitives follow [Coss UI](https://coss.com/ui) (the `@coss` registry
 
 ## 9. i18n and tests for UI work
 
-- All visible strings go through Paraglide with keys added to `en.json` and `zh-cn.json` in the same logical position ([App conventions](app.md#internationalisation)). Prefix keys by area. When several people add keys in parallel, insert each block after its own existing anchor key so merges stay clean.
-- Vitest runs `.test.ts` files in Node and there are no DOM tests ([Testing and verification](testing.md#app-vitest)). Put layout math, view-model derivation, reducers, status mapping and codecs in plain modules under `app/src/lib/` and test them there. Verify component structure with `tsc --noEmit`, `pnpm fmt`, `pnpm lint`, a build for the affected deploy targets, and a manual pass at 1280, 1920 and 2560px in light and dark.
+- **Strict blocking rule:** Every visible string in new or edited UI (headings, descriptions, buttons, table headers, placeholders, empty/error states, breadcrumbs, workspace/mobile-nav labels, `aria-label`/`sr-only` text, toasts, confirmations, status badges, and backend catalog labels) MUST go through Paraglide with keys added to `en.json` and `zh-cn.json` in the same logical position and matching `{placeholder}` parameters ([App conventions](app.md#internationalisation)). Hardcoded English or Chinese UI copy is a review blocker. Prefix keys by area; when several people add keys in parallel, insert each block after its own existing anchor key so merges stay clean.
+- Keep `AdminMobileNav` / rail workspace labels concise enough to avoid mobile truncation (2–4 CJK characters or one short word in English), and verify both `en` and `zh-cn` views when adding or renaming navigation items.
+- Vitest runs `.test.ts` files in Node and there are no DOM tests ([Testing and verification](testing.md#app-vitest)). Put layout math, view-model derivation, reducers, status mapping and codecs in plain modules under `app/src/lib/` and test them there. Verify component structure with `tsc --noEmit`, `pnpm fmt`, `pnpm lint`, `pnpm test` (which runs `app/src/lib/i18n-integrity.test.ts`), a build for the affected deploy targets, and a manual pass at 1280, 1920 and 2560px in light and dark.
 
 ## 10. Review checklist
 
@@ -232,5 +233,5 @@ Blossom's primitives follow [Coss UI](https://coss.com/ui) (the `@coss` registry
 5. Widescreen: the page uses one of the R1-R5 recipes at `xl`/`2xl`/`3xl`.
 6. Tokens only; both themes checked; third-party widgets themed through tokens.
 7. Icon buttons have names, tooltips and focus rings; status is not color-only; shortcuts are listed.
-8. New strings exist in both locales; new logic has a `lib/` unit test; the checks from [Testing and verification](testing.md#commands) that fit the change ran, and anything not run is stated.
+8. **i18n check (blocking):** Zero hardcoded English/Chinese copy anywhere in the diff (including `crumb`, nav labels, placeholders, `aria-label`, `sr-only`, status badges, toasts, and backend catalog displays); keys and `{placeholders}` match in both `en.json` and `zh-cn.json`; `i18n-integrity.test.ts` passes; mobile-nav labels do not truncate. New logic has a `lib/` unit test; the checks from [Testing and verification](testing.md#commands) that fit the change ran, and anything not run is stated.
 9. Refresh-sensitive UI state (modes, wizard steps, tabs, filters, sort, pagination, non-secret selected/draft IDs) lives in validated URL search params or nested routes—not pure `useState`—with secrets kept strictly out of the URL ([App conventions](app.md#routes-and-pages)).

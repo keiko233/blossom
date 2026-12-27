@@ -59,7 +59,7 @@ export const SubscriptionLinkDialog = createCallable<
         <div className="flex flex-col gap-3 px-6">
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">
-              URL
+              {m.admin_users_subs_link_url_label()}
             </span>
             <div className="flex items-center gap-2 rounded-lg border bg-muted/32 p-3">
               <code className="min-w-0 flex-1 truncate font-mono text-xs">
@@ -69,7 +69,7 @@ export const SubscriptionLinkDialog = createCallable<
                 type="button"
                 variant="secondary"
                 size="icon"
-                aria-label="Copy"
+                aria-label={m.common_action_copy()}
                 loading={isCopying}
                 onClick={() => void copy()}
               >

@@ -32,6 +32,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { randomHex, randomPassword, randomUuid } from "@/lib/random";
+import { m } from "@/paraglide/messages";
 
 import {
   type AnyZod,
@@ -368,7 +369,7 @@ export function SchemaField({
                 type="button"
                 variant="secondary"
                 size="icon"
-                aria-label="Generate"
+                aria-label={m.schema_form_action_generate()}
                 onClick={() => field.handleChange(generate())}
               >
                 <RefreshCwIcon />
@@ -638,7 +639,7 @@ function RepeatableGroup({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label="Remove"
+                      aria-label={m.schema_form_action_remove()}
                       onClick={() => field.removeValue(index)}
                     >
                       <Trash2Icon />
@@ -714,7 +715,7 @@ function ScalarArrayField({
                     : parts,
                 );
               }}
-              placeholder="comma, separated"
+              placeholder={m.schema_form_array_placeholder()}
             />
             {help ? <FieldDescription>{help}</FieldDescription> : null}
           </Field>
