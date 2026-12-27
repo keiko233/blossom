@@ -12,8 +12,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+      server_agent: ${{ steps.filter.outputs.server_agent }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - id: filter
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            echo "server_agent=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          app=false
+          server_agent=false
+          while IFS= read -r path; do
+            [ -n "$path" ] || continue
+            case "$path" in
+              .github/workflows/test.yml|packages/contracts/fixtures/*)
+                app=true
+                server_agent=true
+                ;;
+              app/*|packages/*|scripts/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|Dockerfile|.dockerignore)
+                app=true
+                ;;
+              crates/*|server-agent/*|Cargo.toml|Cargo.lock)
+                server_agent=true
+                ;;
+            esac
+          done < <(git -c core.quotepath=false diff --name-only --no-renames HEAD^1 HEAD)
+
+          echo "Changed scopes: app=${app}, server_agent=${server_agent}"
+          echo "app=${app}" >> "$GITHUB_OUTPUT"
+          echo "server_agent=${server_agent}" >> "$GITHUB_OUTPUT"
+
   app:
     name: App tests and build
+    needs: changes
+    if: ${{ needs.changes.outputs.app == 'true' }}
     runs-on: ubuntu-latest
     # Disposable database for the tests that need real PostgreSQL
     # (app/src/db/admin-bootstrap.test.ts). Throwaway credentials; the service
@@ -66,6 +110,8 @@ jobs:
 
   server-agent:
     name: Server agent tests
+    needs: changes
+    if: ${{ needs.changes.outputs.server_agent == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -74,14 +120,26 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Run tests
-        run: cargo test --workspace --locked
-
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      - name: Run tests
+        run: cargo test --workspace --locked
+
       - name: Run Clippy
         run: cargo clippy --workspace --locked --all-targets --all-features -- -D warnings
+
+  # Run the Docker image builds and managed-TLS lifecycle test in parallel with
+  # `server-agent`. Building the musl binary with `dev` profile and caching
+  # Cargo state directly via `actions/cache` avoids the uncached release+LTO
+  # rebuild inside `Dockerfile.test` (previously ~4–5 minutes per run).
+  server-agent-docker:
+    name: Server agent Docker tests
+    needs: changes
+    if: ${{ needs.changes.outputs.server_agent == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v4
 
@@ -94,27 +152,73 @@ jobs:
           cache-from: type=gha,scope=server-agent-runtime-test
           cache-to: type=gha,mode=max,scope=server-agent-runtime-test
 
-      - name: Build server agent test image
+      - name: Build managed-TLS runtime image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: server-agent/Dockerfile.test
+          target: runtime
           load: true
-          tags: blossom/server-agent:managed-tls-test
-          build-args: |
-            BUILD_ID=managed-tls-test
-          cache-from: type=gha,scope=server-agent-test
-          cache-to: type=gha,mode=max,scope=server-agent-test
+          tags: blossom/server-agent:managed-tls-runtime
+          cache-from: type=gha,scope=server-agent-test-runtime
+          cache-to: type=gha,mode=max,scope=server-agent-test-runtime
+
+      - name: Prepare Rust cache key
+        id: rust-key
+        run: |
+          docker pull -q rust:alpine
+          version="$(docker run --rm rust:alpine rustc --version --verbose | sha256sum | awk '{print substr($1,1,12)}')"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Cargo registry and musl target
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git
+            target
+          key: server-agent-musl-dev-${{ steps.rust-key.outputs.version }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml') }}
+          restore-keys: |
+            server-agent-musl-dev-${{ steps.rust-key.outputs.version }}-
+
+      - name: Build server agent binary (musl dev)
+        run: |
+          set -euo pipefail
+          mkdir -p "${HOME}/.cargo/registry/cache" "${HOME}/.cargo/registry/index" "${HOME}/.cargo/git" target
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/app" -w /app \
+            -v "${HOME}/.cargo/registry:/usr/local/cargo/registry" \
+            -v "${HOME}/.cargo/git:/usr/local/cargo/git" \
+            -e AGENT_BUILD_ID=managed-tls-test \
+            -e CARGO_INCREMENTAL=0 \
+            -e CARGO_TERM_COLOR=always \
+            -e OPENSSL_STATIC=1 -e OPENSSL_NO_VENDOR=1 -e PKG_CONFIG_ALL_STATIC=1 \
+            rust:alpine sh -euc '
+              apk add --no-cache musl-dev build-base openssl-dev openssl-libs-static pkgconf
+              cargo build --locked -p server-agent
+            '
+          sudo chown -R "$(id -u):$(id -g)" "${HOME}/.cargo" target
+          chmod 0755 target/debug/server-agent
+
+      - name: Assemble managed-TLS test image
+        run: |
+          set -euo pipefail
+          cid="$(docker create blossom/server-agent:managed-tls-runtime)"
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          docker cp target/debug/server-agent "${cid}:/opt/blossom-seed/server-agent"
+          docker commit "$cid" blossom/server-agent:managed-tls-test
 
       - name: Test managed TLS lifecycle
         run: server-agent/scripts/test-managed-tls-docker.sh blossom/server-agent:managed-tls-test
 
-  # The release also ships macOS and Windows binaries (`build-workstation` in
-  # server-agent-release.yml). Linux tests cannot catch `cfg(unix)` or
-  # Linux-only code leaking into those builds, so compile them here on native
-  # runners, the same way the release does.
+  # Linux is the primary target. macOS and Windows workstation builds
+  # (`build-workstation` in server-agent-release.yml) only run on manual
+  # dispatch here (and at release time) so PR checks stay fast and avoid
+  # runner queue contention.
   server-agent-workstation:
     name: Server agent build (${{ matrix.target }})
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     strategy:
       fail-fast: false
       matrix:

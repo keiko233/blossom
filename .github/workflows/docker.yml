@@ -12,6 +12,16 @@ on:
         description: Commit SHA to build
         required: true
         type: string
+      build-app:
+        description: Build and publish the app image
+        required: false
+        default: true
+        type: boolean
+      build-server-agent:
+        description: Build and publish the server-agent image
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -22,28 +32,38 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       targets: ${{ steps.targets.outputs.targets }}
+      has-targets: ${{ steps.targets.outputs.has-targets }}
     steps:
       - id: targets
+        env:
+          BUILD_APP: ${{ inputs.build-app }}
+          BUILD_SERVER_AGENT: ${{ inputs.build-server-agent }}
         run: |
-          targets=$(jq -cn --arg repo "ghcr.io/$GITHUB_REPOSITORY" '
+          targets=$(jq -cn \
+            --arg repo "ghcr.io/$GITHUB_REPOSITORY" \
+            --argjson build_app "$BUILD_APP" \
+            --argjson build_server_agent "$BUILD_SERVER_AGENT" '
             [
-              {
+              (if $build_app then {
                 name: "app",
                 context: ".",
                 image: $repo
-              },
-              {
+              } else empty end),
+              (if $build_server_agent then {
                 name: "server-agent",
                 context: "./server-agent",
                 image: ($repo + "/server-agent")
-              }
+              } else empty end)
             ]')
+          has_targets=$(jq -rn --argjson targets "$targets" '($targets | length) > 0')
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "has-targets=$has_targets" >> "$GITHUB_OUTPUT"
 
   # Build each image natively per architecture (no QEMU emulation) and push
   # by digest; the merge job below assembles the multi-arch manifest.
   build:
     needs: prepare
+    if: ${{ needs.prepare.outputs.has-targets == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -97,6 +117,7 @@ jobs:
   # Combine the per-arch digests into one tagged multi-arch manifest per image.
   merge:
     needs: [prepare, build]
+    if: ${{ needs.prepare.outputs.has-targets == 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

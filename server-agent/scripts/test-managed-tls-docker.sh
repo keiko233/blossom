@@ -280,6 +280,9 @@ echo "phase 2 ok"
 # ── Phase 3: stale malformed LKG must be repaired, never launched ────────────
 echo "== phase 3: stale malformed LKG repair =="
 stop_agent
+# Restart the mock so wait_healthy_heartbeat cannot return immediately on
+# phase 2's stale heartbeat before the phase 3 container repairs LKG.
+stop_mock
 
 # Corrupt the authoritative LKG with the historical escaped/non-PEM inline
 # material while keeping valid generation material on disk. The agent must
@@ -325,6 +328,7 @@ cat >"$state_dir/last-known-good.json" <<'JSON'
 }
 JSON
 
+start_mock
 start_agent
 wait_healthy_heartbeat
 assert_clean_active "ESCAPED-NOT-REAL-PEM"
