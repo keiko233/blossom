@@ -4,15 +4,19 @@ import type { ServerSshProfileDTO } from "@blossom/contracts/ssh";
 import type { SshJobDTO } from "@blossom/contracts/ssh-host-ops";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { cva } from "class-variance-authority";
 import {
+  AlertTriangleIcon,
   BotIcon,
   CheckCircle2Icon,
+  CircleIcon,
   RefreshCwIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
+  XCircleIcon,
 } from "lucide-react";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +31,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Confirm } from "@/components/ui/confirm";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { StatusDot } from "@/components/ui/status-dot";
 import { toastManager } from "@/components/ui/toast";
 import { useLockFn } from "@/hooks/use-lock-fn";
@@ -34,9 +39,15 @@ import { currentIdentities } from "@/lib/agent-connection";
 import { formatDateTime } from "@/lib/format";
 import type { SshSecurityAudit } from "@/lib/ssh-hardening";
 import {
+  buildAgentInstallTimeline,
+  extractAgentInstallErrorCode,
+  isAgentInstallJobActive,
+  isSshJobTerminal,
   sshFindingTone,
   sshHardeningAckRequired,
   sshHardeningBlock,
+  type AgentInstallTimelineKey,
+  type AgentInstallTimelineState,
   type SshHardeningBlock,
 } from "@/lib/ssh-ops-view";
 import { m } from "@/paraglide/messages";
@@ -258,6 +269,211 @@ const installStageLabel: JobStageLabels = (stage) => {
   }
 };
 
+const installStepRowVariants = cva(
+  "flex items-start gap-2.5 py-2 text-sm transition-colors",
+  {
+    variants: {
+      state: {
+        pending: "text-muted-foreground",
+        running: "text-foreground font-medium",
+        done: "text-foreground",
+        warning: "text-warning-foreground",
+        error: "text-destructive-foreground",
+      },
+    },
+  },
+);
+
+function installStepLabel(key: AgentInstallTimelineKey): string {
+  switch (key) {
+    case "preflight":
+      return m.admin_proxies_servers_ssh_ops_agent_install_step_preflight();
+    case "downloading_agent":
+      return m.admin_proxies_servers_ssh_ops_agent_install_step_downloading_agent();
+    case "github_proxy_fallback":
+      return m.admin_proxies_servers_ssh_ops_agent_install_step_github_proxy_fallback();
+    case "ghcr_proxy_fallback":
+      return m.admin_proxies_servers_ssh_ops_agent_install_step_ghcr_proxy_fallback();
+    case "preparing_runtime":
+      return m.admin_proxies_servers_ssh_ops_agent_install_step_preparing_runtime();
+    case "downloading_sing_box":
+      return m.admin_proxies_servers_ssh_ops_agent_install_step_downloading_sing_box();
+    case "enrolling_grant":
+      return m.admin_proxies_servers_ssh_ops_agent_install_step_enrolling_grant();
+    case "starting_agent":
+      return m.admin_proxies_servers_ssh_ops_agent_install_step_starting_agent();
+    case "waiting_hello":
+      return m.admin_proxies_servers_ssh_ops_agent_install_step_waiting_hello();
+  }
+}
+
+function installErrorDescription(code: string): string {
+  switch (code) {
+    case "operation_in_progress":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_operation_in_progress();
+    case "docker_required":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_docker_required();
+    case "root_required_for_docker":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_root_required_for_docker();
+    case "systemd_required":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_systemd_required();
+    case "sudo_required":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_sudo_required();
+    case "unsupported_os":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_unsupported_os();
+    case "unsupported_architecture":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_unsupported_architecture();
+    case "replace_confirmation_required":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_replace_confirmation_required();
+    case "enrollment_failed":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_enrollment_failed();
+    case "service_inactive":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_service_inactive();
+    case "sing_box_resolve_failed":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_sing_box_resolve_failed();
+    case "missing_tool":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_missing_tool();
+    case "install_timeout":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_install_timeout();
+    case "preflight_failed":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_preflight_failed();
+    case "step_up_required":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_step_up_required();
+    case "full_sudo_required":
+      return m.admin_proxies_servers_ssh_ops_agent_install_error_full_sudo_required();
+    default:
+      return m.admin_proxies_servers_ssh_ops_agent_install_start_error({
+        code,
+      });
+  }
+}
+
+function TimelineStepIcon({
+  state,
+}: {
+  state: AgentInstallTimelineState;
+}): React.ReactElement {
+  switch (state) {
+    case "done":
+      return (
+        <CheckCircle2Icon
+          className="mt-0.5 size-4 shrink-0 text-success-foreground"
+          aria-hidden
+        />
+      );
+    case "running":
+      return (
+        <Spinner className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+      );
+    case "warning":
+      return (
+        <AlertTriangleIcon
+          className="mt-0.5 size-4 shrink-0 text-warning-foreground"
+          aria-hidden
+        />
+      );
+    case "error":
+      return (
+        <XCircleIcon
+          className="mt-0.5 size-4 shrink-0 text-destructive-foreground"
+          aria-hidden
+        />
+      );
+    case "pending":
+      return (
+        <CircleIcon
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground/50"
+          aria-hidden
+        />
+      );
+  }
+}
+
+function AgentInstallTimeline({
+  job,
+  runtimeMode,
+  agentConnected,
+}: {
+  job: SshJobDTO | null;
+  runtimeMode: "docker" | "systemd";
+  agentConnected: boolean;
+}): React.ReactElement {
+  const steps = buildAgentInstallTimeline({
+    job,
+    runtimeMode,
+    agentConnected,
+  });
+  const progress = job?.progressPayload ?? null;
+  const hostFacts = [
+    progress?.os ?? null,
+    progress?.architecture ?? null,
+    progress?.runtimeMode ?? runtimeMode,
+  ].filter((part): part is string => Boolean(part));
+  const status: SshJobDTO["status"] = job?.status ?? "queued";
+
+  return (
+    <div
+      data-slot="agent-install-timeline"
+      className="flex flex-col gap-3 border-t pt-4"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium">
+            {m.admin_proxies_servers_ssh_ops_agent_install_job_title()}
+          </span>
+          <Badge variant={jobTone(status)} size="sm">
+            {jobStatusLabel(status)}
+          </Badge>
+          {job?.stage ? (
+            <span className="min-w-0 truncate text-xs text-muted-foreground">
+              {installStageLabel(job.stage)}
+            </span>
+          ) : null}
+        </div>
+        {job?.completedAt ? (
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {formatDateTime(job.completedAt)}
+          </span>
+        ) : job?.startedAt ? (
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {formatDateTime(job.startedAt)}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        {hostFacts.length > 0 ? (
+          <span className="font-mono">{hostFacts.join(" · ")}</span>
+        ) : null}
+        {job?.id ? (
+          <span className="truncate font-mono text-[0.6875rem]">{job.id}</span>
+        ) : null}
+      </div>
+
+      <ol className="flex flex-col divide-y">
+        {steps.map((step) => (
+          <li
+            key={step.key}
+            data-slot="agent-install-step"
+            data-state={step.state}
+            className={installStepRowVariants({ state: step.state })}
+          >
+            <TimelineStepIcon state={step.state} />
+            <span className="min-w-0 flex-1">{installStepLabel(step.key)}</span>
+            {step.at ? (
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                {formatDateTime(step.at)}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 export function SshAgentInstallCard({
   serverId,
   profile,
@@ -268,9 +484,8 @@ export function SshAgentInstallCard({
   const queryClient = useQueryClient();
   const { data: servers } = useServerList();
   const liveServer = servers?.find((row) => row.id === serverId);
-  const identityQueryKey = [...AGENT_IDENTITY_QUERY_KEY, serverId];
   const identityQuery = useQuery({
-    queryKey: identityQueryKey,
+    queryKey: [...AGENT_IDENTITY_QUERY_KEY, serverId],
     queryFn: () => getAgentIdentityState({ data: { serverId } }),
     refetchInterval: 5_000,
   });
@@ -281,6 +496,7 @@ export function SshAgentInstallCard({
   >(undefined);
   const [jobId, setJobId] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const invalidatedJobIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (initialActiveGeneration !== undefined || !identityQuery.data) return;
@@ -303,6 +519,7 @@ export function SshAgentInstallCard({
     isRootUser ? "docker" : "systemd",
   );
   const effectiveRuntimeMode = isRootUser ? runtimeMode : "systemd";
+
   const install = useMutation({
     mutationFn: (confirmReplace: boolean) =>
       installSshAgentFn({
@@ -315,16 +532,66 @@ export function SshAgentInstallCard({
       }),
   });
 
+  const jobsQuery = useQuery({
+    queryKey: ["admin", "ssh-jobs", serverId],
+    queryFn: () => listServerSshJobsFn({ data: { serverId } }),
+    retry: false,
+    refetchInterval: (query) => {
+      const latest = query.state.data?.find(
+        (job) => job.kind === "agent_install",
+      );
+      if (install.isPending) return 1_000;
+      return latest && isAgentInstallJobActive(latest) ? 1_000 : false;
+    },
+  });
+
+  const latestInstallJob =
+    jobsQuery.data?.find((job) => job.kind === "agent_install") ?? null;
+  const activeInstallJob =
+    latestInstallJob && isAgentInstallJobActive(latestInstallJob)
+      ? latestInstallJob
+      : null;
+  const trackedJobId =
+    jobId ?? activeInstallJob?.id ?? latestInstallJob?.id ?? null;
+
+  const trackedJobQuery = useQuery({
+    queryKey: ["admin", "ssh-job", trackedJobId],
+    queryFn: () => getSshJobFn({ data: { jobId: trackedJobId! } }),
+    enabled: trackedJobId !== null,
+    retry: false,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data && isSshJobTerminal(data.status)) return false;
+      if (data && !isAgentInstallJobActive(data)) return false;
+      return 1_000;
+    },
+  });
+
+  const displayedJob =
+    trackedJobQuery.data ??
+    (trackedJobId && latestInstallJob?.id === trackedJobId
+      ? latestInstallJob
+      : activeInstallJob);
+  const isBusy = install.isPending || activeInstallJob !== null;
+
   useEffect(() => {
-    const status = install.data?.status;
-    if (status !== "succeeded" && status !== "rolled_back") return;
-    void queryClient.invalidateQueries({ queryKey: identityQueryKey });
+    if (!displayedJob) return;
+    if (
+      displayedJob.status !== "succeeded" &&
+      displayedJob.status !== "rolled_back"
+    ) {
+      return;
+    }
+    if (invalidatedJobIdRef.current === displayedJob.id) return;
+    invalidatedJobIdRef.current = displayedJob.id;
+    void queryClient.invalidateQueries({
+      queryKey: [...AGENT_IDENTITY_QUERY_KEY, serverId],
+    });
     void queryClient.invalidateQueries({ queryKey: SERVERS_QUERY_KEY });
-  }, [identityQueryKey, install.data?.status, queryClient]);
+  }, [displayedJob, queryClient, serverId]);
 
   const start = useLockFn(async () => {
-    setErrorCode(null);
-    setJobId(null);
+    if (isBusy || !installReady) return;
     let replace = false;
     if (active !== null) {
       const ok = await Confirm.call({
@@ -339,32 +606,58 @@ export function SshAgentInstallCard({
       replace = true;
     }
 
+    setErrorCode(null);
+    setJobId(null);
+    void queryClient.invalidateQueries({
+      queryKey: ["admin", "ssh-jobs", serverId],
+    });
+
     try {
       const result = await install.mutateAsync(replace);
       setJobId(result.jobId);
+      void queryClient.invalidateQueries({
+        queryKey: ["admin", "ssh-jobs", serverId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["admin", "ssh-job", result.jobId],
+      });
       if (result.status === "succeeded") {
         toastManager.add({
           type: "success",
           title: m.admin_proxies_servers_ssh_ops_agent_install_finished(),
         });
-        void queryClient.invalidateQueries({ queryKey: identityQueryKey });
-        void queryClient.invalidateQueries({ queryKey: SERVERS_QUERY_KEY });
       } else {
         setErrorCode(result.errorCode ?? "internal");
       }
-    } catch {
-      setErrorCode("start_failed");
+    } catch (error) {
+      setErrorCode(extractAgentInstallErrorCode(error));
+      void queryClient.invalidateQueries({
+        queryKey: ["admin", "ssh-jobs", serverId],
+      });
     }
   });
 
+  const displayErrorCode = install.isPending
+    ? null
+    : (errorCode ??
+      (displayedJob &&
+      (displayedJob.status === "failed" ||
+        displayedJob.status === "rolled_back" ||
+        displayedJob.status === "cancelled")
+        ? (displayedJob.errorCode ?? "internal")
+        : null));
+  const displayStatus =
+    install.isPending && !activeInstallJob
+      ? "running"
+      : (displayedJob?.status ?? install.data?.status);
   const newGenerationActive =
     active !== null &&
     initialActiveGeneration !== undefined &&
     (initialActiveGeneration === null ||
       active.generation > initialActiveGeneration);
   const agentConnected =
-    install.data?.status === "succeeded" &&
-    newGenerationActive &&
+    displayStatus === "succeeded" &&
+    (newGenerationActive || connectedNow) &&
     hasAgentTraffic;
 
   return (
@@ -454,6 +747,8 @@ export function SshAgentInstallCard({
               <Button
                 type="button"
                 size="sm"
+                disabled={isBusy}
+                aria-pressed={effectiveRuntimeMode === "docker"}
                 variant={
                   effectiveRuntimeMode === "docker" ? "default" : "outline"
                 }
@@ -465,6 +760,8 @@ export function SshAgentInstallCard({
             <Button
               type="button"
               size="sm"
+              disabled={isBusy}
+              aria-pressed={effectiveRuntimeMode === "systemd"}
               variant={
                 effectiveRuntimeMode === "systemd" ? "default" : "outline"
               }
@@ -473,21 +770,19 @@ export function SshAgentInstallCard({
               {m.admin_proxies_servers_ssh_ops_agent_runtime_systemd()}
             </Button>
           </div>
-          {!isRootUser ? (
-            <p className="text-xs text-muted-foreground">
-              {m.admin_proxies_servers_ssh_ops_agent_runtime_root_note()}
-            </p>
-          ) : null}
+          <p className="text-xs text-muted-foreground">
+            {!isRootUser
+              ? m.admin_proxies_servers_ssh_ops_agent_runtime_root_note()
+              : effectiveRuntimeMode === "docker"
+                ? m.admin_proxies_servers_ssh_ops_agent_install_mode_docker_note()
+                : m.admin_proxies_servers_ssh_ops_agent_install_mode_systemd_note()}
+          </p>
         </div>
-
-        <p className="text-xs text-muted-foreground">
-          {m.admin_proxies_servers_ssh_ops_agent_install_note()}
-        </p>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            loading={install.isPending}
-            disabled={!installReady}
+            loading={isBusy}
+            disabled={!installReady || isBusy}
             onClick={() => void start()}
           >
             <RefreshCwIcon aria-hidden />
@@ -510,25 +805,24 @@ export function SshAgentInstallCard({
           ) : null}
         </div>
 
-        {errorCode ? (
+        {displayErrorCode ? (
           <Alert
-            variant={
-              install.data?.status === "rolled_back" ? "warning" : "error"
-            }
+            variant={displayStatus === "rolled_back" ? "warning" : "error"}
           >
             <ShieldAlertIcon aria-hidden />
             <AlertTitle>
-              {install.data?.status === "rolled_back"
+              {displayStatus === "rolled_back"
                 ? m.admin_proxies_servers_ssh_ops_agent_install_rolled_back()
                 : m.admin_proxies_servers_ssh_ops_agent_install_failed({
-                    code: errorCode,
+                    code: displayErrorCode,
                   })}
             </AlertTitle>
-            {install.data?.status !== "rolled_back" ? (
-              <AlertDescription>
-                <span className="font-mono text-xs">
-                  {m.admin_proxies_servers_ssh_ops_agent_install_start_error({
-                    code: errorCode,
+            {displayStatus !== "rolled_back" ? (
+              <AlertDescription className="flex flex-col gap-1">
+                <span>{installErrorDescription(displayErrorCode)}</span>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {m.admin_proxies_servers_ssh_ops_job_error({
+                    code: displayErrorCode,
                   })}
                 </span>
               </AlertDescription>
@@ -536,14 +830,13 @@ export function SshAgentInstallCard({
           </Alert>
         ) : null}
 
-        <SshOperationProgress
-          serverId={serverId}
-          kind="agent_install"
-          pending={install.isPending}
-          jobId={jobId}
-          title={m.admin_proxies_servers_ssh_ops_agent_install_job_title()}
-          stageLabel={installStageLabel}
-        />
+        {install.isPending || displayedJob ? (
+          <AgentInstallTimeline
+            job={install.isPending && !activeInstallJob ? null : displayedJob}
+            runtimeMode={effectiveRuntimeMode}
+            agentConnected={agentConnected}
+          />
+        ) : null}
 
         {agentConnected ? (
           <Alert variant="success">
@@ -555,7 +848,7 @@ export function SshAgentInstallCard({
               {m.admin_proxies_servers_ssh_ops_agent_install_connected_description()}
             </AlertDescription>
           </Alert>
-        ) : install.data?.status === "succeeded" ? (
+        ) : displayStatus === "succeeded" ? (
           <Alert variant="info">
             <BotIcon aria-hidden />
             <AlertTitle>

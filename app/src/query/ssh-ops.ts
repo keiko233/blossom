@@ -40,6 +40,7 @@ import {
 } from "@/lib/ssh-job-runner";
 import { querySshJournal } from "@/lib/ssh-logs";
 import { createOperationLeaseStore } from "@/lib/ssh-operation-lock";
+import { sanitizeAgentInstallProgress } from "@/lib/ssh-ops-view";
 import {
   loadServerSshTarget,
   openServerSshSession,
@@ -108,6 +109,10 @@ function toSshJobDTO(row: ServerSshJob): SshJobDTO {
     kind: row.kind,
     status: row.status,
     stage: row.stage,
+    progressPayload:
+      row.kind === "agent_install"
+        ? sanitizeAgentInstallProgress(row.progressPayload)
+        : null,
     errorCode: row.errorCode,
     errorMessage: row.errorMessage,
     startedAt: row.startedAt,

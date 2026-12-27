@@ -111,6 +111,50 @@ export const SSH_SFTP_TEXT_MAX_BYTES = 1024 * 1024;
 
 // --- Jobs ---
 
+export const AGENT_INSTALL_STEP_KEYS = [
+  "downloading_agent",
+  "github_proxy_fallback",
+  "ghcr_proxy_fallback",
+  "preparing_runtime",
+  "downloading_sing_box",
+  "enrolling_grant",
+  "starting_agent",
+] as const;
+export type AgentInstallStepKey = (typeof AGENT_INSTALL_STEP_KEYS)[number];
+
+export const AGENT_INSTALL_STEP_STATUSES = [
+  "running",
+  "done",
+  "warning",
+  "error",
+] as const;
+export type AgentInstallStepStatus =
+  (typeof AGENT_INSTALL_STEP_STATUSES)[number];
+
+export const agentInstallStepEntrySchema = z
+  .object({
+    key: z.enum(AGENT_INSTALL_STEP_KEYS),
+    status: z.enum(AGENT_INSTALL_STEP_STATUSES),
+    at: z.string().min(1).max(64),
+  })
+  .strict();
+export type AgentInstallStepEntry = z.infer<typeof agentInstallStepEntrySchema>;
+
+/**
+ * Secret-free metadata recorded for `agent_install` jobs. Never carries raw
+ * remote output, enrollment grants, or credentials.
+ */
+export const agentInstallProgressSchema = z
+  .object({
+    runtimeMode: z.enum(["docker", "systemd"]).optional(),
+    architecture: z.enum(["amd64", "arm64"]).optional(),
+    os: z.string().max(128).nullable().optional(),
+    replace: z.boolean().optional(),
+    steps: z.array(agentInstallStepEntrySchema).max(32).optional(),
+  })
+  .strict();
+export type AgentInstallProgress = z.infer<typeof agentInstallProgressSchema>;
+
 export const sshJobDtoSchema = z
   .object({
     id: z.string().min(1).max(128),
@@ -118,6 +162,7 @@ export const sshJobDtoSchema = z
     kind: z.string().min(1).max(64),
     status: z.enum(SSH_JOB_STATUSES),
     stage: z.string().max(64).nullable(),
+    progressPayload: agentInstallProgressSchema.nullable().optional(),
     errorCode: z.string().max(64).nullable(),
     errorMessage: z.string().max(512).nullable(),
     startedAt: z.date().nullable(),
