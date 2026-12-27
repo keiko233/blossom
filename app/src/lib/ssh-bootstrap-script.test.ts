@@ -29,9 +29,10 @@ describe("buildSshBootstrapCommand", () => {
 });
 
 describe("renderSshBootstrapScript", () => {
-  it("installs CA trust, principals and uploads host keys without Python", () => {
+  it("installs CA trust, principals and uploads host keys without Python for non-root users", () => {
     const script = renderSshBootstrapScript({
       ...base,
+      username: "blossom-ops",
       privilegeProfile: "read_only",
     });
     expect(script).toMatch(/^#!\/bin\/sh\n/);
@@ -50,9 +51,10 @@ describe("renderSshBootstrapScript", () => {
     execFileSync("sh", ["-n"], { input: script });
   });
 
-  it("renders root-equivalent sudo only for full_sudo", () => {
+  it("renders root-equivalent sudo only for non-root full_sudo", () => {
     const script = renderSshBootstrapScript({
       ...base,
+      username: "blossom-ops",
       privilegeProfile: "full_sudo",
     });
     expect(script).toContain("visudo -cf");
@@ -60,13 +62,33 @@ describe("renderSshBootstrapScript", () => {
     execFileSync("sh", ["-n"], { input: script });
   });
 
+  it("idempotently appends a static key for root without creating users or sudoers", () => {
+    const script = renderSshBootstrapScript({
+      ...base,
+      username: "root",
+      privilegeProfile: "full_sudo",
+      staticPublicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIStatic",
+    });
+    expect(script).toContain("authorized_keys");
+    expect(script).toContain("grep -qxF");
+    expect(script).toContain("AAAAIStatic");
+    expect(script).not.toContain("TrustedUserCAKeys");
+    expect(script).not.toContain("useradd");
+    expect(script).not.toContain("blossom-ops");
+    expect(script).not.toContain("visudo");
+    expect(script).toContain("TARGET_HOME=/root");
+    execFileSync("sh", ["-n"], { input: script });
+  });
+
   it("installs one static key instead of CA trust when requested", () => {
     const script = renderSshBootstrapScript({
       ...base,
+      username: "blossom-ops",
       privilegeProfile: "read_only",
       staticPublicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIStatic",
     });
     expect(script).toContain("authorized_keys");
+    expect(script).toContain("grep -qxF");
     expect(script).toContain("AAAAIStatic");
     expect(script).not.toContain("TrustedUserCAKeys");
     execFileSync("sh", ["-n"], { input: script });
@@ -75,8 +97,9 @@ describe("renderSshBootstrapScript", () => {
   it("escapes single quotes in the control-plane URL and token context", () => {
     const script = renderSshBootstrapScript({
       ...base,
+      username: "root",
       setupToken: "onb_'quoted'",
-      privilegeProfile: "read_only",
+      privilegeProfile: "full_sudo",
     });
     expect(script).toContain(`'onb_'\\''quoted'\\'''`);
     execFileSync("sh", ["-n"], { input: script });

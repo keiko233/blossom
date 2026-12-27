@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { UploadIcon } from "lucide-react";
 import type React from "react";
@@ -15,10 +15,19 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { HOST_CSV_TEMPLATE, parseHostCsv } from "@/lib/host-csv-import";
+import { m } from "@/paraglide/messages";
 import { bulkImportHosts } from "@/query/host-bulk-import";
 import { HOST_GROUPS_QUERY_KEY } from "@/query/host-groups";
 import { SERVERS_QUERY_KEY } from "@/query/servers";
+import { listSshKeys, SSH_KEYS_QUERY_KEY } from "@/query/ssh-keys";
 
 export const Route = createFileRoute("/(admin)/admin/servers/import")({
   staticData: {
@@ -32,17 +41,31 @@ function BulkImportHostsPage(): React.ReactElement {
   const navigate = useNavigate();
   const [csvText, setCsvText] = useState(HOST_CSV_TEMPLATE);
   const [defaultProxyEnabled, setDefaultProxyEnabled] = useState(false);
+  const [selectedKeyId, setSelectedKeyId] = useState<string>("");
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const { data: sshKeys = [] } = useQuery({
+    queryKey: SSH_KEYS_QUERY_KEY,
+    queryFn: () => listSshKeys(),
+  });
+  const effectiveKeyId = selectedKeyId || sshKeys[0]?.id || "";
 
   const preview = useMemo(
     () => parseHostCsv(csvText, { defaultProxyEnabled }),
     [csvText, defaultProxyEnabled],
   );
+  const needsStaticKey = preview.rows.some(
+    (row) => row.authStrategy === "static_key",
+  );
 
   const importMutation = useMutation({
     mutationFn: () =>
       bulkImportHosts({
-        data: { csv: csvText, defaultProxyEnabled },
+        data: {
+          csv: csvText,
+          defaultProxyEnabled,
+          ...(effectiveKeyId ? { sshKeyId: effectiveKeyId } : {}),
+        },
       }),
     onSuccess: async () => {
       setSubmitError(null);
@@ -78,7 +101,9 @@ function BulkImportHostsPage(): React.ReactElement {
             <CardTitle>CSV Input</CardTitle>
             <CardDescription>
               Required headers: <code>name,host</code>. Optional:{" "}
-              <code>port,username,authStrategy,tags,groups,proxyEnabled,remark</code>{" "}
+              <code>
+                port,username,authStrategy,tags,groups,proxyEnabled,remark
+              </code>{" "}
               (separate multiple tags/groups with <code>;</code>).
             </CardDescription>
           </CardHeader>
@@ -110,11 +135,39 @@ function BulkImportHostsPage(): React.ReactElement {
               </div>
             ) : null}
 
+            <div className="flex max-w-sm flex-col gap-2">
+              <Label htmlFor="bulk-import-ssh-key">
+                {m.admin_proxies_servers_bulk_import_ssh_key_label()}
+              </Label>
+              <Select
+                items={sshKeys.map((key) => ({
+                  value: key.id,
+                  label: `${key.name} (${key.fingerprintSha256.slice(0, 18)}…)`,
+                }))}
+                value={effectiveKeyId}
+                onValueChange={(value) => setSelectedKeyId(String(value))}
+              >
+                <SelectTrigger id="bulk-import-ssh-key">
+                  <SelectValue
+                    placeholder={m.admin_proxies_servers_bulk_import_ssh_key_placeholder()}
+                  />
+                </SelectTrigger>
+                <SelectPopup>
+                  {sshKeys.map((key) => (
+                    <SelectItem key={key.id} value={key.id}>
+                      {key.name} ({key.fingerprintSha256.slice(0, 18)}…)
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            </div>
+
             <div className="flex items-center gap-3">
               <Button
                 disabled={
                   preview.rows.length === 0 ||
                   preview.errors.length > 0 ||
+                  (needsStaticKey && !effectiveKeyId) ||
                   importMutation.isPending
                 }
                 onClick={() => importMutation.mutate()}
@@ -153,7 +206,9 @@ function BulkImportHostsPage(): React.ReactElement {
                       {row.username}@{row.host}:{row.port}
                     </td>
                     <td className="py-2 pr-4">
-                      <Badge variant={row.proxyEnabled ? "default" : "secondary"}>
+                      <Badge
+                        variant={row.proxyEnabled ? "default" : "secondary"}
+                      >
                         {row.proxyEnabled ? "Proxy + SSH" : "SSH Only"}
                       </Badge>
                     </td>

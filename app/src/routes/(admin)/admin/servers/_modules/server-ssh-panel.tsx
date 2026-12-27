@@ -93,6 +93,7 @@ const pinSourceLabel: Record<PinnedHostKeySource, () => string> = {
   agent_report: m.admin_proxies_servers_ssh_connection_pin_source_agent_report,
   manual_fingerprint:
     m.admin_proxies_servers_ssh_connection_pin_source_manual_fingerprint,
+  tofu: () => "TOFU",
 };
 
 function Fact({

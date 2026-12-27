@@ -298,10 +298,20 @@ export function SshAgentInstallCard({
     profile.privilegeProfile === "full_sudo" &&
     pending === null;
 
+  const isRootUser = profile.username === "root";
+  const [runtimeMode, setRuntimeMode] = useState<"docker" | "systemd">(
+    isRootUser ? "docker" : "systemd",
+  );
+  const effectiveRuntimeMode = isRootUser ? runtimeMode : "systemd";
   const install = useMutation({
     mutationFn: (confirmReplace: boolean) =>
       installSshAgentFn({
-        data: { serverId, release: null, confirmReplace },
+        data: {
+          serverId,
+          release: null,
+          runtimeMode: effectiveRuntimeMode,
+          confirmReplace,
+        },
       }),
   });
 
@@ -433,6 +443,41 @@ export function SshAgentInstallCard({
               label={m.admin_proxies_servers_ssh_ops_agent_install_preflight_release()}
             />
           </ul>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            {m.admin_proxies_servers_ssh_ops_agent_runtime_label()}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {isRootUser ? (
+              <Button
+                type="button"
+                size="sm"
+                variant={
+                  effectiveRuntimeMode === "docker" ? "default" : "outline"
+                }
+                onClick={() => setRuntimeMode("docker")}
+              >
+                {m.admin_proxies_servers_ssh_ops_agent_runtime_docker()}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant={
+                effectiveRuntimeMode === "systemd" ? "default" : "outline"
+              }
+              onClick={() => setRuntimeMode("systemd")}
+            >
+              {m.admin_proxies_servers_ssh_ops_agent_runtime_systemd()}
+            </Button>
+          </div>
+          {!isRootUser ? (
+            <p className="text-xs text-muted-foreground">
+              {m.admin_proxies_servers_ssh_ops_agent_runtime_root_note()}
+            </p>
+          ) : null}
         </div>
 
         <p className="text-xs text-muted-foreground">
@@ -656,9 +701,10 @@ export function SshHardeningCard({
   const [auditError, setAuditError] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [applyError, setApplyError] = useState<string | null>(null);
+  const isRootLogin = profile.username === "root";
   const [disablePasswordAuthentication, setDisablePasswordAuthentication] =
     useState(true);
-  const [blockRootLogin, setBlockRootLogin] = useState(true);
+  const [blockRootLogin, setBlockRootLogin] = useState(!isRootLogin);
   const [acknowledgePasswordLogins, setAcknowledgePasswordLogins] =
     useState(false);
 
@@ -731,7 +777,8 @@ export function SshHardeningCard({
         try {
           const result = await applyMutation.mutateAsync({
             disablePasswordAuthentication,
-            permitRootLogin: blockRootLogin ? "no" : "prohibit-password",
+            permitRootLogin:
+              isRootLogin || !blockRootLogin ? "prohibit-password" : "no",
             acknowledgePasswordLogins,
           });
           setJobId(result.jobId);
@@ -989,14 +1036,21 @@ export function SshHardeningCard({
               </label>
               <label className="flex items-start gap-2 text-sm">
                 <Checkbox
-                  checked={blockRootLogin}
-                  disabled={block !== null}
+                  checked={isRootLogin ? false : blockRootLogin}
+                  disabled={block !== null || isRootLogin}
                   onCheckedChange={(checked) =>
                     setBlockRootLogin(checked === true)
                   }
                 />
-                <span>
-                  {m.admin_proxies_servers_ssh_ops_hardening_block_root()}
+                <span className="flex flex-col gap-0.5">
+                  <span>
+                    {m.admin_proxies_servers_ssh_ops_hardening_block_root()}
+                  </span>
+                  {isRootLogin ? (
+                    <span className="text-xs text-muted-foreground">
+                      {m.admin_proxies_servers_ssh_ops_hardening_root_locked_note()}
+                    </span>
+                  ) : null}
                 </span>
               </label>
               {ackRequired ? (

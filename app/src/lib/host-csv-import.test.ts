@@ -16,7 +16,7 @@ describe("parseHostCsv", () => {
       host: "203.0.113.10",
       port: 22,
       username: "root",
-      authStrategy: "ca",
+      authStrategy: "static_key",
       tags: ["jp", "edge"],
       groups: ["prod_tokyo"],
       proxyEnabled: false,
@@ -54,11 +54,13 @@ describe("parseHostCsv", () => {
     expect(result.errors[0]?.message).toContain("host");
   });
 
-  it("rejects static_key authStrategy without sshKeyId support", () => {
-    const csv = "name,host,authStrategy\nnode-a,198.51.100.1,static_key";
+  it("accepts both static_key (default) and legacy ca authStrategy", () => {
+    const csv =
+      "name,host,authStrategy\nnode-a,198.51.100.1,static_key\nnode-b,198.51.100.2,ca";
     const result = parseHostCsv(csv);
-    expect(result.rows).toHaveLength(0);
-    expect(result.errors[0]?.message).toContain("authStrategy");
+    expect(result.errors).toEqual([]);
+    expect(result.rows[0]?.authStrategy).toBe("static_key");
+    expect(result.rows[1]?.authStrategy).toBe("ca");
   });
 
   it("rejects reserved Ansible group slugs and unterminated quotes", () => {

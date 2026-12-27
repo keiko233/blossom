@@ -19,6 +19,7 @@ const SAFE_SSH_HOST_REGEX =
 const SAFE_SSH_USER_REGEX = /^[a-z_][a-z0-9_-]{0,31}\$?$/;
 
 /** Rejects ASCII control characters (including NUL, CR, LF, ESC). */
+// oxlint-disable-next-line no-control-regex
 const NO_CONTROL_CHARS_REGEX = /^[^\x00-\x1f\x7f]*$/;
 
 export const MAX_CSV_BYTES = 256 * 1024;
@@ -33,7 +34,10 @@ export const hostCsvRowSchema = z
       .trim()
       .min(1)
       .max(120)
-      .regex(NO_CONTROL_CHARS_REGEX, "name must not contain control characters"),
+      .regex(
+        NO_CONTROL_CHARS_REGEX,
+        "name must not contain control characters",
+      ),
     host: z
       .string()
       .trim()
@@ -51,8 +55,8 @@ export const hostCsvRowSchema = z
       .max(32)
       .regex(SAFE_SSH_USER_REGEX, "Invalid POSIX SSH username")
       .default("root"),
-    // CSV bulk import only supports CA auth because `static_key` requires an existing `sshKeyId`.
-    authStrategy: z.enum(["ca"]).default("ca"),
+    // CSV bulk import defaults to static_key; attach an existing shared key at import time.
+    authStrategy: z.enum(["static_key", "ca"]).default("static_key"),
     tags: z.array(z.string().trim().min(1).max(48)).max(32).default([]),
     groups: z
       .array(
@@ -71,7 +75,10 @@ export const hostCsvRowSchema = z
       .string()
       .trim()
       .max(500)
-      .regex(NO_CONTROL_CHARS_REGEX, "remark must not contain control characters")
+      .regex(
+        NO_CONTROL_CHARS_REGEX,
+        "remark must not contain control characters",
+      )
       .nullable()
       .default(null),
   })
@@ -91,8 +98,8 @@ export interface HostCsvParseResult {
 
 export const HOST_CSV_TEMPLATE = [
   "name,host,port,username,authStrategy,tags,groups,proxyEnabled,remark",
-  "tokyo-edge-01,203.0.113.10,22,root,ca,jp;edge,prod_tokyo,false,Primary Tokyo VPS",
-  "sg-proxy-01,203.0.113.20,2222,ubuntu,ca,sg;proxy,prod_sg;proxy_nodes,true,Singapore proxy node",
+  "tokyo-edge-01,203.0.113.10,22,root,static_key,jp;edge,prod_tokyo,false,Primary Tokyo VPS",
+  "sg-proxy-01,203.0.113.20,2222,root,static_key,sg;proxy,prod_sg;proxy_nodes,true,Singapore proxy node",
 ].join("\n");
 
 interface ParsedCsvRecord {
@@ -443,7 +450,10 @@ export function parseHostCsv(
       port = Number.parseInt(record.port, 10);
     }
 
-    const proxyBool = parseBooleanCell(record.proxyEnabled, defaultProxyEnabled);
+    const proxyBool = parseBooleanCell(
+      record.proxyEnabled,
+      defaultProxyEnabled,
+    );
     if (!proxyBool.ok) {
       errors.push({ line: lineNo, message: proxyBool.message });
       continue;
@@ -472,7 +482,7 @@ export function parseHostCsv(
       host: record.host ?? "",
       port,
       username: record.username || "root",
-      authStrategy: (record.authStrategy || "ca").toLowerCase(),
+      authStrategy: (record.authStrategy || "static_key").toLowerCase(),
       tags: splitListCell(record.tags),
       groups: normalizedGroups,
       proxyEnabled: proxyBool.value,

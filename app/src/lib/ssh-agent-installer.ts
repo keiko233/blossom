@@ -1,28 +1,26 @@
 import type { AgentEnrollmentMode } from "@/db/agent-identity-schema";
-import type {
-  AgentInstallerArchitecture,
-  AgentReleaseManifest,
-} from "@/lib/agent-installer-release";
-import { renderAgentInstallerScript } from "@/lib/agent-installer-script";
+import { renderAgentBootstrapScript } from "@/lib/agent-bootstrap";
+import type { AgentInstallerArchitecture } from "@/lib/agent-installer-release";
 import { execText, splitProbeSections, type SshExecutor } from "@/lib/ssh-exec";
 import { SshJobError } from "@/lib/ssh-job-runner";
 
 /**
- * One-click native host agent install over SSH (spec §5.2).
+ * One-click server-agent install over SSH.
  *
- * 1. A read-only preflight (one exec) detects the OS, `uname -m`, systemd,
- *    privilege and an existing installation.
+ * 1. A read-only preflight detects OS, architecture, systemd, docker,
+ *    privilege, and any existing installation.
  * 2. A 15-minute enrollment grant is issued just in time.
- * 3. The approved installer is rendered with that grant inline and streamed
- *    over the exec channel's **stdin** to `sudo -n sh -s -- --host`. The grant
- *    therefore never appears in argv (`ps`), shell history, environment, or a
- *    file such as `/tmp`. The script is wrapped in one `{ ... }` group so the
- *    shell parses all of it before running anything, and no child process can
- *    read the remaining script (or the grant) from stdin.
+ * 3. `agent-bootstrap-template.sh` is rendered with that grant and streamed
+ *    over the exec channel's **stdin** to `sh -s -- --docker` (root only) or
+ *    `sh -s -- --host` (systemd). The grant never appears in argv (`ps`),
+ *    shell history, or `/tmp`. Wrapping in `{ ... }` ensures the shell parses
+ *    the entire script before any child process can read from stdin.
  * 4. A failed install revokes the unused grant.
  */
 
 export const SSH_AGENT_INSTALL_TIMEOUT_MS = 10 * 60_000;
+
+export type AgentInstallRuntimeMode = "docker" | "systemd";
 
 /** Read-only probe; no command here changes host state. */
 export const SSH_AGENT_PREFLIGHT_SCRIPT = [
@@ -30,9 +28,11 @@ export const SSH_AGENT_PREFLIGHT_SCRIPT = [
   "echo @@uname_m; uname -m",
   "echo @@os_release; grep -E '^(ID|VERSION_ID|PRETTY_NAME)=' /etc/os-release 2>/dev/null || true",
   "echo @@systemd; if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then echo yes; else echo no; fi",
+  "echo @@docker; if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then echo yes; else echo no; fi",
   'echo @@privilege; if [ "$(id -u)" -eq 0 ]; then echo root; elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then echo sudo; else echo none; fi',
   "echo @@agent; if [ -e /etc/blossom-agent/installation.json ] || [ -e /usr/local/lib/blossom-agent/server-agent ]; then echo present; else echo absent; fi",
   "echo @@agent_active; systemctl is-active blossom-agent 2>/dev/null || true",
+  "echo @@docker_agent; if command -v docker >/dev/null 2>&1; then docker inspect -f '{{.State.Running}}' blossom-agent 2>/dev/null || echo absent; else echo absent; fi",
 ].join("\n");
 
 export type HostArchitecture =
@@ -78,6 +78,7 @@ export interface AgentInstallPreflight {
   };
   architecture: HostArchitecture;
   systemd: boolean;
+  docker: boolean;
   privilege: "root" | "sudo" | "none";
   existingAgent: { installed: boolean; active: boolean };
 }
@@ -98,6 +99,11 @@ export function parseAgentInstallPreflight(
   const sections = splitProbeSections(output);
   const osRelease = sections.get("os_release") ?? "";
   const privilege = sections.get("privilege");
+  const dockerAgent = sections.get("docker_agent") ?? "absent";
+  const hostInstalled = sections.get("agent") === "present";
+  const hostActive = sections.get("agent_active") === "active";
+  const dockerInstalled = dockerAgent === "true" || dockerAgent === "false";
+  const dockerActive = dockerAgent === "true";
   return {
     kernel: (sections.get("uname_s") ?? "").slice(0, 64),
     os: {
@@ -107,11 +113,12 @@ export function parseAgentInstallPreflight(
     },
     architecture: normalizeHostArchitecture(sections.get("uname_m") ?? ""),
     systemd: sections.get("systemd") === "yes",
+    docker: sections.get("docker") === "yes",
     privilege:
       privilege === "root" || privilege === "sudo" ? privilege : "none",
     existingAgent: {
-      installed: sections.get("agent") === "present",
-      active: sections.get("agent_active") === "active",
+      installed: hostInstalled || dockerInstalled,
+      active: hostActive || dockerActive,
     },
   };
 }
@@ -122,13 +129,18 @@ export interface AgentInstallPlan {
   /** The host already has an installation the installer must replace. */
   replaceHostInstallation: boolean;
   architecture: AgentInstallerArchitecture;
+  runtimeMode: AgentInstallRuntimeMode;
   useSudo: boolean;
 }
 
 /** Refuses unsupported hosts and unconfirmed replacements before any grant exists. */
 export function planAgentInstall(
   preflight: AgentInstallPreflight,
-  options: { hasActiveIdentity: boolean; confirmReplace: boolean },
+  options: {
+    hasActiveIdentity: boolean;
+    confirmReplace: boolean;
+    runtimeMode?: AgentInstallRuntimeMode;
+  },
 ): AgentInstallPlan {
   if (preflight.kernel !== "Linux") {
     throw new SshJobError(
@@ -142,17 +154,35 @@ export function planAgentInstall(
       `Unsupported CPU architecture (${preflight.architecture.family}); only amd64 and arm64 are released`,
     );
   }
-  if (!preflight.systemd) {
-    throw new SshJobError(
-      "systemd_required",
-      "The native agent requires systemd",
-    );
-  }
-  if (preflight.privilege === "none") {
-    throw new SshJobError(
-      "sudo_required",
-      "The SSH user needs root or passwordless sudo to install the agent",
-    );
+  const runtimeMode: AgentInstallRuntimeMode =
+    options.runtimeMode ??
+    (preflight.privilege === "root" ? "docker" : "systemd");
+  if (runtimeMode === "docker") {
+    if (preflight.privilege !== "root") {
+      throw new SshJobError(
+        "root_required_for_docker",
+        "Docker deployment requires root SSH access; use systemd mode instead",
+      );
+    }
+    if (!preflight.docker) {
+      throw new SshJobError(
+        "docker_required",
+        "Docker is not installed or running on this host; install Docker or choose systemd mode",
+      );
+    }
+  } else {
+    if (!preflight.systemd) {
+      throw new SshJobError(
+        "systemd_required",
+        "The native agent requires systemd",
+      );
+    }
+    if (preflight.privilege === "none") {
+      throw new SshJobError(
+        "sudo_required",
+        "The SSH user needs root or passwordless sudo to install the agent",
+      );
+    }
   }
   const replacing =
     preflight.existingAgent.installed || options.hasActiveIdentity;
@@ -166,18 +196,16 @@ export function planAgentInstall(
     grantMode: options.hasActiveIdentity ? "replace" : "enroll",
     replaceHostInstallation: preflight.existingAgent.installed,
     architecture: preflight.architecture.arch,
+    runtimeMode,
     useSudo: preflight.privilege === "sudo",
   };
 }
 
 /** The fixed remote command; the script (and grant) arrive on stdin only. */
 export function sshInstallerCommand(plan: AgentInstallPlan): string {
-  const env = plan.replaceHostInstallation
-    ? "env BLOSSOM_INSTALL_CONFIRM=replace "
-    : "";
+  const modeFlag = plan.runtimeMode === "docker" ? "--docker" : "--host";
   const prefix = plan.useSudo ? "sudo -n " : "";
-  if (!env) return `${prefix}sh -s -- --host`;
-  return `${prefix}${env}sh -s -- --host`;
+  return `${prefix}sh -s -- ${modeFlag}`;
 }
 
 /** Wraps the installer in one compound command; see the module comment. */
@@ -195,8 +223,8 @@ export interface IssuedEnrollmentGrant {
 export interface SshAgentInstallDependencies {
   session: SshExecutor;
   publicOrigin: string;
-  serverId: string;
-  release: AgentReleaseManifest;
+  release?: string | null;
+  runtimeMode?: AgentInstallRuntimeMode;
   hasActiveIdentity: boolean;
   confirmReplace: boolean;
   issueGrant(mode: AgentEnrollmentMode): Promise<IssuedEnrollmentGrant>;
@@ -208,6 +236,7 @@ export interface SshAgentInstallResult {
   grantId: string;
   grantMode: AgentEnrollmentMode;
   architecture: AgentInstallerArchitecture;
+  runtimeMode: AgentInstallRuntimeMode;
   replacedHostInstallation: boolean;
   os: AgentInstallPreflight["os"];
 }
@@ -231,9 +260,11 @@ export async function runSshAgentInstall(
   const plan = planAgentInstall(preflight, {
     hasActiveIdentity: dependencies.hasActiveIdentity,
     confirmReplace: dependencies.confirmReplace,
+    runtimeMode: dependencies.runtimeMode,
   });
   await progress("preflight_passed", {
     architecture: plan.architecture,
+    runtimeMode: plan.runtimeMode,
     os: preflight.os.id,
     replace: plan.replaceHostInstallation,
   });
@@ -241,21 +272,20 @@ export async function runSshAgentInstall(
   const grant = await dependencies.issueGrant(plan.grantMode);
   let script: string;
   try {
-    script = renderAgentInstallerScript({
+    script = renderAgentBootstrapScript({
       publicOrigin: dependencies.publicOrigin,
-      serverId: dependencies.serverId,
-      grantId: grant.grantId,
-      mode: grant.mode,
-      capabilities: grant.capabilities,
-      release: dependencies.release,
       enrollmentGrant: grant.secret,
+      release: dependencies.release ?? "latest",
     });
   } catch (error) {
     await dependencies.revokeGrant(grant.grantId).catch(() => undefined);
     throw error;
   }
 
-  await progress("installing", { grantId: grant.grantId });
+  await progress("installing", {
+    grantId: grant.grantId,
+    runtimeMode: plan.runtimeMode,
+  });
   const result = await dependencies.session.exec(sshInstallerCommand(plan), {
     stdin: wrapInstallerForStdin(script),
     timeoutMs: SSH_AGENT_INSTALL_TIMEOUT_MS,
@@ -272,6 +302,7 @@ export async function runSshAgentInstall(
     grantId: grant.grantId,
     grantMode: plan.grantMode,
     architecture: plan.architecture,
+    runtimeMode: plan.runtimeMode,
     replacedHostInstallation: plan.replaceHostInstallation,
     os: preflight.os,
   };

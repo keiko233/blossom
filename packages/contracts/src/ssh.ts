@@ -100,7 +100,7 @@ export type SshErrorCode = (typeof SSH_ERROR_CODES)[number];
 // --- Limits and identity helpers ---
 
 export const SSH_DEFAULT_PORT = 22;
-export const SSH_DEFAULT_USERNAME = "blossom-ops";
+export const SSH_DEFAULT_USERNAME = "root";
 /** Upper bound for control-plane-issued user certificates. */
 export const SSH_USER_CERT_MAX_TTL_SECONDS = 300;
 /** Upper bound for gateway session and local-bridge target tickets. */
@@ -188,6 +188,7 @@ export const PINNED_HOST_KEY_SOURCES = [
   "bootstrap_upload",
   "agent_report",
   "manual_fingerprint",
+  "tofu",
 ] as const;
 export type PinnedHostKeySource = (typeof PINNED_HOST_KEY_SOURCES)[number];
 
@@ -526,6 +527,14 @@ export interface SshOpenSessionOptions {
   sshKeyId?: string;
   /** Negotiation is restricted to these algorithms; a mismatch fails closed. */
   pinnedHostKeys: readonly PinnedHostKey[];
+  /**
+   * When true and `pinnedHostKeys` is empty, the engine accepts and reports the
+   * server's presented host key (Trust On First Use). Never bypasses a pin once
+   * any host key is stored.
+   */
+  allowTofu?: boolean;
+  /** Called with the verified/captured host key blob during handshake. */
+  onHostKeyPinned?: (key: PinnedHostKey) => void;
   connectTimeoutMs?: number;
   signal?: AbortSignal;
 }

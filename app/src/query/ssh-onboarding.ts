@@ -1,6 +1,7 @@
 import type { PinnedHostKey } from "@blossom/contracts/ssh";
 import { createServerFn } from "@tanstack/react-start";
-import { and, eq, gt, lt, sql, type SQL } from "drizzle-orm";
+import { eq, sql, type SQL } from "drizzle-orm";
+import { and, gt, lt } from "drizzle-orm";
 
 import { db } from "@/db";
 import { server } from "@/db/proxy-schema";
@@ -118,7 +119,17 @@ export const createSshOnboardingDraft = createServerFn({ method: "POST" })
     const session = await ensureAdmin();
     const id = crypto.randomUUID();
     let tempKeyId: string | null = null;
-    if (data.authStrategy === "static_key") {
+    if (data.sshKeyId) {
+      const [existingKey] = await db
+        .select({ id: sshKey.id })
+        .from(sshKey)
+        .where(eq(sshKey.id, data.sshKeyId))
+        .limit(1);
+      if (!existingKey) {
+        throw new Error("Selected SSH key not found");
+      }
+      tempKeyId = existingKey.id;
+    } else if (data.authStrategy === "static_key") {
       const keyPair = generateSshEd25519KeyPair();
       const sealed = encryptSshSecret(
         keyPair.privateKeyPem,
@@ -128,7 +139,7 @@ export const createSshOnboardingDraft = createServerFn({ method: "POST" })
       tempKeyId = id;
       await db.insert(sshKey).values({
         id,
-        name: `Onboarding key ${id}`,
+        name: `Onboarding key ${data.name.slice(0, 64)} (${id.slice(0, 8)})`,
         scope: "per_server",
         algorithm: keyPair.algorithm,
         publicKey: keyPair.publicKey,
@@ -147,13 +158,13 @@ export const createSshOnboardingDraft = createServerFn({ method: "POST" })
         id,
         createdByUserId: session.user.id,
         name: data.name,
-        address: data.address,
+        address: data.address?.trim() || data.host,
         host: data.host,
         port: data.port,
         username: data.username,
-        connectionMode: data.connectionMode,
-        jumpServerId: data.jumpServerId ?? null,
-        privilegeProfile: data.privilegeProfile,
+        connectionMode: "direct",
+        jumpServerId: null,
+        privilegeProfile: "full_sudo",
         authStrategy: data.authStrategy,
         tempKeyId,
         setupTokenHash: setup.hash,
@@ -167,6 +178,7 @@ export const createSshOnboardingDraft = createServerFn({ method: "POST" })
       draftId: row!.id,
       setupToken: setup.token,
       controlPlaneUrl,
+      username: row!.username,
       privilegeProfile: row!.privilegeProfile,
       ...context,
     });
@@ -176,6 +188,7 @@ export const createSshOnboardingDraft = createServerFn({ method: "POST" })
     });
     return {
       draft: toOnboardingDraftDTO(row!),
+      publicKey: context.staticPublicKey,
       setupToken: setup.token,
       installUrl,
       bootstrapCommand,
@@ -221,6 +234,7 @@ export const generateSshOnboardingScript = createServerFn({ method: "POST" })
         draftId: row.id,
         setupToken: setup.token,
         controlPlaneUrl,
+        username: row.username,
         privilegeProfile: row.privilegeProfile,
         ...context,
       }),
@@ -230,16 +244,18 @@ export const generateSshOnboardingScript = createServerFn({ method: "POST" })
 async function verifySshOnboardingConnection(
   row: typeof sshOnboardingSession.$inferSelect,
   pinnedHostKeys: readonly PinnedHostKey[],
-): Promise<void> {
+): Promise<PinnedHostKey[]> {
   const capabilities = getSshRuntimeCapabilities();
   if (!capabilities.serverSshSupported) {
     throw new Error(
-      "Server-side SSH verification is unavailable on this deployment; use browser-direct",
+      "Server-side SSH verification is unavailable on this deployment",
     );
   }
   const host = await resolveSshTargetIp(row.host);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
+  const captured: PinnedHostKey[] = [];
+  const allowTofu = pinnedHostKeys.length === 0;
   try {
     const session = await getSshEngine().openSession({
       serverId: row.id,
@@ -249,6 +265,10 @@ async function verifySshOnboardingConnection(
       authStrategy: row.authStrategy,
       sshKeyId: row.tempKeyId ?? undefined,
       pinnedHostKeys,
+      allowTofu,
+      onHostKeyPinned: (key) => {
+        captured.push(key);
+      },
       connectTimeoutMs: 8_000,
       signal: controller.signal,
     });
@@ -256,6 +276,11 @@ async function verifySshOnboardingConnection(
   } finally {
     clearTimeout(timer);
   }
+  const resolved = allowTofu ? captured : [...pinnedHostKeys];
+  if (resolved.length === 0) {
+    throw new Error("Unable to capture SSH host key during verification");
+  }
+  return resolved;
 }
 
 /**
@@ -277,13 +302,11 @@ export const verifyAndCommitSshOnboarding = createServerFn({ method: "POST" })
     if (row.privilegeProfile === "full_sudo") {
       assertSshStepUp(session);
     }
-    const pinnedHostKeys = data.pinnedHostKeys ?? row.pinnedHostKeys;
-    if (pinnedHostKeys.length === 0) {
-      throw new Error(
-        "At least one pinned host key is required before onboarding can commit",
-      );
-    }
-    await verifySshOnboardingConnection(row, pinnedHostKeys);
+    const requestedPins = data.pinnedHostKeys ?? row.pinnedHostKeys;
+    const pinnedHostKeys = await verifySshOnboardingConnection(
+      row,
+      requestedPins,
+    );
 
     const executor = db as unknown as {
       execute: (query: SQL) => Promise<{

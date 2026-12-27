@@ -1,12 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { db } from "@/db";
 import { hostGroup, hostGroupMember } from "@/db/host-group-schema";
 import { server } from "@/db/proxy-schema";
-import { serverSshProfile } from "@/db/ssh-schema";
+import { serverSshProfile, sshKey } from "@/db/ssh-schema";
 import { adminAudit } from "@/lib/admin-audit-middleware";
 import { ensureAdmin } from "@/lib/ensure-admin";
 import { MAX_CSV_BYTES, parseHostCsv } from "@/lib/host-csv-import";
@@ -15,6 +15,7 @@ const bulkImportHostsSchema = z
   .object({
     csv: z.string().min(1).max(MAX_CSV_BYTES),
     defaultProxyEnabled: z.boolean().default(false),
+    sshKeyId: z.string().min(1).max(128).optional(),
   })
   .strict();
 
@@ -60,6 +61,23 @@ export const bulkImportHosts = createServerFn({ method: "POST" })
     }
     if (parsed.rows.length === 0) {
       throw new Error("CSV contains no host rows to import");
+    }
+
+    if (
+      parsed.rows.some((row) => row.authStrategy === "static_key") &&
+      !data.sshKeyId
+    ) {
+      throw new Error("Select a shared SSH key to import static_key hosts");
+    }
+    if (data.sshKeyId) {
+      const [keyRow] = await db
+        .select({ id: sshKey.id })
+        .from(sshKey)
+        .where(eq(sshKey.id, data.sshKeyId))
+        .limit(1);
+      if (!keyRow) {
+        throw new Error("Selected SSH key not found");
+      }
     }
 
     return db.transaction(async (tx) => {
@@ -163,6 +181,10 @@ export const bulkImportHosts = createServerFn({ method: "POST" })
           port: row.port,
           username: row.username,
           authStrategy: row.authStrategy,
+          sshKeyId:
+            row.authStrategy === "static_key" ? (data.sshKeyId ?? null) : null,
+          privilegeProfile: "full_sudo",
+          connectionMode: "direct",
         });
 
         for (const slug of row.groups) {

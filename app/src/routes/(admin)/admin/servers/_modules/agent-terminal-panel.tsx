@@ -1,6 +1,6 @@
 "use client";
 
-import { BotIcon, GlobeIcon, ServerIcon } from "lucide-react";
+import { BotIcon, ServerIcon } from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 
@@ -517,7 +517,7 @@ function TerminalChannelSwitcher({
       value={[channel]}
       onValueChange={(values) => {
         const next = values[0];
-        if (next === "ssh" || next === "agent" || next === "browser") {
+        if (next === "ssh" || next === "agent") {
           onChange(next);
         }
       }}
@@ -535,28 +535,18 @@ function TerminalChannelSwitcher({
           {m.agent_terminal_channel_agent()}
         </span>
       </ToggleGroupItem>
-      <ToggleGroupItem
-        aria-label={m.agent_terminal_channel_browser()}
-        value="browser"
-      >
-        <GlobeIcon aria-hidden />
-        <span className="max-xl:sr-only">
-          {m.agent_terminal_channel_browser()}
-        </span>
-      </ToggleGroupItem>
     </ToggleGroup>
   );
 }
 
 /**
- * One terminal workbench with three explicit data paths: control-plane SSH,
- * the enrolled agent PTY, and browser-direct through the local bridge. The
- * selected channel owns its socket and closes it on unmount.
+ * Terminal workbench with backend-initiated SSH (default) and the enrolled
+ * agent PTY channel. Each channel owns its socket and closes it on unmount.
  */
 export function AgentTerminalPanel({
   server,
 }: AgentTerminalPanelProps): React.ReactElement {
-  const [channel, setChannel] = useState<TerminalChannel>("agent");
+  const [channel, setChannel] = useState<TerminalChannel>("ssh");
   const channelSwitcher = (
     <TerminalChannelSwitcher channel={channel} onChange={setChannel} />
   );

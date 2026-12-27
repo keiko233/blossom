@@ -1,16 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
-import { desc, eq, sql, type SQL } from "drizzle-orm";
+import { count, desc, eq, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
-import { sshCaKey, sshKey } from "@/db/ssh-schema";
+import { serverSshProfile, sshCaKey, sshKey } from "@/db/ssh-schema";
 import { fromInput, fromResult } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
 import { ensureAdmin } from "@/lib/ensure-admin";
 import { encryptSshSecret, sshCredentialMasterKey } from "@/lib/ssh-crypto";
+import { importSshEd25519PrivateKey } from "@/lib/ssh-key-import";
 import { generateSshEd25519KeyPair } from "@/lib/ssh-keygen";
 import {
   generateSshCaKeySchema,
   generateSshKeySchema,
+  importSshKeySchema,
   sshIdSchema,
 } from "@/lib/ssh-schemas";
 import { toSshKeyDTO, type SshKeyDTO } from "@/query/ssh-dto";
@@ -19,6 +21,10 @@ export const SSH_KEYS_QUERY_KEY = ["admin", "ssh-keys"] as const;
 export const SSH_CA_KEYS_QUERY_KEY = ["admin", "ssh-ca-keys"] as const;
 
 export type { SshKeyDTO } from "@/query/ssh-dto";
+
+export interface SshKeyWithUsageDTO extends SshKeyDTO {
+  usedByCount: number;
+}
 
 export interface SshCaKeyDTO {
   id: string;
@@ -49,10 +55,28 @@ function toSshCaKeyDTO(row: typeof sshCaKey.$inferSelect): SshCaKeyDTO {
 }
 
 export const listSshKeys = createServerFn({ method: "GET" }).handler(
-  async (): Promise<SshKeyDTO[]> => {
+  async (): Promise<SshKeyWithUsageDTO[]> => {
     await ensureAdmin();
-    const rows = await db.select().from(sshKey).orderBy(desc(sshKey.createdAt));
-    return rows.map(toSshKeyDTO);
+    const [rows, usages] = await Promise.all([
+      db.select().from(sshKey).orderBy(desc(sshKey.createdAt)),
+      db
+        .select({
+          sshKeyId: serverSshProfile.sshKeyId,
+          count: count(),
+        })
+        .from(serverSshProfile)
+        .groupBy(serverSshProfile.sshKeyId),
+    ]);
+    const usageMap = new Map<string, number>();
+    for (const usage of usages) {
+      if (usage.sshKeyId) {
+        usageMap.set(usage.sshKeyId, usage.count);
+      }
+    }
+    return rows.map((row) => ({
+      ...toSshKeyDTO(row),
+      usedByCount: usageMap.get(row.id) ?? 0,
+    }));
   },
 );
 
@@ -99,6 +123,80 @@ export const generateSshKey = createServerFn({ method: "POST" })
       })
       .returning();
     return toSshKeyDTO(row!);
+  });
+
+export const importSshKey = createServerFn({ method: "POST" })
+  .middleware([
+    adminAudit("ssh.key_import", {
+      targetType: "ssh_key",
+      targetId: fromResult("id"),
+    }),
+  ])
+  .validator(importSshKeySchema)
+  .handler(async ({ data }): Promise<SshKeyDTO> => {
+    await ensureAdmin();
+    const keyPair = await importSshEd25519PrivateKey({
+      privateKeyPem: data.privateKeyPem,
+      passphrase: data.passphrase,
+    });
+    const [duplicate] = await db
+      .select({ id: sshKey.id, name: sshKey.name })
+      .from(sshKey)
+      .where(eq(sshKey.fingerprintSha256, keyPair.fingerprintSha256))
+      .limit(1);
+    if (duplicate) {
+      throw new Error(
+        `An SSH key with this fingerprint already exists (${duplicate.name})`,
+      );
+    }
+    const id = crypto.randomUUID();
+    const sealed = encryptSshSecret(
+      keyPair.privateKeyPem,
+      { kind: "ssh_key", id, version: 1 },
+      sshCredentialMasterKey(),
+    );
+    const [row] = await db
+      .insert(sshKey)
+      .values({
+        id,
+        name: data.name,
+        scope: data.scope,
+        algorithm: keyPair.algorithm,
+        publicKey: keyPair.publicKey,
+        fingerprintSha256: keyPair.fingerprintSha256,
+        privateKeyCiphertext: sealed.ciphertext,
+        keyId: sealed.keyId,
+        keyVersion: 1,
+      })
+      .returning();
+    return toSshKeyDTO(row!);
+  });
+
+export const deleteSshKey = createServerFn({ method: "POST" })
+  .middleware([
+    adminAudit("ssh.key_delete", {
+      targetType: "ssh_key",
+      targetId: fromInput("id"),
+    }),
+  ])
+  .validator(sshIdSchema)
+  .handler(async ({ data }): Promise<{ id: string }> => {
+    await ensureAdmin();
+    const [usage] = await db
+      .select({ count: count() })
+      .from(serverSshProfile)
+      .where(eq(serverSshProfile.sshKeyId, data));
+    if ((usage?.count ?? 0) > 0) {
+      throw new Error(
+        "This SSH key is still attached to one or more servers and cannot be deleted",
+      );
+    }
+    const [deleted] = await db
+      .delete(sshKey)
+      .where(eq(sshKey.id, data))
+      .returning({ id: sshKey.id });
+    if (!deleted) throw new Error("Not found");
+    return { id: deleted.id };
   });
 
 export const rotateSshKey = createServerFn({ method: "POST" })

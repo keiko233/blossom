@@ -1,8 +1,8 @@
 /**
- * Step-up re-authentication for high-risk SSH actions (opening a shell,
- * full-sudo onboarding, minting a session ticket). Any session that better-auth
- * marks as impersonated is rejected even if it is fresh: an administrator
- * impersonating a user must never obtain root-equivalent SSH access as them.
+ * Authorization guard for SSH actions (opening a shell, onboarding, host ops).
+ * Always requires a non-banned admin session that is not impersonated and not
+ * expired. Recency step-up (`windowSeconds`) is opt-in per caller so regular
+ * SSH operations do not lock admins out after a short idle window.
  */
 
 export const SSH_STEP_UP_WINDOW_SECONDS = 300;
@@ -55,13 +55,15 @@ export function evaluateSshStepUp(
   if (session.session.expiresAt.getTime() <= now.getTime()) {
     return { ok: false, reason: "expired" };
   }
-  const windowMs = (options.windowSeconds ?? SSH_STEP_UP_WINDOW_SECONDS) * 1000;
-  const lastAuthentication = Math.max(
-    session.session.updatedAt.getTime(),
-    session.session.createdAt.getTime(),
-  );
-  if (now.getTime() - lastAuthentication > windowMs) {
-    return { ok: false, reason: "step_up_required" };
+  if (options.windowSeconds !== undefined && options.windowSeconds > 0) {
+    const windowMs = options.windowSeconds * 1000;
+    const lastAuthentication = Math.max(
+      session.session.updatedAt.getTime(),
+      session.session.createdAt.getTime(),
+    );
+    if (now.getTime() - lastAuthentication > windowMs) {
+      return { ok: false, reason: "step_up_required" };
+    }
   }
   return { ok: true };
 }

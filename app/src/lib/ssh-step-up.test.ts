@@ -52,13 +52,19 @@ describe("evaluateSshStepUp", () => {
     ).toEqual({ ok: false, reason: "expired" });
   });
 
-  it("requires a recent login or refresh inside the step-up window", () => {
+  it("allows stale sessions by default and enforces windowSeconds when explicitly requested", () => {
     const stale = new Date(
       now.getTime() - (SSH_STEP_UP_WINDOW_SECONDS + 1) * 1000,
     );
     expect(
       evaluateSshStepUp(session({ createdAt: stale, updatedAt: stale }), {
         now,
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      evaluateSshStepUp(session({ createdAt: stale, updatedAt: stale }), {
+        now,
+        windowSeconds: SSH_STEP_UP_WINDOW_SECONDS,
       }),
     ).toEqual({ ok: false, reason: "step_up_required" });
     expect(
@@ -67,7 +73,7 @@ describe("evaluateSshStepUp", () => {
           createdAt: stale,
           updatedAt: new Date(now.getTime() - 1000),
         }),
-        { now },
+        { now, windowSeconds: SSH_STEP_UP_WINDOW_SECONDS },
       ),
     ).toEqual({ ok: true });
     expect(evaluateSshStepUp(session(), { now, windowSeconds: 30 })).toEqual({

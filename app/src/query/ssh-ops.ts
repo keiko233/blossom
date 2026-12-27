@@ -18,12 +18,7 @@ import {
 } from "@/db/ssh-schema";
 import { fromInput } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
-import {
-  parseApprovedAgentReleases,
-  selectApprovedAgentRelease,
-} from "@/lib/agent-installer-release";
-import { APPROVED_AGENT_RELEASES } from "@/lib/agent-installer-releases";
-import { assertInstallerOrigin } from "@/lib/agent-installer-script";
+import { assertBootstrapOrigin } from "@/lib/agent-bootstrap";
 import { ensureAdmin } from "@/lib/ensure-admin";
 import { getServerEnv } from "@/lib/env";
 import { runSshAgentInstall } from "@/lib/ssh-agent-installer";
@@ -209,6 +204,11 @@ export const applySshHardeningFn = createServerFn({ method: "POST" })
     const session = await ensureSshStepUp();
     const target = await loadTargetOrThrow(data.serverId);
     requireFullSudo(target);
+    if (target.username === "root" && data.permitRootLogin === "no") {
+      throw new Error(
+        "Refusing to set PermitRootLogin no on a root-login host; use prohibit-password to prevent lockout",
+      );
+    }
     const outcome = await runLockedJob(
       target,
       "hardening_apply",
@@ -469,6 +469,7 @@ const installAgentSchema = z
   .object({
     serverId: serverIdSchema,
     release: z.string().trim().min(1).max(64).nullable().default(null),
+    runtimeMode: z.enum(["docker", "systemd"]).optional(),
     confirmReplace: z.boolean().default(false),
   })
   .strict();
@@ -486,12 +487,15 @@ export const installSshAgentFn = createServerFn({ method: "POST" })
     const session = await ensureSshStepUp();
     const target = await loadTargetOrThrow(data.serverId);
     requireFullSudo(target);
-    const publicOrigin = assertInstallerOrigin(
+    const runtimeMode =
+      data.runtimeMode ?? (target.username === "root" ? "docker" : "systemd");
+    if (runtimeMode === "docker" && target.username !== "root") {
+      throw new Error(
+        "Docker agent deployment is only available for root SSH hosts; use systemd mode",
+      );
+    }
+    const publicOrigin = assertBootstrapOrigin(
       getServerEnv().BETTER_AUTH_URL.replace(/\/$/, ""),
-    );
-    const release = selectApprovedAgentRelease(
-      parseApprovedAgentReleases(APPROVED_AGENT_RELEASES),
-      data.release,
     );
     const [active] = await db
       .select({ id: agentIdentity.id })
@@ -511,8 +515,8 @@ export const installSshAgentFn = createServerFn({ method: "POST" })
         runSshAgentInstall({
           session: ssh,
           publicOrigin,
-          serverId: target.serverId,
-          release,
+          release: data.release ?? "latest",
+          runtimeMode,
           hasActiveIdentity: Boolean(active),
           confirmReplace: data.confirmReplace,
           // Issued just in time, after preflight; the secret only ever travels
@@ -522,7 +526,7 @@ export const installSshAgentFn = createServerFn({ method: "POST" })
               serverId: target.serverId,
               mode,
               capabilities: [],
-              release: release.version,
+              release: data.release ?? "latest",
               createdById: session.user.id,
               now: new Date(),
             });

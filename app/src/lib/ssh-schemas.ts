@@ -43,6 +43,16 @@ export const generateSshKeySchema = z
   })
   .strict();
 
+export const importSshKeySchema = z
+  .object({
+    name: z.string().trim().min(1).max(128),
+    scope: z.enum(SSH_KEY_SCOPES).default("shared"),
+    // Field name matches `SENSITIVE_KEY_RE` in `redact.ts` so audit rows scrub it.
+    privateKeyPem: z.string().trim().min(1).max(16_384),
+    passphrase: z.string().max(1024).optional(),
+  })
+  .strict();
+
 export const generateSshCaKeySchema = z
   .object({
     name: z.string().trim().min(1).max(128).default("Blossom SSH CA"),
@@ -52,18 +62,28 @@ export const generateSshCaKeySchema = z
 export const createSshOnboardingDraftSchema = z
   .object({
     name: z.string().trim().min(1).max(128),
-    address: z.string().trim().min(1).max(253),
+    /** Optional public address; defaults to `host` and can be updated later. */
+    address: z.string().trim().min(1).max(253).optional(),
     host: sshHostSchema,
     port: sshPortSchema.default(22),
-    username: sshUsernameSchema.default("blossom-ops"),
+    username: sshUsernameSchema.default("root"),
     connectionMode: z.enum(SSH_CONNECTION_MODES).default("direct"),
     jumpServerId: sshIdSchema.nullable().optional(),
-    privilegeProfile: z.enum(SSH_PRIVILEGE_PROFILES).default("read_only"),
-    authStrategy: z.enum(SSH_AUTH_STRATEGIES).default("ca"),
+    privilegeProfile: z.enum(SSH_PRIVILEGE_PROFILES).default("full_sudo"),
+    authStrategy: z.enum(SSH_AUTH_STRATEGIES).default("static_key"),
+    /** Existing shared/imported static key to reuse instead of generating one. */
+    sshKeyId: sshIdSchema.nullable().optional(),
     pinnedHostKeys: pinnedHostKeysSchema.optional(),
   })
   .strict()
   .superRefine((value, context) => {
+    if (value.username !== "root") {
+      context.addIssue({
+        code: "custom",
+        message: "Only root SSH onboarding is supported in this release",
+        path: ["username"],
+      });
+    }
     const jumpMode =
       value.connectionMode === "jump_agent" ||
       value.connectionMode === "jump_ssh";

@@ -1,12 +1,15 @@
-import type {
-  SshChannel,
-  SshEngine,
-  SshExecOptions,
-  SshExecResult,
-  SshExecStream,
-  SshOpenSessionOptions,
-  SshPtyChannel,
-  SshSession,
+import {
+  SSH_HOST_KEY_ALGORITHMS,
+  type PinnedHostKey,
+  type SshChannel,
+  type SshEngine,
+  type SshExecOptions,
+  type SshExecResult,
+  type SshExecStream,
+  type SshHostKeyAlgorithm,
+  type SshOpenSessionOptions,
+  type SshPtyChannel,
+  type SshSession,
 } from "@blossom/contracts/ssh";
 import { Readable, Writable } from "node:stream";
 import { Client, type ClientChannel } from "ssh2";
@@ -41,6 +44,57 @@ function hostKeyFingerprint(key: Buffer): string {
   return sshFingerprintSha256(key);
 }
 
+function parsePresentedHostKey(key: Buffer): PinnedHostKey | null {
+  if (key.length < 4) return null;
+  const typeLength = key.readUInt32BE(0);
+  if (typeLength <= 0 || typeLength > key.length - 4) return null;
+  const algorithm = key.subarray(4, 4 + typeLength).toString("utf8");
+  if (!(SSH_HOST_KEY_ALGORITHMS as readonly string[]).includes(algorithm)) {
+    return null;
+  }
+  return {
+    algorithm: algorithm as SshHostKeyAlgorithm,
+    publicKey: key.toString("base64"),
+    fingerprintSha256: hostKeyFingerprint(key),
+    source: "tofu",
+    pinnedAt: new Date().toISOString(),
+  };
+}
+
+function buildHostVerifier(options: OpenSshSessionOptions): {
+  algorithms?: { serverHostKey: SshHostKeyAlgorithm[] };
+  hostVerifier: (key: Buffer) => boolean;
+} {
+  const pinned = options.pinnedHostKeys;
+  if (pinned.length === 0) {
+    if (!options.allowTofu) {
+      throw new SshEngineError(
+        "host_key_mismatch",
+        "No host keys are pinned for this server",
+      );
+    }
+    return {
+      hostVerifier: (key: Buffer) => {
+        const captured = parsePresentedHostKey(key);
+        if (!captured) return false;
+        options.onHostKeyPinned?.(captured);
+        return true;
+      },
+    };
+  }
+  return {
+    algorithms: {
+      serverHostKey: [...new Set(pinned.map((key) => key.algorithm))],
+    },
+    hostVerifier: (key: Buffer) => {
+      const fingerprint = hostKeyFingerprint(key);
+      return pinned.some(
+        (pinnedKey) => pinnedKey.fingerprintSha256 === fingerprint,
+      );
+    },
+  };
+}
+
 function connect(
   client: Client,
   config: Parameters<Client["connect"]>[0],
@@ -52,9 +106,13 @@ function connect(
         new SshEngineError(
           /timed out/i.test(error.message)
             ? "connect_timeout"
-            : /authentication/i.test(error.message)
-              ? "auth_failed"
-              : "connect_refused",
+            : /handshake failed|host key|verification failed/i.test(
+                  error.message,
+                )
+              ? "host_key_mismatch"
+              : /authentication/i.test(error.message)
+                ? "auth_failed"
+                : "connect_refused",
           "Unable to establish the SSH connection",
         ),
       );
@@ -91,15 +149,9 @@ async function loadStaticPrivateKey(sshKeyId: string): Promise<string> {
 
 export class NodeSshEngine implements SshEngine {
   async openSession(options: OpenSshSessionOptions): Promise<SshSession> {
+    const verification = buildHostVerifier(options);
     if (options.password) {
       const client = new Client();
-      const pinned = options.pinnedHostKeys;
-      if (pinned.length === 0) {
-        throw new SshEngineError(
-          "host_key_mismatch",
-          "No host keys are pinned for this server",
-        );
-      }
       await connect(client, {
         host: options.host,
         port: options.port,
@@ -107,35 +159,20 @@ export class NodeSshEngine implements SshEngine {
         password: options.password,
         tryKeyboard: false,
         readyTimeout: options.connectTimeoutMs ?? 10_000,
-        algorithms: {
-          serverHostKey: [...new Set(pinned.map((key) => key.algorithm))],
-        },
-        hostVerifier: (key: Buffer) => {
-          const fingerprint = hostKeyFingerprint(key);
-          return pinned.some(
-            (pinnedKey) => pinnedKey.fingerprintSha256 === fingerprint,
-          );
-        },
+        ...verification,
       });
       return new NodeSshSession(client);
     }
     if (options.authStrategy === "ca") {
       throw new SshEngineError(
         "unsupported",
-        "The Node SSH engine requires static-key hosts; use the gateway engine for certificate authentication",
+        "Certificate authentication is no longer supported; switch this host to static_key",
       );
     }
     if (!options.sshKeyId) {
       throw new SshEngineError("auth_failed", "Static key id is required");
     }
     const privateKey = await loadStaticPrivateKey(options.sshKeyId);
-    const pinned = options.pinnedHostKeys;
-    if (pinned.length === 0) {
-      throw new SshEngineError(
-        "host_key_mismatch",
-        "No host keys are pinned for this server",
-      );
-    }
     const client = new Client();
     await connect(client, {
       host: options.host,
@@ -143,15 +180,7 @@ export class NodeSshEngine implements SshEngine {
       username: options.username,
       privateKey,
       readyTimeout: options.connectTimeoutMs ?? 10_000,
-      algorithms: {
-        serverHostKey: [...new Set(pinned.map((key) => key.algorithm))],
-      },
-      hostVerifier: (key: Buffer) => {
-        const fingerprint = hostKeyFingerprint(key);
-        return pinned.some(
-          (pinnedKey) => pinnedKey.fingerprintSha256 === fingerprint,
-        );
-      },
+      ...verification,
     });
     return new NodeSshSession(client);
   }

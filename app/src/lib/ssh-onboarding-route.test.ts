@@ -10,6 +10,7 @@ import {
 
 interface DraftRow {
   id: string;
+  username: string;
   privilegeProfile: "read_only" | "full_sudo";
   tempKeyId: string | null;
   expiresAt: Date;
@@ -51,6 +52,7 @@ describe("handleSshOnboardingInstallScript", () => {
   const { token } = generateSshOnboardingToken();
   const row: DraftRow = {
     id: "draft-1",
+    username: "blossom-ops",
     privilegeProfile: "read_only",
     tempKeyId: null,
     expiresAt: new Date(Date.now() + 60_000),

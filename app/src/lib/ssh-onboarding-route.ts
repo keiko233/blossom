@@ -85,6 +85,7 @@ export async function handleSshOnboardingInstallScript(
   const [row] = await deps.db
     .select({
       id: sshOnboardingSession.id,
+      username: sshOnboardingSession.username,
       privilegeProfile: sshOnboardingSession.privilegeProfile,
       tempKeyId: sshOnboardingSession.tempKeyId,
       expiresAt: sshOnboardingSession.expiresAt,
@@ -127,6 +128,7 @@ export async function handleSshOnboardingInstallScript(
     draftId: row.id,
     setupToken: token,
     controlPlaneUrl: deps.publicOrigin.replace(/\/$/, ""),
+    username: row.username,
     privilegeProfile: row.privilegeProfile,
     caPublicKeys,
     staticPublicKey,

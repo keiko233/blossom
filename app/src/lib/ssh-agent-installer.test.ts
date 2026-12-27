@@ -2,7 +2,6 @@ import type { SshExecOptions } from "@blossom/contracts/ssh";
 import { spawnSync } from "node:child_process";
 import { describe, expect, it, vi } from "vitest";
 
-import { parseApprovedAgentReleases } from "./agent-installer-release";
 import {
   normalizeHostArchitecture,
   parseAgentInstallPreflight,
@@ -14,44 +13,6 @@ import {
 import { SshJobError } from "./ssh-job-runner";
 
 const grantSecret = `egr_${"Q".repeat(43)}`;
-const release = parseApprovedAgentReleases([
-  {
-    schemaVersion: 1,
-    version: "1.4.0",
-    tag: "v1.4.0",
-    installerContract: 1,
-    agent: {
-      capabilities: [
-        "credentials-file-v1",
-        "oauth-enrollment-cli-v1",
-        "oauth-ws-v1",
-      ],
-      assets: {
-        amd64: {
-          url: "https://example.com/agent-amd64",
-          sha256: "a".repeat(64),
-        },
-        arm64: {
-          url: "https://example.com/agent-arm64",
-          sha256: "b".repeat(64),
-        },
-      },
-    },
-    singBox: {
-      version: "1.14.4",
-      assets: {
-        amd64: {
-          url: "https://example.com/sb-amd64.tar.gz",
-          sha256: "c".repeat(64),
-        },
-        arm64: {
-          url: "https://example.com/sb-arm64.tar.gz",
-          sha256: "d".repeat(64),
-        },
-      },
-    },
-  },
-])[0]!;
 
 function preflightOutput(overrides: Record<string, string> = {}): string {
   const sections: Record<string, string> = {
@@ -59,9 +20,11 @@ function preflightOutput(overrides: Record<string, string> = {}): string {
     uname_m: "x86_64",
     os_release: 'ID=ubuntu\nVERSION_ID="24.04"\nPRETTY_NAME="Ubuntu 24.04 LTS"',
     systemd: "yes",
-    privilege: "sudo",
+    docker: "yes",
+    privilege: "root",
     agent: "absent",
     agent_active: "inactive",
+    docker_agent: "absent",
     ...overrides,
   };
   return Object.entries(sections)
@@ -100,41 +63,50 @@ describe("normalizeHostArchitecture", () => {
 });
 
 describe("preflight", () => {
-  it("parses OS, architecture, systemd, sudo and agent state", () => {
+  it("parses OS, architecture, systemd, docker, privilege and agent state", () => {
     expect(parseAgentInstallPreflight(preflightOutput())).toEqual({
       kernel: "Linux",
       os: { id: "ubuntu", versionId: "24.04", prettyName: "Ubuntu 24.04 LTS" },
       architecture: { supported: true, arch: "amd64", raw: "x86_64" },
       systemd: true,
-      privilege: "sudo",
+      docker: true,
+      privilege: "root",
       existingAgent: { installed: false, active: false },
     });
   });
 
-  it("refuses unsupported hosts with explicit codes", () => {
-    const cases: [Record<string, string>, string][] = [
-      [{ uname_s: "FreeBSD" }, "unsupported_os"],
-      [{ uname_m: "armv7l" }, "unsupported_architecture"],
-      [{ uname_m: "i686" }, "unsupported_architecture"],
-      [{ uname_m: "riscv64" }, "unsupported_architecture"],
-      [{ systemd: "no" }, "systemd_required"],
-      [{ privilege: "none" }, "sudo_required"],
+  it("refuses unsupported hosts and non-root docker requests with explicit codes", () => {
+    const cases: [
+      Record<string, string>,
+      string,
+      ("docker" | "systemd") | undefined,
+    ][] = [
+      [{ uname_s: "FreeBSD" }, "unsupported_os", undefined],
+      [{ uname_m: "armv7l" }, "unsupported_architecture", undefined],
+      [{ uname_m: "i686" }, "unsupported_architecture", undefined],
+      [{ uname_m: "riscv64" }, "unsupported_architecture", undefined],
+      [{ systemd: "no" }, "systemd_required", "systemd"],
+      [{ docker: "no" }, "docker_required", "docker"],
+      [{ privilege: "sudo" }, "root_required_for_docker", "docker"],
+      [{ privilege: "none" }, "sudo_required", "systemd"],
     ];
-    for (const [overrides, code] of cases) {
+    for (const [overrides, code, runtimeMode] of cases) {
       const preflight = parseAgentInstallPreflight(preflightOutput(overrides));
       expect(() =>
         planAgentInstall(preflight, {
           hasActiveIdentity: false,
           confirmReplace: false,
+          runtimeMode,
         }),
       ).toThrow(expect.objectContaining({ code }));
     }
   });
 
-  it("requires confirmation to replace and picks the grant mode from the identity", () => {
+  it("requires confirmation to replace and detects existing docker agent", () => {
     const existing = parseAgentInstallPreflight(
-      preflightOutput({ agent: "present", agent_active: "active" }),
+      preflightOutput({ docker_agent: "true" }),
     );
+    expect(existing.existingAgent).toEqual({ installed: true, active: true });
     expect(() =>
       planAgentInstall(existing, {
         hasActiveIdentity: true,
@@ -146,34 +118,35 @@ describe("preflight", () => {
         hasActiveIdentity: true,
         confirmReplace: true,
       }),
-    ).toMatchObject({ grantMode: "replace", replaceHostInstallation: true });
-    // A stale host install without an identity enrolls fresh but still replaces files.
-    expect(
-      planAgentInstall(existing, {
-        hasActiveIdentity: false,
-        confirmReplace: true,
-      }),
-    ).toMatchObject({ grantMode: "enroll", replaceHostInstallation: true });
+    ).toMatchObject({
+      grantMode: "replace",
+      replaceHostInstallation: true,
+      runtimeMode: "docker",
+    });
   });
 });
 
 describe("installer command", () => {
-  it("never carries the grant and uses non-interactive sudo", () => {
-    const plan = planAgentInstall(
+  it("never carries the grant and picks the requested mode flag", () => {
+    const rootPlan = planAgentInstall(
       parseAgentInstallPreflight(preflightOutput()),
       {
         hasActiveIdentity: false,
         confirmReplace: false,
+        runtimeMode: "docker",
       },
     );
-    expect(sshInstallerCommand(plan)).toBe("sudo -n sh -s -- --host");
-    expect(
-      sshInstallerCommand({
-        ...plan,
-        replaceHostInstallation: true,
-        useSudo: false,
-      }),
-    ).toBe("env BLOSSOM_INSTALL_CONFIRM=replace sh -s -- --host");
+    expect(sshInstallerCommand(rootPlan)).toBe("sh -s -- --docker");
+
+    const systemdPlan = planAgentInstall(
+      parseAgentInstallPreflight(preflightOutput({ privilege: "sudo" })),
+      {
+        hasActiveIdentity: false,
+        confirmReplace: false,
+        runtimeMode: "systemd",
+      },
+    );
+    expect(sshInstallerCommand(systemdPlan)).toBe("sudo -n sh -s -- --host");
   });
 
   it("wraps the script so sh parses it fully before any child reads stdin", () => {
@@ -185,7 +158,6 @@ describe("installer command", () => {
       encoding: "utf8",
     });
     expect(result.status).toBe(0);
-    // `head` found no unread script bytes: the whole group was already parsed.
     expect(result.stdout).toBe("after\n");
   });
 });
@@ -218,13 +190,12 @@ describe("runSshAgentInstall", () => {
 
   const base = {
     publicOrigin: "https://blossom.example.com",
-    serverId: "srv-1",
-    release,
+    release: "latest",
     hasActiveIdentity: false,
     confirmReplace: false,
   };
 
-  it("streams the grant only on stdin and returns metadata", async () => {
+  it("streams the bootstrap script on stdin for root docker mode", async () => {
     const session = fakeSession();
     const issueGrant = vi.fn(async (mode: "enroll" | "replace") => ({
       grantId: "grant-1",
@@ -236,6 +207,7 @@ describe("runSshAgentInstall", () => {
     const result = await runSshAgentInstall({
       ...base,
       session,
+      runtimeMode: "docker",
       issueGrant,
       revokeGrant,
     });
@@ -243,13 +215,14 @@ describe("runSshAgentInstall", () => {
       grantId: "grant-1",
       grantMode: "enroll",
       architecture: "amd64",
+      runtimeMode: "docker",
     });
     expect(issueGrant).toHaveBeenCalledWith("enroll");
     const install = session.calls[1]!;
-    expect(install.command).toBe("sudo -n sh -s -- --host");
+    expect(install.command).toBe("sh -s -- --docker");
     expect(install.command).not.toContain(grantSecret);
     expect(String(install.options?.stdin)).toContain(
-      `enrollment_grant='${grantSecret}'`,
+      `ENROLLMENT_GRANT='${grantSecret}'`,
     );
     expect(String(install.options?.stdin)).toMatch(/^\{\n#!\/bin\/sh/);
     expect(JSON.stringify(result)).not.toContain(grantSecret);

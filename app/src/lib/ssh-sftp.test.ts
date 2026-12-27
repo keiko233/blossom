@@ -283,7 +283,7 @@ describe("SFTP route", () => {
     expect(big.status).toBe(413);
   });
 
-  it("requires step-up for mutations, refuses impersonation and cross-origin requests", async () => {
+  it("allows long-lived admin sessions while refusing impersonation and cross-origin requests", async () => {
     const stale = await handleSshSftpRequest(
       request("mkdir", {
         method: "POST",
@@ -292,8 +292,7 @@ describe("SFTP route", () => {
       { serverId: "srv-1", op: "mkdir" },
       deps({}, { fresh: false }).dependencies,
     );
-    expect(stale.status).toBe(403);
-    expect(await stale.json()).toEqual({ error: "step_up_required" });
+    expect(stale.status).toBe(200);
     const impersonated = await handleSshSftpRequest(
       request("list"),
       { serverId: "srv-1", op: "list" },
