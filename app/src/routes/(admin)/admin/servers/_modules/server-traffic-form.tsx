@@ -310,9 +310,6 @@ export function ServerTrafficForm({
               </FieldLabel>
               <Input
                 inputMode="decimal"
-                type="number"
-                min={0.000001}
-                max={1000}
                 value={field.state.value}
                 onValueChange={(value) => field.handleChange(value)}
                 onBlur={field.handleBlur}
