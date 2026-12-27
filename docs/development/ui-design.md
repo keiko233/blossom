@@ -233,3 +233,4 @@ Blossom's primitives follow [Coss UI](https://coss.com/ui) (the `@coss` registry
 6. Tokens only; both themes checked; third-party widgets themed through tokens.
 7. Icon buttons have names, tooltips and focus rings; status is not color-only; shortcuts are listed.
 8. New strings exist in both locales; new logic has a `lib/` unit test; the checks from [Testing and verification](testing.md#commands) that fit the change ran, and anything not run is stated.
+9. Refresh-sensitive UI state (modes, wizard steps, tabs, filters, sort, pagination, non-secret selected/draft IDs) lives in validated URL search params or nested routes—not pure `useState`—with secrets kept strictly out of the URL ([App conventions](app.md#routes-and-pages)).

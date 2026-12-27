@@ -36,6 +36,11 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toastManager } from "@/components/ui/toast";
+import {
+  resolveServerOnboardingState,
+  type OnboardingMode,
+  type ServerOnboardingSearch,
+} from "@/lib/server-onboarding-search";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
 import {
@@ -49,8 +54,6 @@ import {
 import { SshOnboardingWizard } from "./ssh-onboarding-wizard";
 
 const SERVERS_LIST = "/admin/servers" as const;
-
-type OnboardingMode = "agent" | "ssh";
 
 interface CommandCardProps {
   title: string;
@@ -173,14 +176,26 @@ function OnboardingModeSelector({
   );
 }
 
+export interface ServerOnboardingPageProps {
+  search: ServerOnboardingSearch;
+  onSearchChange(
+    patch: Partial<ServerOnboardingSearch>,
+    options?: { replace?: boolean },
+  ): void;
+}
+
 /**
- * "Add a server" onboarding. No server row exists until the generated
- * command runs and redeems its one-time grant, so abandoning the page leaves
- * nothing half-configured behind.
+ * "Add a server" onboarding. Navigation state (mode, wizard step, key mode,
+ * non-secret draft/server/grant ids) lives in validated URL search params so
+ * refreshes and Back/Forward preserve context. One-time install commands and
+ * private keys stay in memory only and never enter the URL.
  */
-export function ServerOnboardingPage(): React.ReactElement {
-  const [requestedVersion, setRequestedVersion] = useState("latest");
-  const [mode, setMode] = useState<OnboardingMode>("agent");
+export function ServerOnboardingPage({
+  search,
+  onSearchChange,
+}: ServerOnboardingPageProps): React.ReactElement {
+  const state = resolveServerOnboardingState(search);
+  const { mode, release: requestedVersion } = state;
 
   const versionsQuery = useQuery({
     queryKey: AGENT_RELEASE_VERSION_QUERY_KEY,
@@ -191,6 +206,9 @@ export function ServerOnboardingPage(): React.ReactElement {
   const createGrant = useMutation({
     mutationFn: () =>
       createAgentOnboardingGrant({ data: { release: requestedVersion } }),
+    onSuccess: (result) => {
+      onSearchChange({ grant: result.grantId }, { replace: true });
+    },
     onError: () => {
       toastManager.add({
         type: "error",
@@ -200,16 +218,45 @@ export function ServerOnboardingPage(): React.ReactElement {
   });
 
   const grant = createGrant.data;
+  const activeGrantId = grant?.grantId ?? state.grantId;
+  const showCommands = Boolean(grant && grant.grantId === activeGrantId);
   const statusQuery = useQuery({
-    queryKey: [...AGENT_ONBOARDING_GRANT_QUERY_KEY, grant?.grantId],
+    queryKey: [...AGENT_ONBOARDING_GRANT_QUERY_KEY, activeGrantId],
     queryFn: () =>
-      getOnboardingGrantStatus({ data: { grantId: grant?.grantId ?? "" } }),
-    enabled: Boolean(grant?.grantId),
+      getOnboardingGrantStatus({ data: { grantId: activeGrantId ?? "" } }),
+    enabled: Boolean(activeGrantId),
     refetchInterval: (query) => {
       const status = query.state.data?.status;
       return status === "issued" || status === "redeeming" ? 3_000 : false;
     },
   });
+
+  const handleModeChange = (nextMode: OnboardingMode) => {
+    if (nextMode === mode) return;
+    if (nextMode === "agent") {
+      onSearchChange(
+        {
+          mode: "agent",
+          step: undefined,
+          keyMode: undefined,
+          keyId: undefined,
+          draft: undefined,
+          authTab: undefined,
+          server: undefined,
+        },
+        { replace: false },
+      );
+      return;
+    }
+    onSearchChange(
+      {
+        mode: "ssh",
+        release: undefined,
+        grant: undefined,
+      },
+      { replace: false },
+    );
+  };
 
   const versions = versionsQuery.data?.versions ?? [
     { value: "latest", tag: null, prerelease: false },
@@ -255,7 +302,7 @@ export function ServerOnboardingPage(): React.ReactElement {
       </PageHeader>
 
       <PageContent width="form">
-        <OnboardingModeSelector mode={mode} onChange={setMode} />
+        <OnboardingModeSelector mode={mode} onChange={handleModeChange} />
 
         {mode === "agent" ? (
           <>
@@ -282,7 +329,10 @@ export function ServerOnboardingPage(): React.ReactElement {
                       }))}
                       value={selectedVersion?.value ?? "latest"}
                       onValueChange={(next) =>
-                        setRequestedVersion(String(next))
+                        onSearchChange(
+                          { release: String(next) },
+                          { replace: true },
+                        )
                       }
                     >
                       <SelectTrigger>
@@ -314,7 +364,7 @@ export function ServerOnboardingPage(): React.ReactElement {
                       loading={createGrant.isPending}
                       onClick={() => createGrant.mutate()}
                     >
-                      {grant
+                      {activeGrantId
                         ? m.admin_proxies_servers_onboarding_regenerate()
                         : m.admin_proxies_servers_onboarding_generate()}
                     </Button>
@@ -328,29 +378,39 @@ export function ServerOnboardingPage(): React.ReactElement {
               </CardPanel>
             </Card>
 
-            {grant ? (
+            {activeGrantId ? (
               <>
-                <Alert variant="warning">
-                  <AlertTitle>
-                    {m.admin_proxies_servers_onboarding_secret_title()}
-                  </AlertTitle>
-                  <AlertDescription>
-                    {m.admin_proxies_servers_onboarding_secret_description()}
-                  </AlertDescription>
-                </Alert>
+                {showCommands && grant ? (
+                  <>
+                    <Alert variant="warning">
+                      <AlertTitle>
+                        {m.admin_proxies_servers_onboarding_secret_title()}
+                      </AlertTitle>
+                      <AlertDescription>
+                        {m.admin_proxies_servers_onboarding_secret_description()}
+                      </AlertDescription>
+                    </Alert>
 
-                <CommandCard
-                  key={`docker-${grant.grantId}`}
-                  title={m.admin_proxies_servers_onboarding_docker_title()}
-                  description={m.admin_proxies_servers_onboarding_docker_description()}
-                  command={grant.dockerCommand}
-                />
-                <CommandCard
-                  key={`host-${grant.grantId}`}
-                  title={m.admin_proxies_servers_onboarding_host_title()}
-                  description={m.admin_proxies_servers_onboarding_host_description()}
-                  command={grant.hostCommand}
-                />
+                    <CommandCard
+                      key={`docker-${grant.grantId}`}
+                      title={m.admin_proxies_servers_onboarding_docker_title()}
+                      description={m.admin_proxies_servers_onboarding_docker_description()}
+                      command={grant.dockerCommand}
+                    />
+                    <CommandCard
+                      key={`host-${grant.grantId}`}
+                      title={m.admin_proxies_servers_onboarding_host_title()}
+                      description={m.admin_proxies_servers_onboarding_host_description()}
+                      command={grant.hostCommand}
+                    />
+                  </>
+                ) : (
+                  <Alert variant="info">
+                    <AlertDescription>
+                      {m.admin_proxies_servers_onboarding_command_hidden_after_refresh()}
+                    </AlertDescription>
+                  </Alert>
+                )}
 
                 <Card render={<section />}>
                   <CardHeader className="border-b py-4">
@@ -420,7 +480,10 @@ export function ServerOnboardingPage(): React.ReactElement {
             ) : null}
           </>
         ) : (
-          <SshOnboardingWizard />
+          <SshOnboardingWizard
+            search={search}
+            onSearchChange={onSearchChange}
+          />
         )}
       </PageContent>
     </WorkspaceViewport>
