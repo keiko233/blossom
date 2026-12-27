@@ -67,19 +67,18 @@ function ServerRowStatus({
   return <StatusDot label={content.label()} tone={content.tone} />;
 }
 
-/** Slim quota meter plus the used/quota/reset line; empty when no quota. */
+/** Slim quota meter plus the used/quota/reset line; hidden when no quota. */
 function ServerRowTraffic({
   summary,
 }: {
   summary: ServerTrafficSummaryDTO | undefined;
-}): React.ReactElement {
+}): React.ReactElement | null {
   if (!summary) {
-    // Reserve the same height so a late summary never shifts the row.
-    return <div className="h-6" aria-hidden="true" />;
+    return null;
   }
   const state = serverTrafficStateContent[summary.state];
   return (
-    <div className="flex h-6 flex-col justify-center gap-1">
+    <div className="mt-1 flex flex-col justify-center gap-1">
       <Meter
         aria-label={m.admin_servers_list_traffic_meter_label({
           server: summary.serverName,
@@ -104,7 +103,7 @@ function ServerRowTraffic({
       </Meter>
       <span
         className={cn(
-          "truncate text-xs tabular-nums",
+          "truncate text-xs leading-tight tabular-nums",
           trafficTextToneClass[state.tone],
         )}
       >
@@ -140,6 +139,7 @@ export interface ServerSidebarProps {
   id: string;
   className?: string;
   servers: ServerListItem[] | undefined;
+  selectedServerId?: string;
   traffic: ServerTrafficSummaryDTO[] | undefined;
   trafficIsError: boolean;
   search: ServerListSearch;
@@ -151,12 +151,13 @@ export interface ServerSidebarProps {
 /**
  * Searchable list of servers beside the workspace. Arrow keys move focus
  * through the visible rows (ArrowDown from the search field enters the list),
- * and the selected server is marked by the router's `aria-current`.
+ * and the selected server stays marked with `aria-current="page"` across tabs.
  */
 export function ServerSidebar({
   id,
   className,
   servers,
+  selectedServerId,
   traffic,
   trafficIsError,
   search,
@@ -378,6 +379,7 @@ export function ServerSidebar({
           <ul className="flex flex-col gap-1">
             {visible.map((server) => {
               const summary = summaryById.get(server.id);
+              const selected = server.id === selectedServerId;
               return (
                 <li key={server.id}>
                   <Link
@@ -386,11 +388,14 @@ export function ServerSidebar({
                     // Keep the list filter when opening a server and going
                     // back to the index.
                     search={() => search}
+                    aria-current={selected ? "page" : undefined}
                     data-server-link
                     className={cn(
-                      "flex flex-col gap-1.5 rounded-lg px-2.5 py-2 outline-none",
+                      "relative flex flex-col gap-0.5 rounded-lg px-2.5 py-1.5 transition-colors outline-none",
+                      "before:pointer-events-none before:absolute before:inset-y-2.5 before:start-0 before:w-0.5 before:rounded-full before:bg-transparent",
                       "hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/24",
-                      "aria-[current=page]:bg-accent",
+                      "aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground",
+                      "aria-[current=page]:before:bg-primary forced-colors:aria-[current=page]:before:bg-[Highlight]",
                     )}
                   >
                     <span className="flex min-w-0 items-center justify-between gap-2">
@@ -412,9 +417,7 @@ export function ServerSidebar({
                     </span>
                     {trafficReady ? (
                       <ServerRowTraffic summary={summary} />
-                    ) : (
-                      <div className="h-6" aria-hidden="true" />
-                    )}
+                    ) : null}
                   </Link>
                 </li>
               );
