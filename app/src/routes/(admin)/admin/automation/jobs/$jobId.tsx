@@ -13,6 +13,8 @@ import {
   CardPanel,
   CardTitle,
 } from "@/components/ui/card";
+import { automationStatusLabel } from "@/lib/automation-display";
+import { m } from "@/paraglide/messages";
 import {
   AUTOMATION_JOBS_QUERY_KEY,
   cancelAutomationJob,
@@ -22,7 +24,7 @@ import {
 
 export const Route = createFileRoute("/(admin)/admin/automation/jobs/$jobId")({
   staticData: {
-    crumb: () => "Job Detail",
+    crumb: () => m.admin_automation_job_crumb(),
   },
   component: AutomationJobDetailPage,
 });
@@ -145,7 +147,9 @@ function AutomationJobDetailPage(): React.ReactElement {
   if (isError) {
     return (
       <div className="p-6 text-sm text-destructive">
-        {error instanceof Error ? error.message : "Failed to load job details"}
+        {error instanceof Error
+          ? error.message
+          : m.admin_automation_job_load_error()}
       </div>
     );
   }
@@ -153,7 +157,7 @@ function AutomationJobDetailPage(): React.ReactElement {
   if (isPending || !data) {
     return (
       <div className="p-6 text-sm text-muted-foreground">
-        Loading job details...
+        {m.admin_automation_job_loading()}
       </div>
     );
   }
@@ -176,12 +180,20 @@ function AutomationJobDetailPage(): React.ReactElement {
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold">
               {job.playbookSlug}
-              {job.checkMode ? " (Check Mode)" : ""}
+              {job.checkMode
+                ? ` ${m.admin_automation_job_check_mode_suffix()}`
+                : ""}
             </h1>
-            <Badge variant={statusBadgeVariant(job.status)}>{job.status}</Badge>
+            <Badge variant={statusBadgeVariant(job.status)}>
+              {automationStatusLabel(job.status)}
+            </Badge>
           </div>
           <p className="font-mono text-xs text-muted-foreground">
-            Job {job.id} · {job.summaryMessage ?? "In progress"}
+            {m.admin_automation_job_meta({
+              id: job.id,
+              summary:
+                job.summaryMessage ?? m.admin_automation_job_in_progress(),
+            })}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -192,7 +204,7 @@ function AutomationJobDetailPage(): React.ReactElement {
               onClick={() => retryMutation.mutate()}
             >
               <RefreshCwIcon className="size-4" />
-              Retry Failed Hosts
+              {m.admin_automation_job_retry_failed()}
             </Button>
           ) : null}
           {isActive ? (
@@ -202,7 +214,7 @@ function AutomationJobDetailPage(): React.ReactElement {
               onClick={() => cancelMutation.mutate()}
             >
               <SquareIcon className="size-4" />
-              Cancel
+              {m.admin_automation_job_cancel()}
             </Button>
           ) : null}
         </div>
@@ -210,19 +222,27 @@ function AutomationJobDetailPage(): React.ReactElement {
 
       <Card>
         <CardHeader>
-          <CardTitle>Host × Task Matrix ({hosts.length})</CardTitle>
+          <CardTitle>
+            {m.admin_automation_job_matrix_title({ count: hosts.length })}
+          </CardTitle>
           <CardDescription>
-            Click a host row to filter the live Ansible event stream below.
+            {m.admin_automation_job_matrix_description()}
           </CardDescription>
         </CardHeader>
         <CardPanel className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b text-muted-foreground">
               <tr>
-                <th className="py-2 pr-4">Host</th>
-                <th className="py-2 pr-4">Status</th>
-                <th className="py-2 pr-4">OK / Changed / Failed</th>
-                <th className="py-2">Last Task / Error</th>
+                <th className="py-2 pr-4">
+                  {m.admin_automation_job_col_host()}
+                </th>
+                <th className="py-2 pr-4">
+                  {m.admin_automation_job_col_status()}
+                </th>
+                <th className="py-2 pr-4">
+                  {m.admin_automation_job_col_counts()}
+                </th>
+                <th className="py-2">{m.admin_automation_job_col_last()}</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -243,7 +263,7 @@ function AutomationJobDetailPage(): React.ReactElement {
                   </td>
                   <td className="py-2 pr-4">
                     <Badge variant={statusBadgeVariant(h.status)}>
-                      {h.status}
+                      {automationStatusLabel(h.status)}
                     </Badge>
                   </td>
                   <td className="py-2 pr-4 font-mono">
@@ -266,7 +286,9 @@ function AutomationJobDetailPage(): React.ReactElement {
             <div className="flex items-center gap-2">
               <TerminalIcon className="size-4 text-muted-foreground" />
               <CardTitle>
-                Live Event Stream ({filteredEvents.length})
+                {m.admin_automation_job_events_title({
+                  count: filteredEvents.length,
+                })}
               </CardTitle>
             </div>
             {selectedHostId ? (
@@ -275,7 +297,7 @@ function AutomationJobDetailPage(): React.ReactElement {
                 variant="ghost"
                 onClick={() => setSelectedHostId(null)}
               >
-                Show All Hosts
+                {m.admin_automation_job_events_show_all()}
               </Button>
             ) : null}
           </div>
@@ -283,7 +305,7 @@ function AutomationJobDetailPage(): React.ReactElement {
         <CardPanel>
           <pre className="max-h-96 overflow-auto rounded-md bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">
             {filteredEvents.length === 0
-              ? "Waiting for ansible-worker events..."
+              ? m.admin_automation_job_events_waiting()
               : filteredEvents
                   .map(
                     (e) =>

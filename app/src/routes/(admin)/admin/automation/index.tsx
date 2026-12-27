@@ -15,6 +15,12 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
+  automationPlaybookDisplay,
+  automationSourceLabel,
+  automationStatusLabel,
+} from "@/lib/automation-display";
+import { m } from "@/paraglide/messages";
+import {
   AUTOMATION_JOBS_QUERY_KEY,
   AUTOMATION_PLAYBOOKS_QUERY_KEY,
   createAutomationJob,
@@ -26,7 +32,7 @@ import { listServers, SERVERS_QUERY_KEY } from "@/query/servers";
 
 export const Route = createFileRoute("/(admin)/admin/automation/")({
   staticData: {
-    crumb: () => "Playbooks & Jobs",
+    crumb: () => m.admin_automation_section_playbooks(),
   },
   component: AutomationHubPage,
 });
@@ -89,7 +95,7 @@ function AutomationHubPage(): React.ReactElement {
     },
     onError: (err) => {
       setRunError(
-        err instanceof Error ? err.message : "Failed to dispatch automation job",
+        err instanceof Error ? err.message : m.admin_automation_run_error(),
       );
     },
   });
@@ -99,18 +105,19 @@ function AutomationHubPage(): React.ReactElement {
     setter: React.Dispatch<React.SetStateAction<string[]>>,
     id: string,
   ) => {
-    setter(
-      list.includes(id) ? list.filter((x) => x !== id) : [...list, id],
-    );
+    setter(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   };
 
   const allPlaybooks = [
-    ...(playbooks?.builtin ?? []).map((p) => ({
-      slug: p.slug,
-      name: p.name,
-      description: p.description,
-      source: "builtin" as const,
-    })),
+    ...(playbooks?.builtin ?? []).map((p) => {
+      const display = automationPlaybookDisplay(p);
+      return {
+        slug: p.slug,
+        name: display.name,
+        description: display.description,
+        source: "builtin" as const,
+      };
+    }),
     ...(playbooks?.custom ?? []).map((p) => ({
       slug: p.slug,
       name: p.name,
@@ -120,192 +127,208 @@ function AutomationHubPage(): React.ReactElement {
   ];
 
   return (
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
-        <div className="flex items-center gap-2">
-          <WorkflowIcon className="size-5 text-muted-foreground" />
-          <div>
-            <h1 className="text-xl font-semibold">Ansible Automation Hub</h1>
-            <p className="text-sm text-muted-foreground">
-              Execute built-in or custom Ansible playbooks across host groups
-              using short-lived SSH CA certificates.
-            </p>
-          </div>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
+      <div className="flex items-center gap-2">
+        <WorkflowIcon className="size-5 text-muted-foreground" />
+        <div>
+          <h1 className="text-xl font-semibold">
+            {m.admin_automation_hub_title()}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {m.admin_automation_hub_description()}
+          </p>
         </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Run Playbook</CardTitle>
-            <CardDescription>
-              Select a playbook, target host groups or individual hosts, and
-              optionally dry-run with Ansible <code>--check</code> mode.
-            </CardDescription>
-          </CardHeader>
-          <CardPanel className="flex flex-col gap-4">
-            <div className="grid gap-3 md:grid-cols-2">
-              {allPlaybooks.map((pb) => (
-                <button
-                  key={pb.slug}
-                  type="button"
-                  onClick={() => setSelectedPlaybook(pb.slug)}
-                  className={`flex flex-col gap-1 rounded-md border p-3 text-left transition-colors ${
-                    selectedPlaybook === pb.slug
-                      ? "border-primary bg-muted/40"
-                      : "hover:bg-muted/20"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{pb.name}</span>
-                    <Badge variant="secondary">{pb.source}</Badge>
-                  </div>
-                  <span className="text-xs text-muted-foreground">
-                    {pb.description}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium">
-                  Target Host Groups ({selectedGroupIds.length})
-                </span>
-                <div className="flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-md border p-2">
-                  {groups.length === 0 ? (
-                    <span className="text-xs text-muted-foreground">
-                      No host groups configured yet.
-                    </span>
-                  ) : (
-                    groups.map((g) => (
-                      <Label
-                        key={g.id}
-                        className="flex cursor-pointer items-center gap-2 text-xs font-normal"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedGroupIds.includes(g.id)}
-                          onChange={() =>
-                            toggleSelection(
-                              selectedGroupIds,
-                              setSelectedGroupIds,
-                              g.id,
-                            )
-                          }
-                        />
-                        <span className="font-medium">{g.name}</span>
-                        <span className="font-mono text-muted-foreground">
-                          [{g.slug}] ({g.serverIds.length})
-                        </span>
-                      </Label>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium">
-                  Target Hosts ({selectedServerIds.length})
-                </span>
-                <div className="flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-md border p-2">
-                  {servers.length === 0 ? (
-                    <span className="text-xs text-muted-foreground">
-                      No hosts registered yet.
-                    </span>
-                  ) : (
-                    servers.map((s) => (
-                      <Label
-                        key={s.id}
-                        className="flex cursor-pointer items-center gap-2 text-xs font-normal"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedServerIds.includes(s.id)}
-                          onChange={() =>
-                            toggleSelection(
-                              selectedServerIds,
-                              setSelectedServerIds,
-                              s.id,
-                            )
-                          }
-                        />
-                        <span className="font-medium">{s.name}</span>
-                        <span className="font-mono text-muted-foreground">
-                          {s.address}
-                        </span>
-                      </Label>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Label className="flex cursor-pointer items-center gap-2 text-sm font-normal">
-                <input
-                  type="checkbox"
-                  checked={checkMode}
-                  onChange={(e) => setCheckMode(e.target.checked)}
-                />
-                <span>
-                  Dry-run (<code>--check</code> mode)
-                </span>
-              </Label>
-
-              <Button
-                disabled={
-                  runJobMutation.isPending ||
-                  (selectedGroupIds.length === 0 &&
-                    selectedServerIds.length === 0)
-                }
-                onClick={() => runJobMutation.mutate()}
-              >
-                <PlayIcon className="size-4" />
-                {checkMode ? "Run Check" : "Execute Playbook"}
-              </Button>
-            </div>
-
-            {runError ? (
-              <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-                {runError}
-              </div>
-            ) : null}
-          </CardPanel>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Jobs ({jobs.length})</CardTitle>
-          </CardHeader>
-          <CardPanel className="flex flex-col gap-2">
-            {jobs.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No automation jobs executed yet.
-              </p>
-            ) : (
-              jobs.map((job) => (
-                <Link
-                  key={job.id}
-                  to="/admin/automation/jobs/$jobId"
-                  params={{ jobId: job.id }}
-                  className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-muted/30"
-                >
-                  <div className="flex flex-col">
-                    <span className="font-medium">
-                      {job.playbookSlug}
-                      {job.checkMode ? " (check)" : ""}
-                    </span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {job.hosts.length} hosts ·{" "}
-                      {new Date(job.createdAt).toLocaleString()}
-                    </span>
-                  </div>
-                  <Badge variant={statusBadgeVariant(job.status)}>
-                    {job.status}
-                  </Badge>
-                </Link>
-              ))
-            )}
-          </CardPanel>
-        </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{m.admin_automation_run_title()}</CardTitle>
+          <CardDescription>
+            {m.admin_automation_run_description_prefix()} <code>--check</code>{" "}
+            {m.admin_automation_run_description_suffix()}
+          </CardDescription>
+        </CardHeader>
+        <CardPanel className="flex flex-col gap-4">
+          <div className="grid gap-3 md:grid-cols-2">
+            {allPlaybooks.map((pb) => (
+              <button
+                key={pb.slug}
+                type="button"
+                onClick={() => setSelectedPlaybook(pb.slug)}
+                className={`flex flex-col gap-1 rounded-md border p-3 text-left transition-colors ${
+                  selectedPlaybook === pb.slug
+                    ? "border-primary bg-muted/40"
+                    : "hover:bg-muted/20"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium">{pb.name}</span>
+                  <Badge variant="secondary">
+                    {automationSourceLabel(pb.source)}
+                  </Badge>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {pb.description}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium">
+                {m.admin_automation_target_groups({
+                  count: selectedGroupIds.length,
+                })}
+              </span>
+              <div className="flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-md border p-2">
+                {groups.length === 0 ? (
+                  <span className="text-xs text-muted-foreground">
+                    {m.admin_automation_target_groups_empty()}
+                  </span>
+                ) : (
+                  groups.map((g) => (
+                    <Label
+                      key={g.id}
+                      className="flex cursor-pointer items-center gap-2 text-xs font-normal"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedGroupIds.includes(g.id)}
+                        onChange={() =>
+                          toggleSelection(
+                            selectedGroupIds,
+                            setSelectedGroupIds,
+                            g.id,
+                          )
+                        }
+                      />
+                      <span className="font-medium">{g.name}</span>
+                      <span className="font-mono text-muted-foreground">
+                        [{g.slug}] ({g.serverIds.length})
+                      </span>
+                    </Label>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium">
+                {m.admin_automation_target_hosts({
+                  count: selectedServerIds.length,
+                })}
+              </span>
+              <div className="flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-md border p-2">
+                {servers.length === 0 ? (
+                  <span className="text-xs text-muted-foreground">
+                    {m.admin_automation_target_hosts_empty()}
+                  </span>
+                ) : (
+                  servers.map((s) => (
+                    <Label
+                      key={s.id}
+                      className="flex cursor-pointer items-center gap-2 text-xs font-normal"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedServerIds.includes(s.id)}
+                        onChange={() =>
+                          toggleSelection(
+                            selectedServerIds,
+                            setSelectedServerIds,
+                            s.id,
+                          )
+                        }
+                      />
+                      <span className="font-medium">{s.name}</span>
+                      <span className="font-mono text-muted-foreground">
+                        {s.address}
+                      </span>
+                    </Label>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Label className="flex cursor-pointer items-center gap-2 text-sm font-normal">
+              <input
+                type="checkbox"
+                checked={checkMode}
+                onChange={(e) => setCheckMode(e.target.checked)}
+              />
+              <span>
+                {m.admin_automation_dry_run_prefix()}
+                <code>--check</code> {m.admin_automation_dry_run_suffix()}
+              </span>
+            </Label>
+
+            <Button
+              disabled={
+                runJobMutation.isPending ||
+                (selectedGroupIds.length === 0 &&
+                  selectedServerIds.length === 0)
+              }
+              onClick={() => runJobMutation.mutate()}
+            >
+              <PlayIcon className="size-4" />
+              {checkMode
+                ? m.admin_automation_run_check()
+                : m.admin_automation_run_execute()}
+            </Button>
+          </div>
+
+          {runError ? (
+            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+              {runError}
+            </div>
+          ) : null}
+        </CardPanel>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {m.admin_automation_recent_jobs({ count: jobs.length })}
+          </CardTitle>
+        </CardHeader>
+        <CardPanel className="flex flex-col gap-2">
+          {jobs.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {m.admin_automation_recent_jobs_empty()}
+            </p>
+          ) : (
+            jobs.map((job) => (
+              <Link
+                key={job.id}
+                to="/admin/automation/jobs/$jobId"
+                params={{ jobId: job.id }}
+                className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-muted/30"
+              >
+                <div className="flex flex-col">
+                  <span className="font-medium">
+                    {job.playbookSlug}
+                    {job.checkMode
+                      ? ` ${m.admin_automation_job_check_suffix()}`
+                      : ""}
+                  </span>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {m.admin_automation_job_hosts_count({
+                      count: job.hosts.length,
+                    })}{" "}
+                    · {new Date(job.createdAt).toLocaleString()}
+                  </span>
+                </div>
+                <Badge variant={statusBadgeVariant(job.status)}>
+                  {automationStatusLabel(job.status)}
+                </Badge>
+              </Link>
+            ))
+          )}
+        </CardPanel>
+      </Card>
+    </div>
   );
 }

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { getSession } from "@/lib/auth";
 import { isLoopbackUrl } from "@/lib/oauth-callback";
+import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/(auth)/auth/mcp-consent")({
   beforeLoad: async () => {
@@ -55,15 +56,13 @@ function RouteComponent() {
 
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(error.message ?? "Consent failed");
+        throw new Error(error.message ?? m.mcp_consent_error_failed());
       }
 
       const data: unknown = await response.json();
       const redirectUri = getRedirectUri(data);
       if (!redirectUri) {
-        throw new Error(
-          "Authorization response did not include a callback URL",
-        );
+        throw new Error(m.mcp_consent_error_missing_callback());
       }
 
       if (accept && isLoopbackUrl(redirectUri)) {
@@ -74,7 +73,9 @@ function RouteComponent() {
       window.location.href = redirectUri;
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Authorization failed",
+        error instanceof Error
+          ? error.message
+          : m.mcp_consent_error_auth_failed(),
       );
       setPendingDecision(null);
     }
@@ -87,7 +88,7 @@ function RouteComponent() {
       await navigator.clipboard.writeText(callbackUrl);
       setCopied(true);
     } catch {
-      setErrorMessage("Could not copy the callback URL");
+      setErrorMessage(m.mcp_consent_error_copy_failed());
     } finally {
       setIsCopying(false);
     }
@@ -97,11 +98,9 @@ function RouteComponent() {
     return (
       <Card className="w-full max-w-lg">
         <CardHeader>
-          <CardTitle>Authorization approved</CardTitle>
+          <CardTitle>{m.mcp_consent_approved_title()}</CardTitle>
           <CardDescription>
-            The OAuth callback points to a loopback address. If your agent is
-            running on another machine, copy the complete URL below and paste it
-            into the agent terminal.
+            {m.mcp_consent_approved_description()}
           </CardDescription>
         </CardHeader>
 
@@ -123,7 +122,7 @@ function RouteComponent() {
               onClick={() => void copyCallbackUrl()}
             >
               {copied ? <CheckIcon /> : <CopyIcon />}
-              {copied ? "Callback URL copied" : "Copy callback URL"}
+              {copied ? m.mcp_consent_copied_url() : m.mcp_consent_copy_url()}
             </Button>
             <Button
               className="flex-1"
@@ -133,12 +132,12 @@ function RouteComponent() {
               variant="secondary"
             >
               <ExternalLinkIcon />
-              Open callback URL
+              {m.mcp_consent_open_url()}
             </Button>
           </div>
 
           <p className="text-xs text-muted-foreground">
-            Treat this URL as a one-time credential. Do not share or store it.
+            {m.mcp_consent_callback_warning()}
           </p>
         </CardPanel>
       </Card>
@@ -148,36 +147,30 @@ function RouteComponent() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>MCP Authorization</CardTitle>
-        <CardDescription>
-          An application is requesting access to your Blossom MCP server. Only
-          administrators may grant MCP access.
-        </CardDescription>
+        <CardTitle>{m.mcp_consent_title()}</CardTitle>
+        <CardDescription>{m.mcp_consent_description()}</CardDescription>
       </CardHeader>
 
       <CardPanel className="flex flex-col gap-4">
         <div className="space-y-2 text-sm">
           <p>
-            <strong>Scopes this server can grant:</strong>
+            <strong>{m.mcp_consent_scopes_heading()}</strong>
           </p>
           <ul className="ml-4 list-disc space-y-1">
             <li>
-              <code>blossom:mcp:read</code> — read access to admin data
+              <code>blossom:mcp:read</code> {m.mcp_consent_scope_read()}
             </li>
             <li>
-              <code>blossom:mcp:write</code> — write access to admin data
+              <code>blossom:mcp:write</code> {m.mcp_consent_scope_write()}
             </li>
             <li>
-              <code>offline_access</code> — keep the agent connected by
-              refreshing expired access tokens
+              <code>offline_access</code> {m.mcp_consent_scope_offline()}
             </li>
           </ul>
         </div>
 
         <p className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-          Remote OAuth is supported. When the agent uses a loopback callback,
-          Blossom will show the final callback URL after approval so you can
-          copy it back to the remote terminal.
+          {m.mcp_consent_remote_note()}
         </p>
 
         {errorMessage ? (
@@ -191,7 +184,7 @@ function RouteComponent() {
             disabled={pendingDecision !== null}
             loading={pendingDecision === true}
           >
-            Approve
+            {m.mcp_consent_approve()}
           </Button>
           <Button
             className="flex-1"
@@ -200,7 +193,7 @@ function RouteComponent() {
             disabled={pendingDecision !== null}
             loading={pendingDecision === false}
           >
-            Deny
+            {m.mcp_consent_deny()}
           </Button>
         </div>
       </CardPanel>

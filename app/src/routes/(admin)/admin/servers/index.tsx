@@ -53,17 +53,26 @@ function RouteComponent(): React.ReactElement {
             <PlusIcon />
             {m.admin_proxies_servers_add()}
           </Button>
-          <Button variant="outline" render={<Link to="/admin/servers/import" />}>
+          <Button
+            variant="outline"
+            render={<Link to="/admin/servers/import" />}
+          >
             <UploadIcon />
-            Bulk CSV Import
+            {m.admin_proxies_servers_entry_bulk_import()}
           </Button>
-          <Button variant="outline" render={<Link to="/admin/servers/groups" />}>
+          <Button
+            variant="outline"
+            render={<Link to="/admin/servers/groups" />}
+          >
             <FolderTreeIcon />
-            Host Groups
+            {m.admin_proxies_servers_entry_host_groups()}
           </Button>
-          <Button variant="outline" render={<Link to="/admin/servers/ssh-ca" />}>
+          <Button
+            variant="outline"
+            render={<Link to="/admin/servers/ssh-ca" />}
+          >
             <ShieldCheckIcon />
-            SSH CA & Keys
+            {m.admin_proxies_servers_entry_ssh_ca()}
           </Button>
         </div>
       </Empty>

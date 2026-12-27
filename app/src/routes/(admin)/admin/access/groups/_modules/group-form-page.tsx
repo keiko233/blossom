@@ -183,7 +183,7 @@ export function GroupFormPage({
                           value={field.state.value}
                           onValueChange={(v) => field.handleChange(v)}
                           onBlur={field.handleBlur}
-                          placeholder="Premium"
+                          placeholder={m.admin_proxies_groups_field_name_placeholder()}
                         />
                       </Field>
                     )}

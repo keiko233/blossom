@@ -125,7 +125,7 @@ export function BatchCodesTable({
                     {m.admin_redeem_codes_col_created()}
                   </TableHead>
                   <TableHead>
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{m.common_table_actions()}</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>

@@ -1,6 +1,8 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import type React from "react";
 
+import { m } from "@/paraglide/messages";
+
 import { AdminWorkspaceFrame } from "../../_modules/admin-workspace-frame";
 
 export const Route = createFileRoute("/(admin)/admin/automation")({
@@ -10,15 +12,15 @@ export const Route = createFileRoute("/(admin)/admin/automation")({
 function AutomationWorkspaceRoute(): React.ReactElement {
   return (
     <AdminWorkspaceFrame
-      title="Automation"
+      title={m.admin_workspace_automation()}
       sections={[
         {
-          label: "Playbooks & Jobs",
+          label: m.admin_automation_section_playbooks(),
           href: "/admin/automation",
           prefix: "/admin/automation/jobs",
         },
         {
-          label: "Schedules",
+          label: m.admin_automation_section_schedules(),
           href: "/admin/automation/schedules",
         },
       ]}

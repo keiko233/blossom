@@ -12,6 +12,7 @@ import { ThemeProvider } from "tanstack-theme-kit";
 import { TopProgressBar } from "@/components/top-progress-bar";
 import { AnchoredToastProvider, ToastProvider } from "@/components/ui/toast";
 import { clientEnv } from "@/lib/env-client";
+import { m } from "@/paraglide/messages";
 import { getLocale } from "@/paraglide/runtime";
 import { LanguageProvider } from "@/providers/language-provider";
 
@@ -56,7 +57,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   notFoundComponent: () => {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
-        <h1 className="text-3xl font-bold">404 - Not Found</h1>
+        <h1 className="text-3xl font-bold">{m.error_not_found_title()}</h1>
       </div>
     );
   },

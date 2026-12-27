@@ -133,7 +133,7 @@ export function UserSessions({
                 <TableHead>{m.admin_users_sessions_col_created()}</TableHead>
                 <TableHead>{m.admin_users_sessions_col_expires()}</TableHead>
                 <TableHead>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{m.common_table_actions()}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
