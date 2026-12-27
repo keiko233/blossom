@@ -117,6 +117,7 @@ function RouteComponent(): React.ReactElement {
         id={SIDEBAR_ID}
         className={cn(onIndex ? "flex" : "hidden", "md:flex")}
         servers={servers}
+        selectedServerId={serverId}
         traffic={traffic}
         trafficIsError={trafficIsError}
         search={search}
