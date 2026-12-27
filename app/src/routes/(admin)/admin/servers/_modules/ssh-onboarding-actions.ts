@@ -10,6 +10,7 @@ type SshOnboardingQuery = typeof import("@/query/ssh-onboarding");
 
 type SshOnboardingFnKey =
   | "createSshOnboardingDraft"
+  | "generateSshOnboardingScript"
   | "getSshOnboardingDraft"
   | "verifyAndCommitSshOnboarding";
 
@@ -21,6 +22,7 @@ type SshOnboardingHandler = (opts: { data: unknown }) => Promise<unknown>;
 
 interface SshOnboardingProvider {
   createSshOnboardingDraft_createServerFn_handler: SshOnboardingHandler;
+  generateSshOnboardingScript_createServerFn_handler: SshOnboardingHandler;
   getSshOnboardingDraft_createServerFn_handler: SshOnboardingHandler;
   verifyAndCommitSshOnboarding_createServerFn_handler: SshOnboardingHandler;
 }
@@ -69,6 +71,18 @@ export const getSshOnboardingDraft = createServerFn({ method: "GET" })
     invokeSshOnboardingHandler<SshOnboardingResult<"getSshOnboardingDraft">>(
       (await loadSshOnboardingProvider())
         .getSshOnboardingDraft_createServerFn_handler,
+      data,
+    ),
+  );
+
+export const generateSshOnboardingScript = createServerFn({ method: "POST" })
+  .validator(sshOnboardingIdSchema)
+  .handler(async ({ data }) =>
+    invokeSshOnboardingHandler<
+      SshOnboardingResult<"generateSshOnboardingScript">
+    >(
+      (await loadSshOnboardingProvider())
+        .generateSshOnboardingScript_createServerFn_handler,
       data,
     ),
   );

@@ -45,9 +45,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { toastManager } from "@/components/ui/toast";
+import {
+  resolveServerOnboardingState,
+  type ServerOnboardingSearch,
+  type SshOnboardingAuthTab,
+  type SshOnboardingKeyMode,
+  type SshOnboardingStep,
+} from "@/lib/server-onboarding-search";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
 import { SERVERS_QUERY_KEY } from "@/query/servers";
@@ -56,21 +64,17 @@ import {
   listSshKeys,
   SSH_KEYS_QUERY_KEY,
 } from "@/query/ssh-keys";
-import type { SshOnboardingDraftDTO } from "@/query/ssh-onboarding";
 
 import {
   createSshOnboardingDraft,
+  generateSshOnboardingScript,
   getSshOnboardingDraft,
   verifyAndCommitSshOnboarding,
 } from "./ssh-onboarding-actions";
 
-type WizardStep = 1 | 2 | 3;
-type KeyMode = "existing" | "generate" | "import";
-
-interface CreatedDraft {
-  draft: SshOnboardingDraftDTO;
-  publicKey: string | null;
-  bootstrapCommand: string;
+interface EphemeralBootstrap {
+  draftId: string;
+  command: string;
 }
 
 const fingerprintPattern = /^SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]$/;
@@ -112,8 +116,12 @@ function buildAppendAuthorizedKeyCommand(publicKey: string): string {
   return `mkdir -p ~/.ssh && chmod 700 ~/.ssh && grep -qxF '${escaped}' ~/.ssh/authorized_keys 2>/dev/null || echo '${escaped}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`;
 }
 
-function StepIndicator({ step }: { step: WizardStep }): React.ReactElement {
-  const items: { index: WizardStep; title: string }[] = [
+function StepIndicator({
+  step,
+}: {
+  step: SshOnboardingStep;
+}): React.ReactElement {
+  const items: { index: SshOnboardingStep; title: string }[] = [
     {
       index: 1,
       title: m.admin_proxies_servers_ssh_onboarding_v2_step_connect(),
@@ -153,34 +161,55 @@ function StepIndicator({ step }: { step: WizardStep }): React.ReactElement {
   );
 }
 
+export interface SshOnboardingWizardProps {
+  search: ServerOnboardingSearch;
+  onSearchChange(
+    patch: Partial<ServerOnboardingSearch>,
+    options?: { replace?: boolean },
+  ): void;
+}
+
 /**
- * Simplified two-step root SSH onboarding flow (Dokploy-inspired):
+ * Simplified root SSH onboarding flow (Dokploy-inspired):
  * 1. Host endpoint + static Ed25519 key (reuse existing, auto-generate, or import).
  * 2. Authorize public key (direct paste or bootstrap script) and verify with
  *    silent TOFU pinning on first successful connection.
+ * 3. Completion links to the created server workspace.
+ *
+ * Step, key mode, selected key id, auth tab, draft id, and committed server id
+ * live in URL search params; private keys, passphrases, and one-time bootstrap
+ * commands stay in memory only.
  */
-export function SshOnboardingWizard(): React.ReactElement {
+export function SshOnboardingWizard({
+  search,
+  onSearchChange,
+}: SshOnboardingWizardProps): React.ReactElement {
   const queryClient = useQueryClient();
-  const [step, setStep] = useState<WizardStep>(1);
+  const state = resolveServerOnboardingState(search);
+  const {
+    step,
+    keyMode,
+    keyId: selectedKeyId,
+    draftId,
+    authTab,
+    serverId: committedServerId,
+  } = state;
+
   const [name, setName] = useState("");
   const [host, setHost] = useState("");
   const [port, setPort] = useState(String(SSH_DEFAULT_PORT));
-  const [keyMode, setKeyMode] = useState<KeyMode>("generate");
-  const [selectedKeyId, setSelectedKeyId] = useState("");
   const [importKeyName, setImportKeyName] = useState("");
   const [importPrivateKey, setImportPrivateKey] = useState("");
   const [importPassphrase, setImportPassphrase] = useState("");
 
   const [stepError, setStepError] = useState<string | null>(null);
-  const [draft, setDraft] = useState<CreatedDraft | null>(null);
+  const [ephemeralBootstrap, setEphemeralBootstrap] =
+    useState<EphemeralBootstrap | null>(null);
   const [manualPins, setManualPins] = useState<PinnedHostKey[]>([]);
   const [pinAlgorithm, setPinAlgorithm] =
     useState<SshHostKeyAlgorithm>("ssh-ed25519");
   const [pinFingerprint, setPinFingerprint] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
-  const [committedServerId, setCommittedServerId] = useState<string | null>(
-    null,
-  );
 
   const keysQuery = useQuery({
     queryKey: SSH_KEYS_QUERY_KEY,
@@ -190,12 +219,18 @@ export function SshOnboardingWizard(): React.ReactElement {
   const effectiveSelectedKeyId = selectedKeyId || savedKeys[0]?.id || "";
 
   const draftQuery = useQuery({
-    queryKey: ["admin", "ssh-onboarding-draft", draft?.draft.id],
-    queryFn: () => getSshOnboardingDraft({ data: { id: draft!.draft.id } }),
-    enabled: Boolean(draft?.draft.id) && step === 2,
+    queryKey: ["admin", "ssh-onboarding-draft", draftId],
+    queryFn: () => getSshOnboardingDraft({ data: { id: draftId! } }),
+    enabled: Boolean(draftId) && step === 2,
     refetchInterval: (query) =>
       query.state.data?.pinnedHostKeys.length ? false : 3_000,
   });
+
+  const draft = draftQuery.data ?? null;
+  const bootstrapCommand =
+    draftId && ephemeralBootstrap?.draftId === draftId
+      ? ephemeralBootstrap.command
+      : null;
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -231,18 +266,41 @@ export function SshOnboardingWizard(): React.ReactElement {
       setStepError(null);
       setImportPrivateKey("");
       setImportPassphrase("");
-      setDraft({
-        draft: result.draft,
-        publicKey: result.publicKey,
-        bootstrapCommand: result.bootstrapCommand,
+      setEphemeralBootstrap({
+        draftId: result.draft.id,
+        command: result.bootstrapCommand,
       });
       setManualPins([]);
       setPinError(null);
       queryClient.setQueryData(
         ["admin", "ssh-onboarding-draft", result.draft.id],
-        result.draft,
+        {
+          ...result.draft,
+          publicKey: result.publicKey,
+        },
       );
-      setStep(2);
+      onSearchChange(
+        { step: 2, draft: result.draft.id, authTab: "pubkey" },
+        { replace: false },
+      );
+    },
+    onError: (err) => {
+      setStepError(
+        err instanceof Error
+          ? err.message
+          : m.admin_proxies_servers_ssh_onboarding_script_error(),
+      );
+    },
+  });
+
+  const regenerateScriptMutation = useMutation({
+    mutationFn: (id: string) => generateSshOnboardingScript({ data: { id } }),
+    onSuccess: (result, id) => {
+      setStepError(null);
+      setEphemeralBootstrap({
+        draftId: id,
+        command: result.bootstrapCommand,
+      });
     },
     onError: (err) => {
       setStepError(
@@ -266,8 +324,16 @@ export function SshOnboardingWizard(): React.ReactElement {
     },
     onSuccess: async (result) => {
       setStepError(null);
-      setCommittedServerId(result.serverId);
-      setStep(3);
+      setEphemeralBootstrap(null);
+      onSearchChange(
+        {
+          step: 3,
+          server: result.serverId,
+          draft: undefined,
+          authTab: undefined,
+        },
+        { replace: false },
+      );
       await queryClient.invalidateQueries({ queryKey: SERVERS_QUERY_KEY });
       toastManager.add({
         type: "success",
@@ -282,6 +348,14 @@ export function SshOnboardingWizard(): React.ReactElement {
       );
     },
   });
+
+  const handleBackToStepOne = () => {
+    setStepError(null);
+    onSearchChange(
+      { step: 1, draft: undefined, authTab: undefined },
+      { replace: false },
+    );
+  };
 
   const uploadedPins = draftQuery.data?.pinnedHostKeys ?? [];
   const allPins = useMemo(
@@ -450,7 +524,18 @@ export function SshOnboardingWizard(): React.ReactElement {
                 <RadioGroup
                   className="grid gap-2 sm:grid-cols-3"
                   value={keyMode}
-                  onValueChange={(next) => setKeyMode(next as KeyMode)}
+                  onValueChange={(next) => {
+                    const nextKeyMode = next as SshOnboardingKeyMode;
+                    onSearchChange(
+                      {
+                        keyMode: nextKeyMode,
+                        ...(nextKeyMode !== "existing"
+                          ? { keyId: undefined }
+                          : {}),
+                      },
+                      { replace: true },
+                    );
+                  }}
                 >
                   {(
                     [
@@ -498,7 +583,9 @@ export function SshOnboardingWizard(): React.ReactElement {
                       label: `${key.name} (${key.fingerprintSha256.slice(0, 18)}…)`,
                     }))}
                     value={effectiveSelectedKeyId}
-                    onValueChange={(next) => setSelectedKeyId(String(next))}
+                    onValueChange={(next) =>
+                      onSearchChange({ keyId: String(next) }, { replace: true })
+                    }
                   >
                     <SelectTrigger id="ssh-onb-key-select">
                       <SelectValue
@@ -576,242 +663,315 @@ export function SshOnboardingWizard(): React.ReactElement {
                 </Button>
               </div>
             </>
-          ) : step === 2 && draft ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="font-mono text-foreground">
-                  root@{draft.draft.host}:{draft.draft.port}
+          ) : step === 2 ? (
+            draftQuery.isPending && !draft ? (
+              <div
+                className="flex flex-col gap-4"
+                role="status"
+                aria-busy="true"
+              >
+                <span className="sr-only">
+                  {m.admin_proxies_servers_ssh_onboarding_v2_draft_loading()}
                 </span>
-                {uploadedPins.length > 0 ? (
-                  <Badge variant="success" size="sm">
-                    <ShieldCheckIcon aria-hidden />
-                    {m.admin_proxies_servers_ssh_onboarding_host_keys_uploaded()}
-                  </Badge>
-                ) : null}
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-9 w-56" />
+                <Skeleton className="h-24 w-full" />
               </div>
-
-              <Tabs defaultValue="pubkey">
-                <TabsList variant="underline">
-                  <TabsTab value="pubkey">
-                    {m.admin_proxies_servers_ssh_onboarding_v2_tab_pubkey()}
-                  </TabsTab>
-                  <TabsTab value="script">
-                    {m.admin_proxies_servers_ssh_onboarding_v2_tab_script()}
-                  </TabsTab>
-                </TabsList>
-
-                <TabsPanel value="pubkey" className="flex flex-col gap-4 pt-3">
-                  {draft.publicKey ? (
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium">
-                          {m.admin_proxies_servers_ssh_onboarding_v2_pubkey_title()}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void copyText(draft.publicKey!)}
-                        >
-                          <ClipboardCopyIcon />
-                          {m.admin_proxies_servers_onboarding_copy()}
-                        </Button>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {m.admin_proxies_servers_ssh_onboarding_v2_pubkey_description()}
-                      </p>
-                      <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs break-all whitespace-pre-wrap">
-                        {draft.publicKey}
-                      </pre>
-                    </div>
-                  ) : null}
-
-                  {appendCommand ? (
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium">
-                          {m.admin_proxies_servers_ssh_onboarding_v2_append_cmd_title()}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void copyText(appendCommand)}
-                        >
-                          <ClipboardCopyIcon />
-                          {m.admin_proxies_servers_onboarding_copy()}
-                        </Button>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {m.admin_proxies_servers_ssh_onboarding_v2_append_cmd_description()}
-                      </p>
-                      <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs break-all whitespace-pre-wrap">
-                        {appendCommand}
-                      </pre>
-                    </div>
-                  ) : null}
-                </TabsPanel>
-
-                <TabsPanel value="script" className="flex flex-col gap-3 pt-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium">
-                      {m.admin_proxies_servers_ssh_onboarding_command_title()}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void copyText(draft.bootstrapCommand)}
-                    >
-                      <ClipboardCopyIcon />
-                      {m.admin_proxies_servers_onboarding_copy()}
-                    </Button>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {m.admin_proxies_servers_ssh_onboarding_command_description()}
-                  </p>
-                  <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs">
-                    {draft.bootstrapCommand}
-                  </pre>
-                </TabsPanel>
-              </Tabs>
-
-              {allPins.length > 0 ? (
-                <ul className="flex flex-col divide-y rounded-lg border">
-                  {allPins.map((pin) => (
-                    <li
-                      key={`${pin.algorithm}-${pin.fingerprintSha256}`}
-                      className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-mono font-medium">
-                          {pin.algorithm}
-                        </div>
-                        <div className="truncate font-mono text-muted-foreground">
-                          {pin.fingerprintSha256}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <Badge variant="outline" size="sm">
-                          {pinSourceLabel[pin.source]()}
-                        </Badge>
-                        {pin.source === "manual_fingerprint" ? (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={m.admin_proxies_servers_ssh_onboarding_pin_remove()}
-                            onClick={() =>
-                              setManualPins((prev) =>
-                                prev.filter(
-                                  (entry) =>
-                                    entry.fingerprintSha256 !==
-                                    pin.fingerprintSha256,
-                                ),
-                              )
-                            }
-                          >
-                            <Trash2Icon className="size-3.5" />
-                          </Button>
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <Alert variant="info">
-                  <ShieldCheckIcon aria-hidden />
-                  <AlertDescription>
-                    {m.admin_proxies_servers_ssh_onboarding_v2_tofu_note()}
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              <Collapsible>
-                <CollapsibleTrigger className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
-                  <ChevronDownIcon className="size-3.5" />
-                  {m.admin_proxies_servers_ssh_onboarding_v2_manual_pin_toggle()}
-                </CollapsibleTrigger>
-                <CollapsiblePanel className="pt-3">
-                  <div className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
-                    <Field>
-                      <FieldLabel htmlFor="ssh-pin-alg">
-                        {m.admin_proxies_servers_ssh_onboarding_manual_algorithm()}
-                      </FieldLabel>
-                      <Select
-                        items={HOST_KEY_ALGORITHM_OPTIONS.map((alg) => ({
-                          value: alg,
-                          label: alg,
-                        }))}
-                        value={pinAlgorithm}
-                        onValueChange={(next) =>
-                          setPinAlgorithm(next as SshHostKeyAlgorithm)
-                        }
-                      >
-                        <SelectTrigger id="ssh-pin-alg">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectPopup>
-                          {HOST_KEY_ALGORITHM_OPTIONS.map((alg) => (
-                            <SelectItem key={alg} value={alg}>
-                              {alg}
-                            </SelectItem>
-                          ))}
-                        </SelectPopup>
-                      </Select>
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="ssh-pin-fp">
-                        {m.admin_proxies_servers_ssh_onboarding_manual_fingerprint()}
-                      </FieldLabel>
-                      <Input
-                        id="ssh-pin-fp"
-                        value={pinFingerprint}
-                        onValueChange={setPinFingerprint}
-                        placeholder="SHA256:..."
-                        className="font-mono"
-                      />
-                    </Field>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={addManualPin}
-                    >
-                      <PlusIcon />
-                      {m.admin_proxies_servers_ssh_onboarding_manual_add()}
-                    </Button>
-                  </div>
-                  {pinError ? (
-                    <p className="mt-2 text-xs text-destructive">{pinError}</p>
-                  ) : null}
-                </CollapsiblePanel>
-              </Collapsible>
-
-              {stepError ? (
+            ) : draftQuery.isError || !draft ? (
+              <div className="flex flex-col gap-4">
                 <Alert variant="error">
                   <AlertTitle>
-                    {m.admin_proxies_servers_ssh_onboarding_verify_error_title()}
+                    {m.admin_proxies_servers_ssh_onboarding_v2_draft_error_title()}
                   </AlertTitle>
-                  <AlertDescription>{stepError}</AlertDescription>
+                  <AlertDescription>
+                    {m.admin_proxies_servers_ssh_onboarding_v2_draft_error_description()}
+                  </AlertDescription>
                 </Alert>
-              ) : null}
-
-              <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-                <Button
-                  loading={verifyMutation.isPending}
-                  onClick={() => verifyMutation.mutate(draft.draft.id)}
-                >
-                  <LockKeyholeIcon />
-                  {m.admin_proxies_servers_ssh_onboarding_v2_verify_action()}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setStepError(null);
-                    setStep(1);
-                  }}
-                >
-                  {m.admin_proxies_servers_ssh_onboarding_back()}
-                </Button>
+                <div className="flex justify-end border-t pt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleBackToStepOne}
+                  >
+                    {m.admin_proxies_servers_ssh_onboarding_back()}
+                  </Button>
+                </div>
               </div>
-            </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span className="font-mono text-foreground">
+                    root@{draft.host}:{draft.port}
+                  </span>
+                  {uploadedPins.length > 0 ? (
+                    <Badge variant="success" size="sm">
+                      <ShieldCheckIcon aria-hidden />
+                      {m.admin_proxies_servers_ssh_onboarding_host_keys_uploaded()}
+                    </Badge>
+                  ) : null}
+                </div>
+
+                <Tabs
+                  value={authTab}
+                  onValueChange={(next) =>
+                    onSearchChange(
+                      { authTab: next as SshOnboardingAuthTab },
+                      { replace: true },
+                    )
+                  }
+                >
+                  <TabsList variant="underline">
+                    <TabsTab value="pubkey">
+                      {m.admin_proxies_servers_ssh_onboarding_v2_tab_pubkey()}
+                    </TabsTab>
+                    <TabsTab value="script">
+                      {m.admin_proxies_servers_ssh_onboarding_v2_tab_script()}
+                    </TabsTab>
+                  </TabsList>
+
+                  <TabsPanel
+                    value="pubkey"
+                    className="flex flex-col gap-4 pt-3"
+                  >
+                    {draft.publicKey ? (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium">
+                            {m.admin_proxies_servers_ssh_onboarding_v2_pubkey_title()}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void copyText(draft.publicKey!)}
+                          >
+                            <ClipboardCopyIcon />
+                            {m.admin_proxies_servers_onboarding_copy()}
+                          </Button>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {m.admin_proxies_servers_ssh_onboarding_v2_pubkey_description()}
+                        </p>
+                        <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs break-all whitespace-pre-wrap">
+                          {draft.publicKey}
+                        </pre>
+                      </div>
+                    ) : null}
+
+                    {appendCommand ? (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium">
+                            {m.admin_proxies_servers_ssh_onboarding_v2_append_cmd_title()}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void copyText(appendCommand)}
+                          >
+                            <ClipboardCopyIcon />
+                            {m.admin_proxies_servers_onboarding_copy()}
+                          </Button>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {m.admin_proxies_servers_ssh_onboarding_v2_append_cmd_description()}
+                        </p>
+                        <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs break-all whitespace-pre-wrap">
+                          {appendCommand}
+                        </pre>
+                      </div>
+                    ) : null}
+                  </TabsPanel>
+
+                  <TabsPanel
+                    value="script"
+                    className="flex flex-col gap-3 pt-3"
+                  >
+                    {bootstrapCommand ? (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium">
+                            {m.admin_proxies_servers_ssh_onboarding_command_title()}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void copyText(bootstrapCommand)}
+                          >
+                            <ClipboardCopyIcon />
+                            {m.admin_proxies_servers_onboarding_copy()}
+                          </Button>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {m.admin_proxies_servers_ssh_onboarding_command_description()}
+                        </p>
+                        <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs">
+                          {bootstrapCommand}
+                        </pre>
+                      </>
+                    ) : (
+                      <>
+                        <Alert variant="info">
+                          <AlertDescription>
+                            {m.admin_proxies_servers_ssh_onboarding_v2_script_hidden_after_refresh()}
+                          </AlertDescription>
+                        </Alert>
+                        <div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            loading={regenerateScriptMutation.isPending}
+                            onClick={() =>
+                              regenerateScriptMutation.mutate(draft.id)
+                            }
+                          >
+                            {m.admin_proxies_servers_ssh_onboarding_v2_script_regenerate()}
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </TabsPanel>
+                </Tabs>
+
+                {allPins.length > 0 ? (
+                  <ul className="flex flex-col divide-y rounded-lg border">
+                    {allPins.map((pin) => (
+                      <li
+                        key={`${pin.algorithm}-${pin.fingerprintSha256}`}
+                        className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-mono font-medium">
+                            {pin.algorithm}
+                          </div>
+                          <div className="truncate font-mono text-muted-foreground">
+                            {pin.fingerprintSha256}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <Badge variant="outline" size="sm">
+                            {pinSourceLabel[pin.source]()}
+                          </Badge>
+                          {pin.source === "manual_fingerprint" ? (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              aria-label={m.admin_proxies_servers_ssh_onboarding_pin_remove()}
+                              onClick={() =>
+                                setManualPins((prev) =>
+                                  prev.filter(
+                                    (entry) =>
+                                      entry.fingerprintSha256 !==
+                                      pin.fingerprintSha256,
+                                  ),
+                                )
+                              }
+                            >
+                              <Trash2Icon className="size-3.5" />
+                            </Button>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <Alert variant="info">
+                    <ShieldCheckIcon aria-hidden />
+                    <AlertDescription>
+                      {m.admin_proxies_servers_ssh_onboarding_v2_tofu_note()}
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <Collapsible>
+                  <CollapsibleTrigger className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+                    <ChevronDownIcon className="size-3.5" />
+                    {m.admin_proxies_servers_ssh_onboarding_v2_manual_pin_toggle()}
+                  </CollapsibleTrigger>
+                  <CollapsiblePanel className="pt-3">
+                    <div className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
+                      <Field>
+                        <FieldLabel htmlFor="ssh-pin-alg">
+                          {m.admin_proxies_servers_ssh_onboarding_manual_algorithm()}
+                        </FieldLabel>
+                        <Select
+                          items={HOST_KEY_ALGORITHM_OPTIONS.map((alg) => ({
+                            value: alg,
+                            label: alg,
+                          }))}
+                          value={pinAlgorithm}
+                          onValueChange={(next) =>
+                            setPinAlgorithm(next as SshHostKeyAlgorithm)
+                          }
+                        >
+                          <SelectTrigger id="ssh-pin-alg">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectPopup>
+                            {HOST_KEY_ALGORITHM_OPTIONS.map((alg) => (
+                              <SelectItem key={alg} value={alg}>
+                                {alg}
+                              </SelectItem>
+                            ))}
+                          </SelectPopup>
+                        </Select>
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="ssh-pin-fp">
+                          {m.admin_proxies_servers_ssh_onboarding_manual_fingerprint()}
+                        </FieldLabel>
+                        <Input
+                          id="ssh-pin-fp"
+                          value={pinFingerprint}
+                          onValueChange={setPinFingerprint}
+                          placeholder="SHA256:..."
+                          className="font-mono"
+                        />
+                      </Field>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={addManualPin}
+                      >
+                        <PlusIcon />
+                        {m.admin_proxies_servers_ssh_onboarding_manual_add()}
+                      </Button>
+                    </div>
+                    {pinError ? (
+                      <p className="mt-2 text-xs text-destructive">
+                        {pinError}
+                      </p>
+                    ) : null}
+                  </CollapsiblePanel>
+                </Collapsible>
+
+                {stepError ? (
+                  <Alert variant="error">
+                    <AlertTitle>
+                      {m.admin_proxies_servers_ssh_onboarding_verify_error_title()}
+                    </AlertTitle>
+                    <AlertDescription>{stepError}</AlertDescription>
+                  </Alert>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+                  <Button
+                    loading={verifyMutation.isPending}
+                    onClick={() => verifyMutation.mutate(draft.id)}
+                  >
+                    <LockKeyholeIcon />
+                    {m.admin_proxies_servers_ssh_onboarding_v2_verify_action()}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={handleBackToStepOne}
+                  >
+                    {m.admin_proxies_servers_ssh_onboarding_back()}
+                  </Button>
+                </div>
+              </>
+            )
           ) : step === 3 && committedServerId ? (
             <>
               <Alert variant="success">

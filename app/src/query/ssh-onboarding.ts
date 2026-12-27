@@ -201,7 +201,19 @@ export const getSshOnboardingDraft = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     await ensureAdmin();
     const row = await loadDraftOrThrow(data.id);
-    return toOnboardingDraftDTO(row);
+    let publicKey: string | null = null;
+    if (row.tempKeyId) {
+      const [keyRow] = await db
+        .select({ publicKey: sshKey.publicKey })
+        .from(sshKey)
+        .where(eq(sshKey.id, row.tempKeyId))
+        .limit(1);
+      publicKey = keyRow?.publicKey ?? null;
+    }
+    return {
+      ...toOnboardingDraftDTO(row),
+      publicKey,
+    };
   });
 
 export const generateSshOnboardingScript = createServerFn({ method: "POST" })

@@ -1,0 +1,52 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "707de487-4354-42de-b856-42743e7796bd",
+  "prevIds": ["c7c4248c-be30-4c8b-b446-c71a92e96290"],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "server_ssh_profile", "username"],
+      "writes": ["s|colprop|public.server_ssh_profile.username.default"],
+      "reads": [
+        "n|tbl|public.server_ssh_profile",
+        "n|sch|public",
+        "n|col|public.server_ssh_profile.username"
+      ],
+      "sqlHash": "f4a5308b1c3ea168"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ssh_onboarding_session",
+        "username"
+      ],
+      "writes": ["s|colprop|public.ssh_onboarding_session.username.default"],
+      "reads": [
+        "n|tbl|public.ssh_onboarding_session",
+        "n|sch|public",
+        "n|col|public.ssh_onboarding_session.username"
+      ],
+      "sqlHash": "e9a40d27baf7b420"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"server_ssh_profile\",\"username\"]",
+      "set": {
+        "default": "'root'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"ssh_onboarding_session\",\"username\"]",
+      "set": {
+        "default": "'root'"
+      }
+    }
+  ]
+}
