@@ -4,18 +4,22 @@
     "config:recommended"
   ],
   "automerge": true,
+  "automergeStrategy": "squash",
   "platformAutomerge": true,
+  "labels": ["automerge"],
   "packageRules": [
     {
       "matchPackageNames": ["drizzle-kit"],
-      "automerge": false
+      "automerge": false,
+      "labels": ["no-automerge"]
     },
     {
       "description": "PostgreSQL major upgrades require explicit data migration",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["postgres"],
       "matchUpdateTypes": ["major"],
-      "automerge": false
+      "automerge": false,
+      "labels": ["no-automerge"]
     }
   ]
 }
