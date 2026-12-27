@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   normalizeHostArchitecture,
   parseAgentInstallPreflight,
+  parseBootstrapMilestone,
   planAgentInstall,
   runSshAgentInstall,
   sshInstallerCommand,
@@ -260,5 +261,171 @@ describe("runSshAgentInstall", () => {
       }),
     ).rejects.toMatchObject({ code: "replace_confirmation_required" });
     expect(issueGrant).not.toHaveBeenCalled();
+  });
+
+  it("maps only fixed [blossom] lines to milestones and never leaks raw output", () => {
+    expect(
+      parseBootstrapMilestone(
+        "[blossom] downloading server-agent latest for amd64",
+      ),
+    ).toEqual({ kind: "step", key: "downloading_agent", status: "running" });
+    expect(
+      parseBootstrapMilestone(
+        "[blossom] direct ghcr.io pull failed; retrying via control-plane proxy",
+      ),
+    ).toEqual({ kind: "step", key: "ghcr_proxy_fallback", status: "warning" });
+    expect(
+      parseBootstrapMilestone(
+        "[blossom] redeeming the one-time enrollment grant",
+      ),
+    ).toEqual({ kind: "step", key: "enrolling_grant", status: "running" });
+    expect(
+      parseBootstrapMilestone(
+        "[blossom] error: enrollment failed; ask an administrator",
+      ),
+    ).toEqual({ kind: "error", code: "enrollment_failed" });
+    expect(
+      parseBootstrapMilestone(`secret ${grantSecret} random stdout`),
+    ).toBeNull();
+  });
+
+  it("streams installer milestones via execStream and updates progress payload", async () => {
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    const events: { stage: string; payload?: unknown }[] = [];
+    let stdinCaptured = "";
+
+    const session = {
+      exec: vi.fn(async () => ({
+        exitCode: 0,
+        exitSignal: null,
+        stdout: encoder.encode(preflightOutput()),
+        stderr: new Uint8Array(),
+      })),
+      execStream: vi.fn(async (command: string) => {
+        expect(command).toBe("sh -s -- --docker 2>&1");
+        const readable = new ReadableStream<Uint8Array>({
+          start(controller) {
+            const chunks = [
+              "[blossom] downloading server-agent latest for amd64\n",
+              `[blossom] direct GitHub download failed; retrying via control-plane proxy\n`,
+              "[blossom] preparing the ghcr.io/keiko233/blossom/server-agent:latest runtime in the blossom-agent-data volume\n",
+              `unrelated output ${grantSecret}\n`,
+              "[blossom] redeeming the one-time enrollment grant\n",
+              "[blossom] container blossom-agent started; done\n",
+            ];
+            for (const chunk of chunks) {
+              controller.enqueue(encoder.encode(chunk));
+            }
+            controller.close();
+          },
+        });
+        const writable = new WritableStream<Uint8Array>({
+          write(chunk) {
+            stdinCaptured += decoder.decode(chunk);
+          },
+        });
+        return {
+          readable,
+          writable,
+          close: async () => undefined,
+          exited: Promise.resolve({ exitCode: 0, exitSignal: null }),
+        };
+      }),
+    };
+
+    const result = await runSshAgentInstall({
+      ...base,
+      session,
+      runtimeMode: "docker",
+      issueGrant: async (mode) => ({
+        grantId: "grant-stream",
+        secret: grantSecret,
+        mode,
+        capabilities: [],
+      }),
+      revokeGrant: async () => undefined,
+      progress: async (stage, payload) => {
+        events.push({ stage, payload });
+      },
+    });
+
+    expect(result.architecture).toBe("amd64");
+    expect(stdinCaptured).toContain(`ENROLLMENT_GRANT='${grantSecret}'`);
+    expect(JSON.stringify(events)).not.toContain(grantSecret);
+    const finalEvent = events[events.length - 1]!;
+    expect(finalEvent.stage).toBe("installed");
+    expect(finalEvent.payload).toMatchObject({
+      runtimeMode: "docker",
+      architecture: "amd64",
+      os: "Ubuntu 24.04 LTS",
+      replace: false,
+      steps: [
+        expect.objectContaining({ key: "downloading_agent", status: "done" }),
+        expect.objectContaining({
+          key: "github_proxy_fallback",
+          status: "warning",
+        }),
+        expect.objectContaining({ key: "preparing_runtime", status: "done" }),
+        expect.objectContaining({ key: "enrolling_grant", status: "done" }),
+        expect.objectContaining({ key: "starting_agent", status: "done" }),
+      ],
+    });
+  });
+
+  it("reports mapped error code and marks active step as error when streamed install fails", async () => {
+    const encoder = new TextEncoder();
+    const revokeGrant = vi.fn(async () => undefined);
+    const events: { stage: string; payload?: unknown }[] = [];
+
+    const session = {
+      exec: vi.fn(async () => ({
+        exitCode: 0,
+        exitSignal: null,
+        stdout: encoder.encode(preflightOutput()),
+        stderr: new Uint8Array(),
+      })),
+      execStream: vi.fn(async () => ({
+        readable: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode(
+                "[blossom] downloading server-agent latest for amd64\n[blossom] redeeming the one-time enrollment grant\n[blossom] error: enrollment failed; ask an administrator\n",
+              ),
+            );
+            controller.close();
+          },
+        }),
+        writable: new WritableStream<Uint8Array>({ write() {} }),
+        close: async () => undefined,
+        exited: Promise.resolve({ exitCode: 1, exitSignal: null }),
+      })),
+    };
+
+    await expect(
+      runSshAgentInstall({
+        ...base,
+        session,
+        runtimeMode: "docker",
+        issueGrant: async (mode) => ({
+          grantId: "grant-fail",
+          secret: grantSecret,
+          mode,
+          capabilities: [],
+        }),
+        revokeGrant,
+        progress: async (stage, payload) => {
+          events.push({ stage, payload });
+        },
+      }),
+    ).rejects.toMatchObject({ code: "enrollment_failed" });
+    expect(revokeGrant).toHaveBeenCalledWith("grant-fail");
+    const last = events[events.length - 1]!;
+    expect(last.payload).toMatchObject({
+      steps: [
+        expect.objectContaining({ key: "downloading_agent", status: "done" }),
+        expect.objectContaining({ key: "enrolling_grant", status: "error" }),
+      ],
+    });
   });
 });

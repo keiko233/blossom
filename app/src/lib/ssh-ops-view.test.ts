@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import type { SshSecurityAudit } from "./ssh-hardening";
 import {
+  buildAgentInstallTimeline,
+  extractAgentInstallErrorCode,
+  isAgentInstallJobActive,
+  sanitizeAgentInstallProgress,
   sshFindingTone,
   sshHardeningAckRequired,
   sshHardeningBlock,
@@ -140,5 +144,151 @@ describe("SSH host-operation view helpers", () => {
     expect(sshFindingTone("high")).toBe("error");
     expect(sshFindingTone("medium")).toBe("warning");
     expect(sshFindingTone("info")).toBe("outline");
+  });
+
+  it("treats only recent non-terminal agent_install jobs as active", () => {
+    const now = Date.parse("2026-12-27T15:00:00Z");
+    expect(
+      isAgentInstallJobActive(
+        {
+          kind: "agent_install",
+          status: "running",
+          startedAt: new Date(now - 60_000),
+          createdAt: new Date(now - 60_000),
+        },
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      isAgentInstallJobActive(
+        {
+          kind: "agent_install",
+          status: "running",
+          startedAt: new Date(now - 20 * 60_000),
+          createdAt: new Date(now - 20 * 60_000),
+        },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      isAgentInstallJobActive(
+        {
+          kind: "agent_install",
+          status: "succeeded",
+          startedAt: new Date(now - 10_000),
+          createdAt: new Date(now - 10_000),
+        },
+        now,
+      ),
+    ).toBe(false);
+  });
+
+  it("sanitizes progress payload and drops unknown or secret fields", () => {
+    expect(
+      sanitizeAgentInstallProgress({
+        runtimeMode: "docker",
+        architecture: "amd64",
+        os: "Ubuntu 24.04",
+        replace: false,
+        grantId: "should-be-dropped",
+        rawStdout: "secret",
+        steps: [
+          {
+            key: "downloading_agent",
+            status: "running",
+            at: "2026-12-27T15:00:00.000Z",
+          },
+        ],
+      }),
+    ).toEqual({
+      runtimeMode: "docker",
+      architecture: "amd64",
+      os: "Ubuntu 24.04",
+      replace: false,
+      steps: [
+        {
+          key: "downloading_agent",
+          status: "running",
+          at: "2026-12-27T15:00:00.000Z",
+        },
+      ],
+    });
+  });
+
+  it("builds docker and systemd timelines with proxy fallback warnings", () => {
+    const dockerSteps = buildAgentInstallTimeline({
+      job: {
+        status: "running",
+        stage: "installing",
+        errorCode: null,
+        progressPayload: {
+          runtimeMode: "docker",
+          steps: [
+            {
+              key: "downloading_agent",
+              status: "done",
+              at: "2026-12-27T15:00:01.000Z",
+            },
+            {
+              key: "github_proxy_fallback",
+              status: "warning",
+              at: "2026-12-27T15:00:02.000Z",
+            },
+            {
+              key: "preparing_runtime",
+              status: "running",
+              at: "2026-12-27T15:00:03.000Z",
+            },
+          ],
+        },
+      },
+      runtimeMode: "docker",
+      agentConnected: false,
+    });
+    expect(dockerSteps.map((s) => `${s.key}:${s.state}`)).toEqual([
+      "preflight:done",
+      "downloading_agent:done",
+      "github_proxy_fallback:warning",
+      "preparing_runtime:running",
+      "downloading_sing_box:pending",
+      "enrolling_grant:pending",
+      "starting_agent:pending",
+      "waiting_hello:pending",
+    ]);
+
+    const systemdDone = buildAgentInstallTimeline({
+      job: {
+        status: "succeeded",
+        stage: "done",
+        errorCode: null,
+        progressPayload: { runtimeMode: "systemd", steps: [] },
+      },
+      runtimeMode: "systemd",
+      agentConnected: true,
+    });
+    expect(systemdDone.map((s) => `${s.key}:${s.state}`)).toEqual([
+      "preflight:done",
+      "downloading_agent:done",
+      "downloading_sing_box:done",
+      "enrolling_grant:done",
+      "starting_agent:done",
+      "waiting_hello:done",
+    ]);
+  });
+
+  it("extracts recognizable error codes from serialized errors", () => {
+    expect(
+      extractAgentInstallErrorCode(
+        new Error("Another host operation is in progress on this server"),
+      ),
+    ).toBe("operation_in_progress");
+    expect(
+      extractAgentInstallErrorCode(
+        new Error("Step-up authentication required"),
+      ),
+    ).toBe("step_up_required");
+    expect(extractAgentInstallErrorCode(new Error("boom"))).toBe(
+      "start_failed",
+    );
   });
 });
