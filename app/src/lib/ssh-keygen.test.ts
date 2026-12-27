@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   assertSshUserAuthPayload,
+  ed25519PrivateKeyToOpenSsh,
   generateSshEd25519KeyPair,
   parseSshEd25519PublicKey,
   signSshUserCertificate,
@@ -144,6 +145,22 @@ describe("ed25519 OpenSSH keys", () => {
     expect(
       verify(null, data, publicKey, readString(signature, signatureReader)),
     ).toBe(true);
+  });
+
+  it("converts PKCS#8 Ed25519 PEM into OpenSSH private key format accepted by ssh2", async () => {
+    const keyPair = generateSshEd25519KeyPair();
+    const openssh = ed25519PrivateKeyToOpenSsh(keyPair.privateKeyPem);
+    expect(openssh).toContain("-----BEGIN OPENSSH PRIVATE KEY-----");
+    expect(ed25519PrivateKeyToOpenSsh(openssh)).toBe(openssh.trim());
+    const { utils } = await import("ssh2");
+    const parsed = utils.parseKey(openssh);
+    expect(parsed instanceof Error).toBe(false);
+    if (parsed instanceof Error) return;
+    const key = Array.isArray(parsed) ? parsed[0]! : parsed;
+    expect(key.type).toBe("ssh-ed25519");
+    expect(`ssh-ed25519 ${key.getPublicSSH().toString("base64")}`).toBe(
+      keyPair.publicKey,
+    );
   });
 
   it("rejects non-Ed25519 and malformed public keys", () => {

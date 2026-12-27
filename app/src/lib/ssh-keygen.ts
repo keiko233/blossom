@@ -184,6 +184,61 @@ export function sshPublicKeyFromPrivateKey(privateKeyPem: string): string {
 }
 
 /**
+ * Converts a PKCS#8 Ed25519 PEM private key into unencrypted OpenSSH private
+ * key format (`openssh-key-v1`). `ssh2` cannot parse PKCS#8 PEM for Ed25519
+ * directly; calling this at connect time keeps encrypted DB rows unchanged.
+ */
+export function ed25519PrivateKeyToOpenSsh(privateKeyPem: string): string {
+  const trimmed = privateKeyPem.trim();
+  if (trimmed.startsWith("-----BEGIN OPENSSH PRIVATE KEY-----")) {
+    return trimmed;
+  }
+  const privateKey = createPrivateKey(trimmed);
+  const jwk = privateKey.export({ format: "jwk" }) as {
+    kty?: string;
+    crv?: string;
+    d?: string;
+    x?: string;
+  };
+  if (jwk.kty !== "OKP" || jwk.crv !== "Ed25519" || !jwk.d || !jwk.x) {
+    throw new Error("Expected an Ed25519 private key");
+  }
+  const seed = base64UrlToBuffer(jwk.d);
+  const rawPublicKey = base64UrlToBuffer(jwk.x);
+  const publicKeyBlob = sshEd25519PublicKeyBlob(rawPublicKey);
+  const checkInt = randomBytes(4);
+  const body = Buffer.concat([
+    checkInt,
+    checkInt,
+    sshString(SSH_ED25519_KEY_TYPE),
+    sshString(rawPublicKey),
+    // OpenSSH encodes an Ed25519 private key as seed (32 B) || public key (32 B).
+    sshString(Buffer.concat([seed, rawPublicKey])),
+    sshString(""),
+  ]);
+  const padLen = (8 - (body.length % 8)) % 8;
+  const padding = Buffer.allocUnsafe(padLen);
+  for (let i = 0; i < padLen; i++) padding[i] = i + 1;
+
+  const wire = Buffer.concat([
+    Buffer.from("openssh-key-v1\0", "utf8"),
+    sshString("none"),
+    sshString("none"),
+    sshString(Buffer.alloc(0)),
+    sshUint32(1),
+    sshString(publicKeyBlob),
+    sshString(Buffer.concat([body, padding])),
+  ]);
+  const lines = wire.toString("base64").match(/.{1,70}/g) ?? [];
+  return [
+    "-----BEGIN OPENSSH PRIVATE KEY-----",
+    ...lines,
+    "-----END OPENSSH PRIVATE KEY-----",
+    "",
+  ].join("\n");
+}
+
+/**
  * Signs arbitrary data with Ed25519 and returns the OpenSSH signature blob
  * (`string algorithm || string signature`), base64-encoded by callers when
  * needed. Used both for certificates and SSH `userauth` payloads.

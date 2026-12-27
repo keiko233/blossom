@@ -16,7 +16,10 @@ import { Client, type ClientChannel } from "ssh2";
 
 import { decryptSshSecret, sshCredentialMasterKey } from "@/lib/ssh-crypto";
 import { SshEngineError } from "@/lib/ssh-engine-errors";
-import { sshFingerprintSha256 } from "@/lib/ssh-keygen";
+import {
+  ed25519PrivateKeyToOpenSsh,
+  sshFingerprintSha256,
+} from "@/lib/ssh-keygen";
 
 /**
  * Phase 1b engine for Node/Docker deployments: `ssh2` in-process, no external
@@ -140,11 +143,15 @@ async function loadStaticPrivateKey(sshKeyId: string): Promise<string> {
   if (!row) {
     throw new SshEngineError("auth_failed", "SSH key not found");
   }
-  return decryptSshSecret(
+  const rawKey = decryptSshSecret(
     row.privateKeyCiphertext,
     { kind: "ssh_key", id: row.id, version: row.keyVersion },
     sshCredentialMasterKey(),
   );
+  // `ssh2` rejects PKCS#8 PEM for Ed25519; convert in memory to OpenSSH format.
+  return row.algorithm === "ssh-ed25519"
+    ? ed25519PrivateKeyToOpenSsh(rawKey)
+    : rawKey;
 }
 
 export class NodeSshEngine implements SshEngine {
