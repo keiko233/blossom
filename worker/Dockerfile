@@ -15,14 +15,15 @@ RUN useradd --create-home --shell /usr/sbin/nologin --uid 10001 blossom
 
 WORKDIR /app
 
-COPY requirements.txt requirements.yml ./
-RUN pip install --no-cache-dir -r requirements.txt && \
-    ansible-galaxy collection install -r requirements.yml -p /usr/share/ansible/collections
+COPY requirements.txt ./
+RUN --mount=type=cache,id=pip-cache,target=/root/.cache/pip \
+    pip install -r requirements.txt
 
-COPY playbooks/ ./playbooks/
-COPY worker.py ./
+COPY requirements.yml ./
+RUN ansible-galaxy collection install -r requirements.yml -p /usr/share/ansible/collections
 
-RUN chown -R blossom:blossom /app
+COPY --chown=blossom:blossom playbooks/ ./playbooks/
+COPY --chown=blossom:blossom worker.py ./
 
 USER blossom
 

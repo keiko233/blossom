@@ -83,11 +83,28 @@ jobs:
       - name: Run Clippy
         run: cargo clippy --workspace --locked --all-targets --all-features -- -D warnings
 
+      - uses: docker/setup-buildx-action@v4
+
       - name: Build thin server agent image
-        run: docker build -t blossom/server-agent:runtime-test server-agent
+        uses: docker/build-push-action@v7
+        with:
+          context: server-agent
+          load: true
+          tags: blossom/server-agent:runtime-test
+          cache-from: type=gha,scope=server-agent-runtime-test
+          cache-to: type=gha,mode=max,scope=server-agent-runtime-test
 
       - name: Build server agent test image
-        run: docker build -f server-agent/Dockerfile.test --build-arg BUILD_ID=managed-tls-test -t blossom/server-agent:managed-tls-test .
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: server-agent/Dockerfile.test
+          load: true
+          tags: blossom/server-agent:managed-tls-test
+          build-args: |
+            BUILD_ID=managed-tls-test
+          cache-from: type=gha,scope=server-agent-test
+          cache-to: type=gha,mode=max,scope=server-agent-test
 
       - name: Test managed TLS lifecycle
         run: server-agent/scripts/test-managed-tls-docker.sh blossom/server-agent:managed-tls-test

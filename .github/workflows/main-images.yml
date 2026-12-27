@@ -1,0 +1,23 @@
+name: "[CI] Build and Publish Main Images"
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-main-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker.yml
+    with:
+      commit-sha: ${{ github.sha }}

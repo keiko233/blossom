@@ -4,11 +4,12 @@ on:
   workflow_call:
     inputs:
       tag:
-        description: Published release tag
-        required: true
+        description: Published release tag (omit for non-release builds such as main)
+        required: false
+        default: ""
         type: string
       commit-sha:
-        description: Commit SHA from the release event
+        description: Commit SHA to build
         required: true
         type: string
 
@@ -29,16 +30,12 @@ jobs:
               {
                 name: "app",
                 context: ".",
-                image: $repo,
-                "cache-path": "pnpm-store",
-                "cache-map": {"pnpm-store": "/pnpm/store"}
+                image: $repo
               },
               {
                 name: "server-agent",
                 context: "./server-agent",
-                image: ($repo + "/server-agent"),
-                "cache-path": "",
-                "cache-map": {}
+                image: ($repo + "/server-agent")
               }
             ]')
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
@@ -70,25 +67,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Persist the Dockerfile RUN cache mounts (pnpm store, go mod/build,
-      # cargo registry/target) across runs — ephemeral runners lose them.
-      - name: Restore build cache mounts
-        if: matrix.target['cache-path'] != ''
-        id: cache-mounts
-        uses: actions/cache@v6
-        with:
-          path: ${{ matrix.target['cache-path'] }}
-          key: cache-mounts-${{ matrix.target.name }}-${{ matrix.platform.arch }}-${{ hashFiles('pnpm-lock.yaml', 'Cargo.lock') }}
-          restore-keys: |
-            cache-mounts-${{ matrix.target.name }}-${{ matrix.platform.arch }}-
-
-      - name: Inject cache mounts into buildkit
-        if: matrix.target['cache-path'] != ''
-        uses: reproducible-containers/buildkit-cache-dance@v3
-        with:
-          cache-map: ${{ toJSON(matrix.target['cache-map']) }}
-          skip-extraction: ${{ steps.cache-mounts.outputs.cache-hit }}
-
       - id: build
         uses: docker/build-push-action@v7
         with:
@@ -97,8 +75,8 @@ jobs:
           outputs: type=image,name=${{ matrix.target.image }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.target.name }}-${{ matrix.platform.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target.name }}-${{ matrix.platform.arch }}
-          # Bake the OCI revision (commit sha) into the agent binary as its
-          # build ID; harmless for the app image which ignores it.
+          # Bake the OCI revision (commit sha) into the agent image label;
+          # harmless for the app image which ignores it.
           build-args: |
             BUILD_ID=${{ inputs.commit-sha }}
 
@@ -148,11 +126,18 @@ jobs:
           COMMIT_SHA: ${{ inputs.commit-sha }}
         run: |
           set -euo pipefail
-          version="${TAG#v}"
-          tags=(-t "$IMAGE:$version" -t "$IMAGE:${version%.*}" -t "$IMAGE:sha-${COMMIT_SHA:0:7}")
-          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
-          if [[ "$TAG" == "$latest" ]]; then
-            tags+=(-t "$IMAGE:latest")
+          sha_tag="sha-${COMMIT_SHA:0:7}"
+          if [[ -n "$TAG" ]]; then
+            version="${TAG#v}"
+            tags=(-t "$IMAGE:$version" -t "$IMAGE:${version%.*}" -t "$IMAGE:$sha_tag")
+            latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+            if [[ "$TAG" == "$latest" ]]; then
+              tags+=(-t "$IMAGE:latest")
+            fi
+            inspect_tag="$IMAGE:$version"
+          else
+            tags=(-t "$IMAGE:main" -t "$IMAGE:$sha_tag")
+            inspect_tag="$IMAGE:main"
           fi
 
           shopt -s nullglob
@@ -166,4 +151,4 @@ jobs:
             digests+=("$IMAGE@sha256:$digest")
           done
           docker buildx imagetools create "${tags[@]}" "${digests[@]}"
-          docker buildx imagetools inspect "$IMAGE:$version"
+          docker buildx imagetools inspect "$inspect_tag"

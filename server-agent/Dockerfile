@@ -13,8 +13,7 @@ LABEL org.opencontainers.image.revision=$BUILD_ID
 
 RUN apk add --no-cache ca-certificates tzdata tini curl jq tar
 
-COPY scripts/entrypoint.sh /usr/local/bin/blossom-entrypoint
-RUN chmod 0755 /usr/local/bin/blossom-entrypoint
+COPY --chmod=0755 scripts/entrypoint.sh /usr/local/bin/blossom-entrypoint
 
 # /data is the only durable location: binaries, state, certificates and
 # download cache all live below it. AGENT_STATE_DIR is kept separate so state

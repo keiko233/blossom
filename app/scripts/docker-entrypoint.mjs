@@ -26,10 +26,14 @@ function resolveRuntimeModule(specifier) {
   return specifier;
 }
 
-async function runAutoMigrate() {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error("AUTO_MIGRATE=true requires DATABASE_URL to be set");
+async function loadMigrateDeps() {
+  const bundledPath = path.join(__dirname, "docker-migrate-deps.mjs");
+  try {
+    return await import(pathToFileURL(bundledPath).href);
+  } catch (error) {
+    if (error?.code !== "ERR_MODULE_NOT_FOUND") {
+      throw error;
+    }
   }
 
   const pgMod = await import(pathToFileURL(resolveRuntimeModule("pg")).href);
@@ -41,6 +45,20 @@ async function runAutoMigrate() {
     pathToFileURL(resolveRuntimeModule("drizzle-orm/node-postgres/migrator"))
       .href
   );
+  return {
+    Client,
+    drizzle: drizzleNodePg.drizzle,
+    migrate: migratorMod.migrate,
+  };
+}
+
+async function runAutoMigrate() {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error("AUTO_MIGRATE=true requires DATABASE_URL to be set");
+  }
+
+  const { Client, drizzle, migrate } = await loadMigrateDeps();
 
   const migrationsFolder = path.resolve(
     process.env.MIGRATIONS_FOLDER ?? path.join(appRoot, "drizzle"),
@@ -59,8 +77,8 @@ async function runAutoMigrate() {
       console.log(
         `[entrypoint] Running Drizzle migrations from ${migrationsFolder}...`,
       );
-      const db = drizzleNodePg.drizzle({ client });
-      await migratorMod.migrate(db, { migrationsFolder });
+      const db = drizzle({ client });
+      await migrate(db, { migrationsFolder });
       console.log("[entrypoint] Database migrations are up to date.");
       return;
     } catch (error) {
