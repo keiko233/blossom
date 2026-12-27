@@ -97,6 +97,8 @@ describe("ServerTrafficForm SSR", () => {
     const html = renderTrafficForm(null);
     expect(html).toContain('data-slot="server-traffic-form"');
     expect(html).toContain('data-slot="field"');
+    expect(html).not.toContain('type="number"');
+    expect(html).not.toContain('min="0.000001"');
   });
 
   it("renders explicit interfaces, weekly reset, and thresholds", () => {
