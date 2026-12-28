@@ -20,3 +20,5 @@ export * from "./agent-identity-schema.ts";
 export * from "./ssh-schema.ts";
 export * from "./host-group-schema.ts";
 export * from "./automation-schema.ts";
+export * from "./workload-schema.ts";
+export * from "./gost-schema.ts";

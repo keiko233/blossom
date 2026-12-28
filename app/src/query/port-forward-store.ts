@@ -66,6 +66,7 @@ export async function listSubscriptionPortForwards(
         inArray(portForward.targetNodeId, [...targetNodeIds]),
         eq(portForward.enabled, true),
         eq(server.enabled, true),
+        eq(server.proxyEnabled, true),
         serverNotTrafficSuspended(portForward.serverId),
       ),
     )

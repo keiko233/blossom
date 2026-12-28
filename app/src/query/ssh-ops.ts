@@ -3,19 +3,28 @@ import {
   type SshJobDTO,
   sshJournalQuerySchema,
 } from "@blossom/contracts/ssh-host-ops";
+import { gostDialerCapability } from "@blossom/domain/gost-tunnel";
+import { getWorkloadEngineDescriptor } from "@blossom/domain/host-workloads";
 import { createServerFn } from "@tanstack/react-start";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { db } from "@/db";
 import { agentIdentity } from "@/db/agent-identity-schema";
-import { peerInbound, portForward } from "@/db/managed-network-schema";
-import { managedCertificate, node } from "@/db/proxy-schema";
+import { gostHopEndpoint, gostTunnel, gostTunnelHop } from "@/db/gost-schema";
+import {
+  listenerClaim,
+  peerInbound,
+  portForward,
+} from "@/db/managed-network-schema";
+import { managedCertificate, node, server } from "@/db/proxy-schema";
 import {
   type ServerSshJob,
   serverSshJob,
   serverSshProfile,
 } from "@/db/ssh-schema";
+import { hostWorkload } from "@/db/workload-schema";
 import { fromInput } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
 import { assertBootstrapOrigin } from "@/lib/agent-bootstrap";
@@ -251,46 +260,84 @@ async function requiredPortsFor(
   serverId: string,
   sshPorts: readonly number[],
 ): Promise<RequiredPort[]> {
-  const [nodes, forwards, peers, acme] = await Promise.all([
-    db
-      .select({
-        id: node.id,
-        protocol: node.protocol,
-        listenPort: node.listenPort,
-        enabled: node.enabled,
-        settings: node.settings,
-      })
-      .from(node)
-      .where(eq(node.serverId, serverId)),
-    db
-      .select({
-        id: portForward.id,
-        listenPort: portForward.listenPort,
-        network: portForward.network,
-        enabled: portForward.enabled,
-      })
-      .from(portForward)
-      .where(eq(portForward.serverId, serverId)),
-    db
-      .select({
-        id: peerInbound.id,
-        listenPort: peerInbound.listenPort,
-        network: peerInbound.network,
-      })
-      .from(peerInbound)
-      .where(eq(peerInbound.serverId, serverId)),
-    db
-      .select({ id: managedCertificate.id })
-      .from(managedCertificate)
-      .where(
-        and(
-          eq(managedCertificate.issuerServerId, serverId),
-          eq(managedCertificate.challengeType, "http-01"),
+  const [nodes, forwards, peers, acme, gostTunnels, gostHops, workloadClaims] =
+    await Promise.all([
+      db
+        .select({
+          id: node.id,
+          protocol: node.protocol,
+          listenPort: node.listenPort,
+          enabled: node.enabled,
+          settings: node.settings,
+        })
+        .from(node)
+        .where(eq(node.serverId, serverId)),
+      db
+        .select({
+          id: portForward.id,
+          listenPort: portForward.listenPort,
+          network: portForward.network,
+          enabled: portForward.enabled,
+        })
+        .from(portForward)
+        .where(eq(portForward.serverId, serverId)),
+      db
+        .select({
+          id: peerInbound.id,
+          listenPort: peerInbound.listenPort,
+          network: peerInbound.network,
+        })
+        .from(peerInbound)
+        .where(eq(peerInbound.serverId, serverId)),
+      db
+        .select({ id: managedCertificate.id })
+        .from(managedCertificate)
+        .where(
+          and(
+            eq(managedCertificate.issuerServerId, serverId),
+            eq(managedCertificate.challengeType, "http-01"),
+          ),
+        )
+        .limit(1),
+      db
+        .select({
+          id: gostTunnel.id,
+          listenPort: gostTunnel.listenPort,
+          network: gostTunnel.network,
+          enabled: gostTunnel.enabled,
+        })
+        .from(gostTunnel)
+        .where(eq(gostTunnel.entryServerId, serverId)),
+      db
+        .select({
+          id: gostHopEndpoint.id,
+          listenPort: gostHopEndpoint.listenPort,
+          dialerType: gostHopEndpoint.dialerType,
+          tunnelEnabled: gostTunnel.enabled,
+        })
+        .from(gostHopEndpoint)
+        .innerJoin(gostTunnelHop, eq(gostTunnelHop.id, gostHopEndpoint.hopId))
+        .innerJoin(gostTunnel, eq(gostTunnel.id, gostTunnelHop.tunnelId))
+        .where(eq(gostHopEndpoint.serverId, serverId)),
+      db
+        .select({
+          port: listenerClaim.port,
+          ownerKind: listenerClaim.ownerKind,
+          ownerId: listenerClaim.ownerId,
+        })
+        .from(listenerClaim)
+        .where(
+          and(
+            eq(listenerClaim.serverId, serverId),
+            inArray(listenerClaim.ownerKind, [
+              "gost_service",
+              "workload_service",
+            ]),
+          ),
         ),
-      )
-      .limit(1),
-  ]);
-  return computeRequiredPorts({
+    ]);
+
+  const base = computeRequiredPorts({
     sshPorts,
     nodes: nodes.map((entry) => ({
       ...entry,
@@ -300,6 +347,50 @@ async function requiredPortsFor(
     peerInbounds: peers,
     acmeHttp01: acme.length > 0,
   });
+
+  const merged = new Map<string, RequiredPort>(
+    base.map((entry) => [
+      `${entry.protocol}/${entry.port}`,
+      { ...entry, reasons: [...entry.reasons] },
+    ]),
+  );
+  const add = (port: number, protocol: "tcp" | "udp", reason: string) => {
+    const key = `${protocol}/${port}`;
+    const entry = merged.get(key) ?? { port, protocol, reasons: [] };
+    if (!entry.reasons.includes(reason)) entry.reasons.push(reason);
+    merged.set(key, entry);
+  };
+
+  const accountedGostOwners = new Set<string>();
+  for (const t of gostTunnels) {
+    accountedGostOwners.add(t.id);
+    if (!t.enabled) continue;
+    if (t.network === "tcp" || t.network === "both") {
+      add(t.listenPort, "tcp", `gost_tunnel:${t.id}`);
+    }
+    if (t.network === "udp" || t.network === "both") {
+      add(t.listenPort, "udp", `gost_tunnel:${t.id}`);
+    }
+  }
+  for (const h of gostHops) {
+    accountedGostOwners.add(h.id);
+    if (!h.tunnelEnabled || h.listenPort === null) continue;
+    const cap = gostDialerCapability(h.dialerType);
+    add(h.listenPort, cap.udpNative ? "udp" : "tcp", `gost_hop:${h.id}`);
+  }
+  for (const claim of workloadClaims) {
+    if (
+      claim.ownerKind === "gost_service" &&
+      accountedGostOwners.has(claim.ownerId)
+    ) {
+      continue;
+    }
+    add(claim.port, "tcp", `${claim.ownerKind}:${claim.ownerId}`);
+  }
+
+  return [...merged.values()].sort(
+    (a, b) => a.port - b.port || a.protocol.localeCompare(b.protocol),
+  );
 }
 
 export const inspectSshFirewallFn = createServerFn({ method: "POST" })
@@ -548,13 +639,82 @@ export const installSshAgentFn = createServerFn({ method: "POST" })
           progress: context.progress,
         }),
     );
-    return outcome.status === "succeeded"
-      ? { jobId: outcome.jobId, status: outcome.status, result: outcome.result }
-      : {
-          jobId: outcome.jobId,
-          status: outcome.status,
-          errorCode: outcome.errorCode,
-        };
+    if (outcome.status === "succeeded") {
+      const [srvRow] = await db
+        .select({ osFacts: server.osFacts })
+        .from(server)
+        .where(eq(server.id, target.serverId))
+        .limit(1);
+      const nextOsFacts = {
+        ...srvRow?.osFacts,
+        distro: outcome.result.os.id ?? srvRow?.osFacts?.distro ?? null,
+        distroVersion:
+          outcome.result.os.versionId ?? srvRow?.osFacts?.distroVersion ?? null,
+        arch: outcome.result.architecture,
+        collectedAt: new Date().toISOString(),
+      };
+      const desc = getWorkloadEngineDescriptor("sing-box");
+      await db.transaction(async (tx) => {
+        await tx
+          .update(server)
+          .set({
+            proxyEnabled: true,
+            osFacts: nextOsFacts,
+          })
+          .where(eq(server.id, target.serverId));
+
+        await tx
+          .update(serverSshProfile)
+          .set({
+            detectedOs:
+              outcome.result.os.prettyName ?? outcome.result.os.id ?? undefined,
+            detectedArch: outcome.result.architecture,
+          })
+          .where(eq(serverSshProfile.serverId, target.serverId));
+
+        const [existingWl] = await tx
+          .select({ id: hostWorkload.id })
+          .from(hostWorkload)
+          .where(
+            and(
+              eq(hostWorkload.serverId, target.serverId),
+              eq(hostWorkload.engine, "sing-box"),
+              eq(hostWorkload.instanceKey, "default"),
+            ),
+          )
+          .limit(1);
+        if (existingWl) {
+          await tx
+            .update(hostWorkload)
+            .set({ enabled: true, reconciler: "server-agent" })
+            .where(eq(hostWorkload.id, existingWl.id));
+        } else {
+          await tx.insert(hostWorkload).values({
+            id: randomUUID(),
+            serverId: target.serverId,
+            engine: "sing-box",
+            instanceKey: "default",
+            reconciler: "server-agent",
+            enabled: true,
+            runtimeState: "starting",
+            reconcileState: "pending",
+            systemdUnit: desc.defaultSystemdUnit,
+            configPath: desc.defaultConfigPath,
+          });
+        }
+      });
+
+      return {
+        jobId: outcome.jobId,
+        status: outcome.status,
+        result: outcome.result,
+      };
+    }
+    return {
+      jobId: outcome.jobId,
+      status: outcome.status,
+      errorCode: outcome.errorCode,
+    };
   });
 
 // --- Jobs ---

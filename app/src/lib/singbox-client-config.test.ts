@@ -180,7 +180,7 @@ describe("buildSingboxClientConfig", () => {
 
   it("builds a valid vless+ws config with tls and multiplex", () => {
     const node = makeResolved("vless", {
-      flow: "xtls-rprx-vision",
+      blossom_user_flow: "xtls-rprx-vision",
       tls: {
         enabled: true,
         server_name: "example.com",

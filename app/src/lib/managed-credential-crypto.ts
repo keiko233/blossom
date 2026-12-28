@@ -93,3 +93,40 @@ export function decryptManagedCustomProxySecret(
   }
   return value as Record<string, unknown>;
 }
+
+/**
+ * Dedicated AES-GCM envelope context for GOST v3 tunnel entry and hop secrets.
+ * Bound to the exact record kind (`entry` or `hop_endpoint`) and row id so a
+ * ciphertext copied across rows or tables cannot decrypt.
+ */
+export function gostCredentialAad(
+  scope: "entry" | "hop_endpoint",
+  id: string,
+): string {
+  if (id.length === 0) {
+    throw new Error("GOST credential owner id must not be empty");
+  }
+  return `gost-credential:${scope}:${id}`;
+}
+
+export function encryptGostCredential(
+  scope: "entry" | "hop_endpoint",
+  id: string,
+  plaintext: string,
+  key = certificateMasterKey(),
+): string {
+  return encryptCertificateSecret(plaintext, gostCredentialAad(scope, id), key);
+}
+
+export function decryptGostCredential(
+  ciphertext: string,
+  scope: "entry" | "hop_endpoint",
+  id: string,
+  key = certificateMasterKey(),
+): string {
+  return decryptCertificateSecret(
+    ciphertext,
+    gostCredentialAad(scope, id),
+    key,
+  );
+}

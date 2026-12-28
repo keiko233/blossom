@@ -2,12 +2,13 @@
 """Blossom isolated Ansible worker.
 
 Consumes `automation.run` jobs from PostgreSQL `pgboss.job`, fetches per-host
-short-lived (<=300s) ephemeral SSH CA credentials from Blossom's internal
-control-plane API, converts keys to OpenSSH format inside an ephemeral 0700
-tmpfs workspace, executes `ansible-runner` with stripped controller secrets and
-live cancellation polling, streams scrubbed events to PostgreSQL
-(`automation_job_event` + `NOTIFY automation_job_events`), and wipes the
-workspace in `finally`.
+SSH credentials (ephemeral <=300s CA certificates or static keys) and optional
+compiled workload configs from Blossom's internal control-plane API, converts
+keys to OpenSSH format inside an ephemeral 0700 tmpfs workspace, executes
+`ansible-runner` with stripped controller secrets and live cancellation polling,
+streams scrubbed events to PostgreSQL (`automation_job_event` +
+`NOTIFY automation_job_events`), updates gathered `server.os_facts` and
+`host_workload` convergence state, and wipes the workspace in `finally`.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import sys
 import tempfile
 import time
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +47,7 @@ _PEM_LINE_RE = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*")
 _SSH_CERT_RE = re.compile(r"ssh-ed25519-cert-v01@openssh\.com\s+[A-Za-z0-9+/=]+")
 _BEARER_RE = re.compile(r"(Bearer\s+)[A-Za-z0-9._~+/-]+=*", re.IGNORECASE)
 _GRANT_RE = re.compile(r"\b(egr|ags)_[A-Za-z0-9_-]{20,}\b")
+_SAFE_CERT_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 _shutdown_requested = False
 
@@ -62,9 +65,71 @@ def scrub_output(text: str, extra_secrets: Any = ()) -> str:
     text = _BEARER_RE.sub(r"\1[REDACTED]", text)
     text = _GRANT_RE.sub(r"\1_[REDACTED]", text)
     for secret in extra_secrets:
-        if secret and len(secret) >= 8:
+        if secret and len(secret) >= 6:
             text = text.replace(secret, "[REDACTED]")
     return text
+
+
+def extract_secrets_from_gost_json(gost_json: str) -> list[str]:
+    """Recursively extracts any password/secret values from compiled gost.json for output scrubbing."""
+    found: list[str] = []
+    try:
+        parsed = json.loads(gost_json)
+    except Exception:
+        return found
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if isinstance(v, str) and k.lower() in ("password", "passwd", "secret", "token", "auth_str"):
+                    if v:
+                        found.append(v)
+                else:
+                    walk(v)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(parsed)
+    return found
+
+
+def extract_os_facts(ansible_facts: dict[str, Any]) -> dict[str, Any] | None:
+    """Extracts Blossom's `HostOsFacts` JSON summary from Ansible `Gathering Facts`."""
+    distro = ansible_facts.get("ansible_distribution")
+    distro_version = ansible_facts.get("ansible_distribution_version")
+    kernel = ansible_facts.get("ansible_kernel")
+    arch = ansible_facts.get("ansible_architecture")
+    vcpus = ansible_facts.get("ansible_processor_vcpus") or ansible_facts.get("ansible_processor_count")
+    mem_mb = ansible_facts.get("ansible_memtotal_mb")
+    default_ipv4_obj = ansible_facts.get("ansible_default_ipv4")
+    default_ipv4 = (
+        default_ipv4_obj.get("address")
+        if isinstance(default_ipv4_obj, dict)
+        else None
+    )
+
+    if not any((distro, kernel, arch, default_ipv4)):
+        return None
+
+    cpu_cores: int | None = None
+    if isinstance(vcpus, int) and vcpus > 0:
+        cpu_cores = vcpus
+
+    memory_bytes: int | None = None
+    if isinstance(mem_mb, (int, float)) and mem_mb > 0:
+        memory_bytes = int(mem_mb) * 1024 * 1024
+
+    return {
+        "distro": str(distro) if distro else None,
+        "distroVersion": str(distro_version) if distro_version else None,
+        "kernel": str(kernel) if kernel else None,
+        "arch": str(arch) if arch else None,
+        "cpuCores": cpu_cores,
+        "memoryBytes": memory_bytes,
+        "defaultIpv4": str(default_ipv4) if default_ipv4 else None,
+        "collectedAt": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 def pkcs8_pem_to_openssh_private_key(pem_text: str) -> str:
@@ -107,42 +172,45 @@ def fetch_job_credentials(
 
 def build_static_inventory(
     creds: dict[str, Any],
+    work_dir: Path,
     ssh_dir: Path,
     known_hosts_path: Path,
 ) -> dict[str, Any]:
-    """Builds a standard Ansible static JSON inventory with per-host ephemeral keys/certs."""
+    """Builds a standard Ansible static JSON inventory with per-host keys/certs and workload configs."""
     all_hosts: dict[str, dict[str, Any]] = {}
     children: dict[str, dict[str, Any]] = {}
+    gost_dir: Path | None = None
 
     for host in creds.get("hosts", []):
         server_id = str(host["serverId"])
         safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", server_id)
         key_path = ssh_dir / f"id_{safe_id}"
-        cert_path = ssh_dir / f"id_{safe_id}-cert.pub"
 
         openssh_key = pkcs8_pem_to_openssh_private_key(host["sshPrivateKeyPem"])
         key_path.write_text(openssh_key, encoding="utf-8")
         os.chmod(key_path, 0o600)
-        cert_path.write_text(str(host["sshCertificate"]).strip() + "\n", encoding="utf-8")
-        os.chmod(cert_path, 0o644)
 
-        ssh_common_args = " ".join(
-            [
-                "-o IdentitiesOnly=yes",
-                "-o StrictHostKeyChecking=yes",
-                f"-o UserKnownHostsFile={shlex.quote(str(known_hosts_path))}",
-                f"-o CertificateFile={shlex.quote(str(cert_path))}",
-                "-o ConnectTimeout=15",
-                "-o BatchMode=yes",
-            ]
-        )
+        ssh_args = [
+            "-o IdentitiesOnly=yes",
+            "-o StrictHostKeyChecking=yes",
+            f"-o UserKnownHostsFile={shlex.quote(str(known_hosts_path))}",
+            "-o ConnectTimeout=15",
+            "-o BatchMode=yes",
+        ]
+
+        ssh_cert = host.get("sshCertificate")
+        if isinstance(ssh_cert, str) and ssh_cert.strip():
+            cert_path = ssh_dir / f"id_{safe_id}-cert.pub"
+            cert_path.write_text(ssh_cert.strip() + "\n", encoding="utf-8")
+            os.chmod(cert_path, 0o644)
+            ssh_args.append(f"-o CertificateFile={shlex.quote(str(cert_path))}")
 
         host_vars: dict[str, Any] = {
             "ansible_host": host["sshHost"],
             "ansible_port": int(host["sshPort"]),
             "ansible_user": host["sshUsername"],
             "ansible_ssh_private_key_file": str(key_path),
-            "ansible_ssh_common_args": ssh_common_args,
+            "ansible_ssh_common_args": " ".join(ssh_args),
             "blossom_server_id": server_id,
             "blossom_server_name": host["name"],
             "blossom_proxy_enabled": bool(host.get("proxyEnabled", False)),
@@ -152,6 +220,45 @@ def build_static_inventory(
             host_vars["blossom_enrollment_grant"] = host["enrollmentGrant"]
         if host.get("enrollmentOrigin"):
             host_vars["blossom_control_plane_url"] = host["enrollmentOrigin"]
+
+        if host.get("gostConfigJson") is not None:
+            if gost_dir is None:
+                gost_dir = work_dir / "gost"
+                gost_dir.mkdir(mode=0o700, exist_ok=True)
+            gost_cfg_path = gost_dir / f"{safe_id}.json"
+            gost_cfg_path.write_text(str(host["gostConfigJson"]), encoding="utf-8")
+            os.chmod(gost_cfg_path, 0o600)
+            svc_count = int(host.get("gostServiceCount") or 0)
+            host_vars["blossom_gost_config_src"] = str(gost_cfg_path)
+            host_vars["blossom_gost_config_hash"] = str(host.get("gostConfigHash") or "")
+            host_vars["blossom_gost_service_count"] = svc_count
+            host_vars["blossom_gost_workload_enabled"] = bool(
+                host.get("gostWorkloadEnabled", svc_count > 0)
+            )
+            staged_certs: list[dict[str, str]] = []
+            raw_certs = host.get("gostTlsCertificates") or []
+            if raw_certs:
+                certs_dir = gost_dir / "certs" / safe_id
+                certs_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
+                os.chmod(certs_dir, 0o700)
+                for cert in raw_certs:
+                    cert_id = str(cert.get("certificateId") or "")
+                    if not _SAFE_CERT_ID_RE.fullmatch(cert_id):
+                        raise ValueError(f"Invalid GOST TLS certificateId: {cert_id!r}")
+                    crt_path = certs_dir / f"{cert_id}.crt"
+                    key_path = certs_dir / f"{cert_id}.key"
+                    crt_path.write_text(str(cert.get("fullchainPem") or ""), encoding="utf-8")
+                    os.chmod(crt_path, 0o600)
+                    key_path.write_text(str(cert.get("privateKeyPem") or ""), encoding="utf-8")
+                    os.chmod(key_path, 0o600)
+                    staged_certs.append(
+                        {
+                            "id": cert_id,
+                            "crt_src": str(crt_path),
+                            "key_src": str(key_path),
+                        }
+                    )
+            host_vars["blossom_gost_tls_certs"] = staged_certs
 
         all_hosts[server_id] = host_vars
 
@@ -227,6 +334,7 @@ def execute_automation_job(
     # Validate strict UUID before using in temp directory prefix or queries.
     job_id = str(uuid.UUID(raw_job_id))
     playbook_file = payload.get("playbookFile")
+    playbook_slug = str(payload.get("playbookSlug") or "")
     check_mode = bool(payload.get("checkMode", False))
     secrets_to_scrub: list[str] = [worker_token, db_url]
 
@@ -254,6 +362,8 @@ def execute_automation_job(
     seq_counter = 0
     last_cancel_check = 0.0
     was_cancelled = False
+    ok_hosts: set[str] = set()
+    failed_hosts: set[str] = set()
 
     def safe_rollback() -> None:
         try:
@@ -346,6 +456,99 @@ def execute_automation_job(
         except Exception:
             safe_rollback()
 
+    def update_server_os_facts(server_id: str, facts: dict[str, Any]) -> None:
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE server
+                    SET os_facts = %s::jsonb,
+                        updated_at = now()
+                    WHERE id = %s
+                    """,
+                    (json.dumps(facts), server_id),
+                )
+            conn.commit()
+        except Exception:
+            safe_rollback()
+
+    def update_gost_workloads_after_run(creds: dict[str, Any]) -> None:
+        if check_mode or was_cancelled:
+            return
+        slug = str(creds.get("playbookSlug") or playbook_slug)
+        if slug != "deploy-gost-tunnel":
+            return
+        try:
+            with conn.cursor() as cur:
+                for host in creds.get("hosts", []):
+                    sid = str(host["serverId"])
+                    gost_hash = host.get("gostConfigHash")
+                    svc_count = int(host.get("gostServiceCount") or 0)
+                    workload_enabled = bool(
+                        host.get("gostWorkloadEnabled", svc_count > 0)
+                    )
+                    if sid in ok_hosts and sid not in failed_hosts and gost_hash:
+                        runtime_state = (
+                            "running"
+                            if (svc_count > 0 and workload_enabled)
+                            else "stopped"
+                        )
+                        cur.execute(
+                            """
+                            INSERT INTO host_workload (
+                                id, server_id, engine, instance_key, reconciler,
+                                enabled, desired_config_hash, applied_config_hash,
+                                runtime_state, reconcile_state, systemd_unit, config_path,
+                                last_reconciled_at, last_job_id, last_error
+                            )
+                            VALUES (
+                                %s, %s, 'gost-v3', 'default', 'ansible-systemd',
+                                %s, %s, %s,
+                                %s, 'synced', 'blossom-gost.service', '/etc/blossom/gost/config.json',
+                                now(), %s, NULL
+                            )
+                            ON CONFLICT (server_id, engine, instance_key) DO UPDATE SET
+                                reconciler = 'ansible-systemd',
+                                applied_config_hash = EXCLUDED.applied_config_hash,
+                                runtime_state = EXCLUDED.runtime_state,
+                                reconcile_state = CASE
+                                    WHEN host_workload.desired_config_hash = EXCLUDED.applied_config_hash
+                                    THEN 'synced'
+                                    ELSE 'pending'
+                                END,
+                                last_reconciled_at = now(),
+                                last_job_id = EXCLUDED.last_job_id,
+                                last_error = NULL,
+                                updated_at = now()
+                            """,
+                            (
+                                str(uuid.uuid4()),
+                                sid,
+                                workload_enabled,
+                                str(gost_hash),
+                                str(gost_hash),
+                                runtime_state,
+                                job_id,
+                            ),
+                        )
+                    elif sid in failed_hosts:
+                        cur.execute(
+                            """
+                            UPDATE host_workload
+                            SET reconcile_state = 'failed',
+                                last_job_id = %s,
+                                last_error = 'Ansible deploy-gost-tunnel failed on this host',
+                                updated_at = now()
+                            WHERE server_id = %s
+                              AND engine = 'gost-v3'
+                              AND instance_key = 'default'
+                            """,
+                            (job_id, sid),
+                        )
+            conn.commit()
+        except Exception:
+            safe_rollback()
+
     def cancel_callback() -> bool:
         nonlocal last_cancel_check, was_cancelled
         if _shutdown_requested:
@@ -368,11 +571,19 @@ def execute_automation_job(
 
     succeeded = False
     summary = "Completed"
+    creds: dict[str, Any] | None = None
     try:
         creds = fetch_job_credentials(base_url, worker_token, job_id)
         for _h in creds.get("hosts", []):
             if _h.get("enrollmentGrant"):
                 secrets_to_scrub.append(str(_h["enrollmentGrant"]))
+            if _h.get("gostConfigJson"):
+                secrets_to_scrub.extend(
+                    extract_secrets_from_gost_json(str(_h["gostConfigJson"]))
+                )
+            for _cert in _h.get("gostTlsCertificates") or []:
+                if _cert.get("privateKeyPem"):
+                    secrets_to_scrub.append(str(_cert["privateKeyPem"]))
 
         ssh_dir = work_dir / "ssh"
         ssh_dir.mkdir(mode=0o700)
@@ -398,7 +609,7 @@ def execute_automation_job(
         inventory_dir = work_dir / "inventory"
         inventory_dir.mkdir(mode=0o700)
         inventory_path = inventory_dir / "hosts.json"
-        inventory = build_static_inventory(creds, ssh_dir, known_hosts_path)
+        inventory = build_static_inventory(creds, work_dir, ssh_dir, known_hosts_path)
         inventory_path.write_text(json.dumps(inventory, indent=2), encoding="utf-8")
         os.chmod(inventory_path, 0o600)
 
@@ -422,6 +633,7 @@ def execute_automation_job(
                 if ev_type == "runner_on_start":
                     update_host_status(host_id, "running", task_name=task_name)
                 elif ev_type == "runner_on_ok":
+                    ok_hosts.add(str(host_id))
                     changed = bool(res.get("changed"))
                     update_host_status(
                         host_id,
@@ -430,7 +642,12 @@ def execute_automation_job(
                         inc_ok=1,
                         inc_changed=1 if changed else 0,
                     )
+                    if isinstance(res.get("ansible_facts"), dict):
+                        extracted = extract_os_facts(res["ansible_facts"])
+                        if extracted is not None:
+                            update_server_os_facts(str(host_id), extracted)
                 elif ev_type == "runner_on_failed":
+                    failed_hosts.add(str(host_id))
                     err_msg = str(res.get("msg") or res.get("stderr") or "Task failed")
                     update_host_status(
                         host_id,
@@ -440,6 +657,7 @@ def execute_automation_job(
                         inc_failed=1,
                     )
                 elif ev_type == "runner_on_unreachable":
+                    failed_hosts.add(str(host_id))
                     err_msg = str(res.get("msg") or "Host unreachable")
                     update_host_status(
                         host_id,
@@ -477,6 +695,7 @@ def execute_automation_job(
         else:
             succeeded = result.status == "successful" and result.rc == 0
             summary = f"ansible-runner exited with status={result.status}, rc={result.rc}"
+            update_gost_workloads_after_run(creds)
     except Exception as exc:
         succeeded = False
         summary = f"Worker error: {scrub_output(str(exc), secrets_to_scrub)}"
@@ -502,6 +721,21 @@ def execute_automation_job(
                     )
                     row = cur.fetchone()
                     actual_status = row[0] if row else final_status
+                    cur.execute(
+                        """
+                        UPDATE host_workload
+                        SET reconcile_state = CASE
+                                WHEN applied_config_hash IS NOT NULL
+                                     AND applied_config_hash = desired_config_hash
+                                THEN 'synced'
+                                ELSE 'pending'
+                            END,
+                            updated_at = now()
+                        WHERE last_job_id = %s
+                          AND reconcile_state = 'applying'
+                        """,
+                        (job_id,),
+                    )
                     cur.execute(
                         "SELECT pg_notify(%s, %s)",
                         (

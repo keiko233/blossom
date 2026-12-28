@@ -11,12 +11,24 @@ describe("automation-builtin-playbooks", () => {
   it("exposes all 6 core playbooks with unique slugs", () => {
     const slugs = BUILTIN_PLAYBOOKS.map((p) => p.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
-    expect(getBuiltinPlaybook("onboard-ssh")?.playbookFile).toBe("onboard-ssh.yml");
-    expect(getBuiltinPlaybook("baseline-hardening")?.playbookFile).toBe("baseline-hardening.yml");
-    expect(getBuiltinPlaybook("os-upgrade-reboot")?.playbookFile).toBe("os-upgrade-reboot.yml");
-    expect(getBuiltinPlaybook("reinstall-os")?.playbookFile).toBe("reinstall-os.yml");
-    expect(getBuiltinPlaybook("deploy-blossom-agent")?.playbookFile).toBe("deploy-blossom-agent.yml");
-    expect(getBuiltinPlaybook("rebuild-proxy-host")?.playbookFile).toBe("rebuild-proxy-host.yml");
+    expect(getBuiltinPlaybook("onboard-ssh")?.playbookFile).toBe(
+      "onboard-ssh.yml",
+    );
+    expect(getBuiltinPlaybook("baseline-hardening")?.playbookFile).toBe(
+      "baseline-hardening.yml",
+    );
+    expect(getBuiltinPlaybook("os-upgrade-reboot")?.playbookFile).toBe(
+      "os-upgrade-reboot.yml",
+    );
+    expect(getBuiltinPlaybook("reinstall-os")?.playbookFile).toBe(
+      "reinstall-os.yml",
+    );
+    expect(getBuiltinPlaybook("deploy-blossom-agent")?.playbookFile).toBe(
+      "deploy-blossom-agent.yml",
+    );
+    expect(getBuiltinPlaybook("rebuild-proxy-host")?.playbookFile).toBe(
+      "rebuild-proxy-host.yml",
+    );
   });
 
   it("rejects secret-like keys, control overrides, and PEM private keys in extraVars", () => {

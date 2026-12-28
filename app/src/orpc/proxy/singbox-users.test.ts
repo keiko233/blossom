@@ -61,6 +61,18 @@ describe("buildInboundUser", () => {
     expect(user).toEqual({ name: codedName, uuid: UUID });
   });
 
+  it("sets vless user flow when blossom_user_flow is xtls-rprx-vision", () => {
+    const user = buildInboundUser(
+      makeNode("vless", { blossom_user_flow: "xtls-rprx-vision" }),
+      sub,
+    );
+    expect(user).toEqual({
+      name: codedName,
+      uuid: UUID,
+      flow: "xtls-rprx-vision",
+    });
+  });
+
   it("maps vmess to name + uuid", () => {
     const user = buildInboundUser(makeNode("vmess"), sub);
     expect(user).toEqual({ name: codedName, uuid: UUID });

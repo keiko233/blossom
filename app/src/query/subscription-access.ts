@@ -1,11 +1,14 @@
+import { resolveGostTunnelReceiverFirstServers } from "@blossom/domain/gost-tunnel";
 import {
   buildEntranceOrderRanks,
   orderGatedEntrances,
 } from "@blossom/domain/group-membership";
+import { isHostWorkloadConverged } from "@blossom/domain/host-workloads";
 import { and, asc, eq, gt, inArray, isNull, lt, or } from "drizzle-orm";
 
 import { type Database, db } from "@/db";
 import { user } from "@/db/auth-schema";
+import { gostHopEndpoint, gostTunnel, gostTunnelHop } from "@/db/gost-schema";
 import { planGroup, subscription } from "@/db/plan-schema";
 import type { Subscription } from "@/db/plan-schema";
 import {
@@ -17,8 +20,11 @@ import {
   proxyGroup,
   server,
 } from "@/db/proxy-schema";
+import { hostWorkload } from "@/db/workload-schema";
 import {
+  applyGostTunnelOverlay,
   applyPortForwardOverlay,
+  type GostTunnelRelay,
   type PortForwardRelay,
 } from "@/lib/port-forward-relay";
 import {
@@ -70,10 +76,12 @@ export interface ResolvedNode {
   nameOverride?: string;
   /** Set only when this entrance was produced by an L4 port forward relay. */
   portForward?: PortForwardRelay;
+  /** Set only when this entrance was produced by a GOST v3 tunnel relay. */
+  gostTunnel?: GostTunnelRelay;
 }
 
-export { applyPortForwardOverlay };
-export type { PortForwardRelay };
+export { applyGostTunnelOverlay, applyPortForwardOverlay };
+export type { GostTunnelRelay, PortForwardRelay };
 
 function resolve(
   nodeRow: Node,
@@ -144,6 +152,7 @@ export async function getSubscriptionAccessibleNodes(
         eq(subscription.id, subscriptionId),
         eq(node.enabled, true),
         eq(server.enabled, true),
+        eq(server.proxyEnabled, true),
         serverNotTrafficSuspended(server.id),
       ),
     );
@@ -173,7 +182,11 @@ export async function getSubscriptionAccessibleNodes(
   // L4 port forwards on an enabled transit server expose the same exit-node
   // protocol, TLS/Reality settings and credentials at the transit endpoint. The
   // publish gate withholds them until both servers have applied their config.
-  const forwards = await listSubscriptionPortForwards([...byId.keys()]);
+  const targetNodeIds = [...byId.keys()];
+  const [forwards, gostProjected] = await Promise.all([
+    listSubscriptionPortForwards(targetNodeIds),
+    listSubscriptionGostTunnels(targetNodeIds, byId),
+  ]);
   const relayed = forwards.flatMap(({ forward, transitServer }) => {
     const exitNode = byId.get(forward.targetNodeId ?? "");
     return exitNode
@@ -181,7 +194,159 @@ export async function getSubscriptionAccessibleNodes(
       : [];
   });
 
-  return [...visible, ...relayed];
+  return [...visible, ...relayed, ...gostProjected];
+}
+
+async function listSubscriptionGostTunnels(
+  targetNodeIds: readonly string[],
+  exitNodesById: ReadonlyMap<string, ResolvedNode>,
+  database: Database = db,
+): Promise<ResolvedNode[]> {
+  if (targetNodeIds.length === 0) {
+    return [];
+  }
+
+  const tunnelRows = await database
+    .select({
+      tunnel: gostTunnel,
+      entryServer: {
+        id: server.id,
+        name: server.name,
+        address: server.address,
+        enabled: server.enabled,
+      },
+    })
+    .from(gostTunnel)
+    .innerJoin(server, eq(server.id, gostTunnel.entryServerId))
+    .where(
+      and(
+        inArray(gostTunnel.targetNodeId, [...targetNodeIds]),
+        eq(gostTunnel.enabled, true),
+        eq(gostTunnel.exposeInSubscription, true),
+        eq(server.enabled, true),
+        serverNotTrafficSuspended(gostTunnel.entryServerId),
+      ),
+    )
+    .orderBy(asc(gostTunnel.id));
+
+  if (tunnelRows.length === 0) {
+    return [];
+  }
+
+  const tunnelIds = tunnelRows.map((r) => r.tunnel.id);
+  const hops = await database
+    .select()
+    .from(gostTunnelHop)
+    .where(inArray(gostTunnelHop.tunnelId, tunnelIds))
+    .orderBy(asc(gostTunnelHop.hopIndex));
+  const hopIds = hops.map((h) => h.id);
+  const endpoints =
+    hopIds.length > 0
+      ? await database
+          .select()
+          .from(gostHopEndpoint)
+          .where(inArray(gostHopEndpoint.hopId, hopIds))
+      : [];
+
+  const managedHopServerIds = [
+    ...new Set(
+      endpoints
+        .map((ep) => ep.serverId)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  const allParticipatingServerIds = [
+    ...new Set([
+      ...tunnelRows.map((r) => r.tunnel.entryServerId),
+      ...managedHopServerIds,
+    ]),
+  ];
+
+  const [eligibleHopServers, workloads] = await Promise.all([
+    managedHopServerIds.length > 0
+      ? database
+          .select({ id: server.id })
+          .from(server)
+          .where(
+            and(
+              inArray(server.id, managedHopServerIds),
+              eq(server.enabled, true),
+              serverNotTrafficSuspended(server.id),
+            ),
+          )
+      : [],
+    allParticipatingServerIds.length > 0
+      ? database
+          .select()
+          .from(hostWorkload)
+          .where(
+            and(
+              inArray(hostWorkload.serverId, allParticipatingServerIds),
+              eq(hostWorkload.engine, "gost-v3"),
+              eq(hostWorkload.instanceKey, "default"),
+            ),
+          )
+      : [],
+  ]);
+
+  const eligibleHopServerSet = new Set(eligibleHopServers.map((s) => s.id));
+  const workloadByServer = new Map(workloads.map((w) => [w.serverId, w]));
+
+  const endpointsByHop = new Map<string, typeof endpoints>();
+  for (const ep of endpoints) {
+    const list = endpointsByHop.get(ep.hopId) ?? [];
+    list.push(ep);
+    endpointsByHop.set(ep.hopId, list);
+  }
+  const hopsByTunnel = new Map<string, typeof hops>();
+  for (const hop of hops) {
+    const list = hopsByTunnel.get(hop.tunnelId) ?? [];
+    list.push(hop);
+    hopsByTunnel.set(hop.tunnelId, list);
+  }
+
+  const projected: ResolvedNode[] = [];
+  for (const { tunnel, entryServer } of tunnelRows) {
+    const exitNode = exitNodesById.get(tunnel.targetNodeId ?? "");
+    if (!exitNode) continue;
+
+    const tunnelHops = hopsByTunnel.get(tunnel.id) ?? [];
+    const participatingServerIds = resolveGostTunnelReceiverFirstServers({
+      entryServerId: tunnel.entryServerId,
+      hops: tunnelHops.map((h) => ({
+        endpoints: (endpointsByHop.get(h.id) ?? []).map((ep) => ({
+          id: ep.id,
+          serverId: ep.serverId,
+          listenPort: ep.listenPort,
+        })),
+      })),
+    });
+
+    const hopServerIds = participatingServerIds.filter(
+      (sid) => sid !== tunnel.entryServerId,
+    );
+    const allHopsEnabled = hopServerIds.every((sid) =>
+      eligibleHopServerSet.has(sid),
+    );
+    if (!allHopsEnabled) {
+      continue;
+    }
+
+    const workloadsConverged = participatingServerIds.every((sid) => {
+      const wl = workloadByServer.get(sid);
+      return Boolean(wl && isHostWorkloadConverged(wl));
+    });
+
+    projected.push(
+      applyGostTunnelOverlay(exitNode, tunnel, entryServer, {
+        allHopsEnabled,
+        workloadsConverged,
+        participatingServerIds,
+      }),
+    );
+  }
+
+  return projected;
 }
 
 /**
@@ -197,9 +362,16 @@ export async function getGatedSubscriptionView(input: {
   nodes: ResolvedNode[];
 }): Promise<GateResult> {
   const { subscription: sub, user: userRow, nodes } = input;
-  const serverIds = [...new Set(nodes.map((resolved) => resolved.server.id))];
+  const serverIds = [
+    ...new Set(
+      nodes.flatMap((resolved) => [resolved.server.id, resolved.node.serverId]),
+    ),
+  ];
   const pending = await listPendingConfigChanges(serverIds);
-  if (pending.length === 0) {
+  const hasRelayEntrances = nodes.some(
+    (resolved) => Boolean(resolved.portForward) || Boolean(resolved.gostTunnel),
+  );
+  if (pending.length === 0 && !hasRelayEntrances) {
     return {
       eligible: true,
       nodes,
@@ -306,6 +478,7 @@ export async function getUserAccessibleNodes(
         gt(subscription.expiresAt, new Date()),
         eq(node.enabled, true),
         eq(server.enabled, true),
+        eq(server.proxyEnabled, true),
         serverNotTrafficSuspended(server.id),
       ),
     )

@@ -1268,16 +1268,11 @@ function routingOptions(context: RoutingContextData): {
       return {
         tag: row.runtimeTag,
         name: row.name,
-        kind:
-          row.kind === "builtin_direct"
-            ? "builtin_direct"
-            : row.kind === "direct_profile"
-              ? "direct_profile"
-              : "peer_link",
+        kind: row.kind,
         linkId: row.linkId,
         destinationServerId: link?.destinationServerId ?? null,
         destinationServerName: destinationServer?.name ?? null,
-        protocol: destination?.protocol ?? null,
+        protocol: destination?.protocol ?? row.protocol ?? null,
         ipFamily: row.ipFamily as RoutingOutboundOption["ipFamily"],
       };
     },

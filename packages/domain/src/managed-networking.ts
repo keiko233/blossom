@@ -144,6 +144,8 @@ export const LISTENER_CLAIM_OWNER_KINDS = [
   "subscriber_inbound",
   "peer_inbound",
   "port_forward",
+  "gost_service",
+  "workload_service",
 ] as const;
 export type ListenerClaimOwnerKind =
   (typeof LISTENER_CLAIM_OWNER_KINDS)[number];

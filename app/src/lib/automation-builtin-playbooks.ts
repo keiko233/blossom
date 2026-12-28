@@ -80,14 +80,16 @@ export const BUILTIN_PLAYBOOKS: readonly BuiltinPlaybookDefinition[] = [
         label: "Allow Automatic Reboot",
         type: "boolean",
         defaultValue: false,
-        description: "Reboot host automatically when kernel update requires it.",
+        description:
+          "Reboot host automatically when kernel update requires it.",
       },
       {
         name: "reboot_timeout",
         label: "Reboot Timeout (seconds)",
         type: "number",
         defaultValue: 300,
-        description: "Maximum seconds to wait for host SSH recovery after reboot.",
+        description:
+          "Maximum seconds to wait for host SSH recovery after reboot.",
       },
     ],
   },
@@ -105,6 +107,23 @@ export const BUILTIN_PLAYBOOKS: readonly BuiltinPlaybookDefinition[] = [
         type: "string",
         defaultValue: "latest",
         description: "GHCR image tag for blossom/server-agent.",
+      },
+    ],
+  },
+  {
+    slug: "deploy-gost-tunnel",
+    name: "Deploy & Reconcile GOST v3 Tunnel Runtime",
+    description:
+      "Installs verified GOST v3 static binary, validates compiled per-host gost.json, and reconciles blossom-gost.service with LKG rollback.",
+    playbookFile: "deploy-gost-tunnel.yml",
+    requiresStepUp: false,
+    vars: [
+      {
+        name: "gost_version",
+        label: "GOST v3 Version",
+        type: "string",
+        defaultValue: "3.0.0",
+        description: "Upstream go-gost/gost v3 release tag to install.",
       },
     ],
   },
@@ -129,7 +148,8 @@ export const BUILTIN_PLAYBOOKS: readonly BuiltinPlaybookDefinition[] = [
         label: "Confirm Destructive Wipe",
         type: "boolean",
         defaultValue: false,
-        description: "Must be true to execute the destructive rebuild pipeline.",
+        description:
+          "Must be true to execute the destructive rebuild pipeline.",
       },
     ],
   },
@@ -249,7 +269,8 @@ const UNSAFE_CUSTOM_PLAYBOOK_PATTERNS: ReadonlyArray<{
     reason: "Custom playbooks may not use local_action",
   },
   {
-    pattern: /\b(lookup|query)\s*\(\s*['"](env|pipe|file|lines|csvfile|password|ini)['"]/i,
+    pattern:
+      /\b(lookup|query)\s*\(\s*['"](env|pipe|file|lines|csvfile|password|ini)['"]/i,
     reason: "Custom playbooks may not use controller-side lookup plugins",
   },
   {
@@ -279,7 +300,10 @@ export function scrubAutomationOutput(text: string): string {
       /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g,
       "[REDACTED PRIVATE KEY]",
     )
-    .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*/g, "[REDACTED PRIVATE KEY]")
+    .replace(
+      /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*/g,
+      "[REDACTED PRIVATE KEY]",
+    )
     .replace(
       /ssh-ed25519-cert-v01@openssh\.com\s+[A-Za-z0-9+/=]+/g,
       "ssh-ed25519-cert-v01@openssh.com [REDACTED]",

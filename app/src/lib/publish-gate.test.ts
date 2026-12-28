@@ -4,7 +4,9 @@ import type { Node } from "@/db/proxy-schema";
 import type { ResolvedNode } from "@/query/subscription-access";
 
 import {
+  applyGostTunnelOverlay,
   applyPortForwardOverlay,
+  type GostTunnelRelayInput,
   type PortForwardRelayInput,
 } from "./port-forward-relay";
 import {
@@ -670,6 +672,109 @@ describe("applyPublishGate", () => {
     it("hides the relay immediately when the exit server is disabled", () => {
       const relay = makeRelay({ exitEnabled: false });
       const result = applyPublishGate(makeInput({ nodes: [relay] }));
+      expect(result.nodes).toHaveLength(0);
+    });
+  });
+
+  describe("GOST v3 tunnel relays", () => {
+    const tunnel: GostTunnelRelayInput = {
+      id: "tun-1",
+      name: "HK -> JP GOST",
+      subscriptionName: "HK GOST Express",
+      listenPort: 18443,
+      targetNodeId: "n1",
+      enabled: true,
+      exposeInSubscription: true,
+    };
+    const entryServer = {
+      id: "srv-entry",
+      name: "Entry srv-entry",
+      address: "entry.example",
+      enabled: true,
+    };
+
+    function makeGostRelay(
+      options: {
+        entryEnabled?: boolean;
+        exitEnabled?: boolean;
+        allHopsEnabled?: boolean;
+        workloadsConverged?: boolean;
+      } = {},
+    ): ResolvedNode {
+      const exit = makeResolved(makeNode("n1", "srv-exit"));
+      return applyGostTunnelOverlay(
+        options.exitEnabled === false
+          ? { ...exit, server: { ...exit.server, enabled: false } }
+          : exit,
+        tunnel,
+        {
+          ...entryServer,
+          enabled: options.entryEnabled ?? true,
+        },
+        {
+          allHopsEnabled: options.allHopsEnabled ?? true,
+          workloadsConverged: options.workloadsConverged ?? true,
+          participatingServerIds: ["srv-exit", "srv-entry"],
+        },
+      );
+    }
+
+    it("emits the projected GOST endpoint when all workloads are converged and exit is applied", () => {
+      const relay = makeGostRelay();
+      const result = applyPublishGate(makeInput({ nodes: [relay] }));
+      expect(result.nodes).toHaveLength(1);
+      expect(result.nodes[0]!.address).toBe("entry.example");
+      expect(result.nodes[0]!.portOverride).toBe(18443);
+      expect(result.nodes[0]!.nameOverride).toBe("HK GOST Express");
+    });
+
+    it("withholds the projected GOST endpoint when GOST workloads are not converged", () => {
+      const relay = makeGostRelay({ workloadsConverged: false });
+      const result = applyPublishGate(makeInput({ nodes: [relay] }));
+      expect(result.nodes).toHaveLength(0);
+    });
+
+    it("withholds the projected GOST endpoint when any hop or entry server is disabled", () => {
+      expect(
+        applyPublishGate(
+          makeInput({ nodes: [makeGostRelay({ entryEnabled: false })] }),
+        ).nodes,
+      ).toHaveLength(0);
+      expect(
+        applyPublishGate(
+          makeInput({ nodes: [makeGostRelay({ allHopsEnabled: false })] }),
+        ).nodes,
+      ).toHaveLength(0);
+      expect(
+        applyPublishGate(
+          makeInput({ nodes: [makeGostRelay({ exitEnabled: false })] }),
+        ).nodes,
+      ).toHaveLength(0);
+    });
+
+    it("withholds the projected GOST endpoint while the exit sing-box node has pending changes", () => {
+      const relay = makeGostRelay();
+      const result = applyPublishGate(
+        makeInput({
+          nodes: [relay],
+          pending: [
+            pending({
+              kind: "node",
+              subjectId: "n1",
+              serverId: "srv-exit",
+              prevRow: {
+                node: makeNode("n1", "srv-exit"),
+                server: {
+                  id: "srv-exit",
+                  name: "Server srv-exit",
+                  address: "exit.example",
+                },
+                certificateKind: null,
+              } satisfies NodeChangePrevRow,
+            }),
+          ],
+        }),
+      );
       expect(result.nodes).toHaveLength(0);
     });
   });
