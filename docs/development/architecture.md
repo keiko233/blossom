@@ -1,22 +1,24 @@
 # Architecture
 
-Blossom has two deployables that meet at one HTTP contract.
+Blossom is a self-hosted Node.js + PostgreSQL + Rust + Ansible control plane unifying physical/virtual host operations, `sing-box` proxy orchestration, and pluggable host workloads (such as GOST v3 encrypted relay chains).
 
 ```text
- browser ──SSR/server fns──┐
- MCP clients ──/api/mcp────┤                      ┌───────────────┐
- proxy clients ─/api/sub/…─┼──▶  app/ (TanStack   │  PostgreSQL   │
- server-agent ─/api/agent/*┘     Start, oRPC,  ──▶│  (Drizzle)    │
-        ▲                        better-auth)    └───────────────┘
-        │  desired state (sing-box config, TLS bindings, certificates)
-        └─ heartbeats, applied revision, traffic deltas
+ browser ──SSR/server fns/WS──┐
+ MCP clients ──/api/mcp───────┤                      ┌───────────────┐
+ proxy clients ─/api/sub/…────┼──▶  app/ (TanStack   │  PostgreSQL   │
+ server-agent ─/api/agent/*───┤     Start, Nitro, ──▶│  (Drizzle +   │
+ ansible-worker ─/api/internal┘     NodeSshEngine)   │   pg-boss)    │
+        ▲                                            └───────────────┘
+        │  desired state (sing-box config, GOST v3 chains, TLS certs, playbooks)
+        └─ heartbeats, applied revisions, workload digests, OS facts, traffic deltas
 ```
 
-- **`app/`** (`@blossom/app`) is the control plane: admin console, user dashboard, authentication, subscription output, the agent API and the MCP API.
-- **`packages/domain/`**, **`packages/contracts/`**, and **`packages/database/`** contain portable domain rules, browser-safe validation contracts, and database connection management respectively. They expose explicit TypeScript source entry points; their tests run in the app's Vitest suite. The database server entry is denied in client builds.
-- **`server-agent/`** is a standalone Rust crate (not part of the pnpm workspace). One agent runs per physical proxy server, owns one sing-box process, and reconciles it to the desired state the app serves. See [Server agent](server-agent.md).
+- **`app/`** (`@blossom/app`) is the unified control plane running on Nitro (`node-server`): admin operational workstation, user dashboard, authentication, subscription output, the agent API, in-process `NodeSshEngine` (WebSSH PTY, SFTP, direct systemd workload sync), `pg-boss` maintenance/automation scheduling, and the MCP API.
+- **`packages/domain/`**, **`packages/contracts/`**, and **`packages/database/`** contain portable domain rules (including `@blossom/domain/host-workloads` and `@blossom/domain/gost-tunnel`), browser-safe validation contracts, and `node-postgres` connection management respectively. They expose explicit TypeScript source entry points; their tests run in the app's Vitest suite. The database server entry is denied in client builds.
+- **`crates/`** (`server-agent`) is the root Rust Cargo workspace (15 `blossom-*` library crates + `server-agent` binary). One agent runs per `sing-box`-enabled proxy host, owns one `sing-box` process, and reconciles it to the desired state the app serves. See [Server agent](server-agent.md).
+- **`worker/`** (`ansible-worker`) is an optional isolated Python container consuming `pg-boss` (`automation.run`) jobs with ephemeral `0700` `tmpfs` SSH credentials to execute built-in and custom Ansible playbooks (`onboard-ssh`, `baseline-hardening`, `os-upgrade-reboot`, `deploy-blossom-agent`, `deploy-gost-tunnel`, `rebuild-proxy-host`, `reinstall-os`).
 
-The data model is server → nodes: a `server` has one agent's OAuth machine identity (and optionally one static backup token) and one sing-box process; every enabled `node` on it becomes an inbound in the same generated config. Plans, groups, subscriptions, rules, certificates, redeem codes, announcements, settings and audit logs hang off that in `app/src/db/*-schema.ts`.
+The data model is **Host-First (`server` → `host_workload` / `listener_claim`)**: every `server` row represents a managed host (pure-SSH when `proxyEnabled = false`, or running `server-agent` + `sing-box` when `proxyEnabled = true`) with OS facts, tags, host groups, SSH profile, and pluggable workloads (`sing-box`, `gost-v3`, and reserved extension slots) sharing a host-wide port registry (`listener_claim`). Plans, groups, subscriptions, peer links, port forwards, GOST tunnels, rules, certificates, redeem codes, announcements, settings and audit logs hang off that in `app/src/db/*-schema.ts`.
 
 ## Request surfaces
 
@@ -37,9 +39,9 @@ Established. Know which surface you are on, because they authenticate differentl
 | Subscription output      | `app/src/routes/api/sub/$token.ts`                                                | the subscription token in the URL                              | Renders a Clash config from the nodes the subscription may use, gated by the publish gate below. Writes an access log.                                                           |
 | Misc                     | `api/health.ts`, `api/admin/certificates/…/export/$part.ts`, `.well-known` routes | health: none; others per route                                 | `/api/health` is the container health check.                                                                                                                                     |
 
-### SSH principals (in progress)
+### SSH & Automation principals
 
-The [SSH & Terminal Integration design](../spec/2026-11-29-ssh-terminal-integration/README.md) supersedes Decision A4 and roadmap PR 7. It adds a third principal beside admin sessions and per-server agents: the SSH `Gateway` (`server-agent gateway`). **Established** so far: the `ssh_gateway` table stores each gateway's bearer token hashed (`app/src/db/ssh-schema.ts`), and the gateway ticket and signing contracts live in `packages/contracts/src/ssh.ts`. **Planned** (not yet implemented): the gateway endpoints, browser-to-gateway single-use tickets sent in the first WebSocket frame (never in a URL), and the 30-second authority recheck. A gateway credential never authenticates against `/api/agent/*`, and an agent token never authenticates as a gateway.
+Interactive WebSSH terminals (`/api/admin/servers/$id/ssh/ws`), SFTP operations, and direct SSH systemd reconcilers execute in-process through `NodeSshEngine` (`ssh2`), supporting `direct`, `jump_ssh`, `jump_agent` (`crates/blossom-ssh-tunnel`), and zero-relay `browser_direct` (`crates/blossom-local-bridge`). Batch fleet playbooks execute in the isolated `ansible-worker`, which authenticates to `POST /api/internal/automation/jobs/$jobId/credentials` with `AUTOMATION_WORKER_TOKEN` to fetch short-lived per-job credentials (`static_key` decrypted ephemerally or 5-minute OpenSSH CA user certificates) plus compiled workload payloads (such as `gost.json`) into a wiped `0700` `tmpfs` workspace. The standalone `ssh_gateway` principal has been retired.
 
 ### Agent WebSocket transport
 
@@ -160,20 +162,13 @@ operator-added Cron Trigger or external scheduler.
 
 ## Runtimes and deploy targets
 
-Established. `app/vite.config.ts` selects the target from `DEPLOY_TARGET` (`cloudflare` default, `vercel`, `node`). The same source must build and run on all of them, so avoid APIs that exist on only one runtime.
+Established. Blossom is standardized on a pure self-hosted **Node.js (`node-server` Nitro preset)** deployment target (`app/vite.config.ts`) backed by **`node-postgres` (`pg`)** and **`pg-boss`** (retired Cloudflare Workers, Durable Objects, Vercel, and `neon-http` dual-track targets in [Self-Hosted Node & SSH Hub spec](../spec/2026-12-16-self-hosted-ssh-hub-ansible/README.md)).
 
-- **Nitro** builds `vercel` and `node` (presets `vercel` and `node-server`, pinned in `NITRO_PRESETS`). Hosts also auto-detect Nitro, but the `build:<target>` scripts, `app/vercel.json` and the Dockerfile pin the preset so builds are reproducible. Outputs: Node `.output/` (Docker) and Vercel `.vercel/output/`.
-- **Cloudflare** keeps `@cloudflare/vite-plugin` (it must come before `tanstackStart`). Evidence from Nitro `3.0.260903-beta` (`cloudflare_module`), tried with the same app:
-  - Build needs three workarounds (`cloudflare:*` externalised for the SSR environment, no trailing commas in `wrangler.jsonc`, `main` in `wrangler.jsonc` overridden), then succeeds.
-  - The earlier local-workerd failure was traced to `acme-client`/`@peculiar/x509`; PR 6 removes both from the app and also removes the `reflect-metadata`/tsyringe bundling workaround. The production compatibility flags remain `nodejs_compat` only because changing them was not verified against a deployment.
-  - Nitro's dev runner for Cloudflare (miniflare) requires `miniflare@^4`, but Wrangler 4.154 resolves `5.x` beta, giving `ERR_VALIDATION`. With `miniflare@^4` added, SSR modules fail in workerd (`module is not defined`, `Class extends value [object Module]`), so the local Hyperdrive development path would regress.
-  - The plugin-built Worker passes the same local workerd requests unchanged, so the plugin stays until Nitro's Cloudflare dev runner works with this app. Re-evaluate when Nitro or Wrangler updates.
-- **Database driver** is resolved in `packages/database/src/driver.ts`: a Hyperdrive connection string (Cloudflare) forces `node-postgres`; otherwise `DATABASE_DRIVER` or auto-detection (`*.neon.tech` → `neon-http`, else `node-postgres`).
-- **Transactions**: only `node-postgres` supports interactive transactions (`supportsInteractiveTransactions` in `packages/database/src/driver.ts`). Code that needs atomicity branches on it; on `neon-http` it runs ordered statements and compensates on failure (see `app/src/query/nodes.ts`). Do not assume `db.transaction` works everywhere.
-- **`@/lib/database-connection`** is aliased in `vite.config.ts` to the Cloudflare variant only on the Cloudflare target.
-- **Environment** is validated lazily at runtime on the server (`getServerEnv()` in `app/src/lib/env.ts`), and client `VITE_*` variables are validated at build time. `vite dev` also parses the server schema up front unless `SKIP_ENV_VALIDATION` is set. Details in [API, data and auth](api-data-auth.md#environment).
-- **Hyperdrive**: `app/wrangler.jsonc` declares `HYPERDRIVE` (edge query caching enabled) and supports a second `HYPERDRIVE_FRESH` binding (`--caching-disabled`) for read-after-write consistency. `app/src/db/index.ts` exports `db` (bound to `HYPERDRIVE_FRESH`, falling back to `HYPERDRIVE`) as the safe default for mutations, auth, and read-after-write queries, and `dbCached` (bound to `HYPERDRIVE`) for opt-in read-heavy queries that tolerate brief staleness. Database and auth instances are created lazily per Workers request, so connections are not shared across request I/O contexts. Node deployments reuse their database and auth instances. Each Workers request therefore gets its own `pg` pool, created by `drizzle(connectionString)`, i.e. `new Pool({connectionString})` with `pg-pool` defaults: `max` 10, `idleTimeoutMillis` 10000, no connection timeout. Local workerd (12 concurrent `pg_sleep(1)` queries in one request through a local Hyperdrive binding) opened 10 connections, queued the other 2 queries, returned all 12 results in 2.0 s, and left no connections behind once the response finished. Cloudflare's [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) cap the number of connections that are in the initial establishment (waiting-for-headers) phase at six per invocation, with further attempts queued; it is not a limit on all simultaneously open connections, and the documentation does not say how this applies to `pg` sockets. Local workerd was not shown to enforce it. Cloudflare's [Hyperdrive Postgres example](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/) uses `max: 5` in its postgres.js snippet only; it is not a documented requirement for `pg` pools. Whether the default pool size causes queuing or other effects in production is unverified, and the pool size is left unchanged. The pool is deliberately not closed at the end of the handler, because streamed SSR responses may still query after the handler returns. Local Workers requests, including concurrent queries and sign-up, have been tested with a local Hyperdrive binding backed by disposable PostgreSQL; remote Hyperdrive has not been verified.
-- **Docker**: the root `Dockerfile` builds the app with `DEPLOY_TARGET=node` into a self-contained Nitro server; `server-agent/Dockerfile` is a thin Alpine runtime whose entrypoint downloads the agent and sing-box into the mounted `/data` volume. `server-agent/Dockerfile.test` is test-only and seeds both binaries for the Docker lifecycle test. Migrations are not part of the app image. The root Dockerfile copies each workspace package's `package.json` before `pnpm install --frozen-lockfile` (for layer caching), so a new package under `packages/` needs a matching `COPY` line there, and any path it adds to the image's inputs belongs in the `app` filter of `docker.yml`.
+- **Nitro (`node-server`)** builds `app/` into `.output/` with native WebSocket upgrade support (`crossws`, optional `REDIS_URL` multi-instance pub/sub backplane).
+- **Database driver (`pg`)**: `packages/database/src/driver.ts` resolves `DatabaseDriver.NodePg` (`node-postgres`) with full support for interactive PostgreSQL transactions (`db.transaction`), `pg_advisory_lock` (`AUTO_MIGRATE=true` on container boot), and `LISTEN/NOTIFY` (streaming live `ansible-worker` events over SSE).
+- **Built-in `pg-boss` scheduler**: `app/src/lib/maintenance-scheduler.ts` (`MAINTENANCE_SCHEDULER_ENABLED`, default `true`) schedules periodic metric pruning, managed-rollout sweeps, server-traffic quota rollovers, certificate maintenance, and automation cron schedules inside PostgreSQL without requiring external CronTriggers; `/api/maintenance/*` (`Authorization: Bearer $MAINTENANCE_TOKEN`) remains available for manual or external invocation.
+- **Host Workloads & Port Governance**: `host_workload` (`app/src/db/workload-schema.ts`) tracks desired vs. applied config digests and runtime state per `(server_id, engine, instance_key)` (`sing-box`, `gost-v3`, and extensible runtime slots). Every host listener across all engines (`subscriber_inbound`, `peer_inbound`, `port_forward`, `gost_service`, `workload_service`) reserves `(server_id, port)` in `listener_claim`, feeding firewall inspection and preventing cross-engine port collisions.
+- **Docker**: the root `Dockerfile` builds the app into a self-contained `node:26-alpine` image bundling `app/drizzle/` for optional startup `AUTO_MIGRATE=true`; `worker/Dockerfile` builds the isolated `ansible-worker`; `server-agent/Dockerfile` is a thin Alpine runtime whose entrypoint downloads `server-agent` and `sing-box` into `/data`. The root Dockerfile copies each workspace package's `package.json` before `pnpm install --frozen-lockfile`, so any new package under `packages/` needs a matching `COPY` line there and in `docker.yml`.
 
 ## Publish gate
 
