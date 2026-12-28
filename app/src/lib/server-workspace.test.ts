@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   filterServersByQuery,
   isServerIndexPath,
+  matchesServerRole,
   nextServerListIndex,
   serverWorkspaceStatus,
 } from "./server-workspace";
@@ -95,9 +96,19 @@ describe("serverWorkspaceStatus", () => {
 
 describe("filterServersByQuery", () => {
   const servers = [
-    { name: "us-west-01", address: "203.0.113.10", remark: "Oregon edge" },
-    { name: "eu-central-02", address: "eu.example.net", remark: null },
-    { name: "asia-03", address: "198.51.100.7", remark: "Tokyo" },
+    {
+      name: "us-west-01",
+      address: "203.0.113.10",
+      remark: "Oregon edge",
+      tags: ["prod", "us"],
+    },
+    {
+      name: "eu-central-02",
+      address: "eu.example.net",
+      remark: null,
+      tags: ["staging", "eu-relay"],
+    },
+    { name: "asia-03", address: "198.51.100.7", remark: "Tokyo", tags: [] },
   ];
 
   it("returns every server in order for a blank query", () => {
@@ -105,7 +116,7 @@ describe("filterServersByQuery", () => {
     expect(filterServersByQuery(servers, "")).not.toBe(servers);
   });
 
-  it("matches name, address and remark case-insensitively", () => {
+  it("matches name, address, remark and tags case-insensitively", () => {
     expect(filterServersByQuery(servers, "US-WEST").map((s) => s.name)).toEqual(
       ["us-west-01"],
     );
@@ -115,11 +126,26 @@ describe("filterServersByQuery", () => {
     expect(filterServersByQuery(servers, "tokyo").map((s) => s.name)).toEqual([
       "asia-03",
     ]);
+    expect(filterServersByQuery(servers, "RELAY").map((s) => s.name)).toEqual([
+      "eu-central-02",
+    ]);
   });
 
   it("tolerates a missing remark", () => {
     expect(filterServersByQuery(servers, "central")).toHaveLength(1);
     expect(filterServersByQuery(servers, "nothing-matches")).toEqual([]);
+  });
+});
+
+describe("matchesServerRole", () => {
+  it("filters proxy vs ssh-only hosts cleanly", () => {
+    expect(matchesServerRole({ proxyEnabled: true }, "all")).toBe(true);
+    expect(matchesServerRole({ proxyEnabled: false }, "all")).toBe(true);
+    expect(matchesServerRole({ proxyEnabled: true }, "proxy")).toBe(true);
+    expect(matchesServerRole({ proxyEnabled: false }, "proxy")).toBe(false);
+    expect(matchesServerRole({ proxyEnabled: false }, "ssh_only")).toBe(true);
+    expect(matchesServerRole({ proxyEnabled: true }, "ssh_only")).toBe(false);
+    expect(matchesServerRole({}, "proxy")).toBe(true);
   });
 });
 

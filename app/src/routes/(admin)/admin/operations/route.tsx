@@ -7,6 +7,9 @@ import { AdminWorkspaceFrame } from "../../_modules/admin-workspace-frame";
 import { operationsSections } from "../../_modules/admin-workspace-sections";
 
 export const Route = createFileRoute("/(admin)/admin/operations")({
+  staticData: {
+    crumb: () => m.admin_workspace_operations(),
+  },
   component: RouteComponent,
 });
 

@@ -14,6 +14,10 @@ export function networkingSections(): AdminWorkspaceSection[] {
       label: m.admin_workspace_networking_links(),
     },
     {
+      href: "/admin/networking/tunnels",
+      label: m.admin_nav_tunnels(),
+    },
+    {
       href: "/admin/networking/routing",
       label: m.admin_workspace_networking_routing(),
     },

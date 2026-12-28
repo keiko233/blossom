@@ -31,12 +31,15 @@ import { m } from "@/paraglide/messages";
 import { TopologyLegend } from "./topology-legend";
 
 export type TopologyView = "graph" | "list";
+export type TopologyLayer = "peers" | "forwards" | "gost";
 
 export interface TopologyToolbarProps {
   query: string;
   onQueryChange: (query: string) => void;
   view: TopologyView;
   onViewChange: (view: TopologyView) => void;
+  layers: readonly TopologyLayer[];
+  onLayersChange: (layers: TopologyLayer[]) => void;
   /** True when there is nothing to draw yet; only Add link stays enabled. */
   disabled?: boolean;
   serverCount: number;
@@ -99,6 +102,8 @@ export function TopologyToolbar({
   onQueryChange,
   view,
   onViewChange,
+  layers,
+  onLayersChange,
   disabled = false,
   serverCount,
   linkCount,
@@ -111,6 +116,15 @@ export function TopologyToolbar({
   const handleViewChange = (value: string[]) => {
     const next = value[0];
     if (next === "graph" || next === "list") onViewChange(next);
+  };
+
+  const handleLayersChange = (value: string[]) => {
+    onLayersChange(
+      value.filter(
+        (item): item is TopologyLayer =>
+          item === "peers" || item === "forwards" || item === "gost",
+      ),
+    );
   };
 
   return (
@@ -141,6 +155,25 @@ export function TopologyToolbar({
             value="list"
           >
             <ListIcon aria-hidden />
+          </ToggleGroupItem>
+        </ToggleGroup>
+
+        <ToggleGroup
+          multiple
+          className="ms-1 hidden sm:flex"
+          disabled={disabled}
+          size="sm"
+          value={[...layers]}
+          onValueChange={handleLayersChange}
+        >
+          <ToggleGroupItem value="peers">
+            {m.admin_topology_layer_peers()}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="forwards">
+            {m.admin_topology_layer_forwards()}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="gost">
+            {m.admin_topology_layer_gost()}
           </ToggleGroupItem>
         </ToggleGroup>
 

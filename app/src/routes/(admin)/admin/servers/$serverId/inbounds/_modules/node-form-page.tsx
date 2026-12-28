@@ -1,8 +1,9 @@
 import { isAgentReachable } from "@blossom/domain/agent-status";
 import { isCertificateCurrentlyUsable } from "@blossom/domain/certificate-domain";
+import { useStore } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, TriangleAlertIcon } from "lucide-react";
 import type React from "react";
 import { useEffect } from "react";
 
@@ -25,7 +26,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -50,6 +51,8 @@ import {
   summarizeCertificateChoices,
 } from "@/lib/node-certificate-context";
 import { resolveCreateServerId } from "@/lib/server-node-context";
+import { BLOSSOM_VLESS_FLOW_SETTING_KEY } from "@/lib/singbox-crypto-helpers";
+import { portAllocationSourceLabel } from "@/lib/workload-display";
 import {
   isNodeRealityEnabled,
   isNodeTlsEnabled,
@@ -61,6 +64,10 @@ import {
 } from "@/orpc/proxy/sing-box-registry";
 import { m } from "@/paraglide/messages";
 import { CERTIFICATES_QUERY_KEY, listCertificates } from "@/query/certificates";
+import {
+  getHostRuntimeSummary,
+  HOST_RUNTIME_SUMMARY_QUERY_KEY,
+} from "@/query/host-workloads";
 import type { NodeDetail } from "@/query/nodes";
 import { listServers, SERVERS_QUERY_KEY } from "@/query/servers";
 
@@ -110,9 +117,15 @@ export function NodeFormPage({
   // Only a server that still exists counts as list context; it keeps the way
   // back on that server's node list.
   const returnServerId = node?.serverId ?? requestedServerId;
-  const returnHref = returnServerId
-    ? `/admin/servers/${returnServerId}/inbounds`
-    : SERVERS_LIST;
+  const renderReturnLink = () =>
+    returnServerId ? (
+      <Link
+        to="/admin/servers/$serverId/inbounds"
+        params={{ serverId: returnServerId }}
+      />
+    ) : (
+      <Link to={SERVERS_LIST} />
+    );
 
   const formController = useNodeFormController({
     node,
@@ -123,6 +136,18 @@ export function NodeFormPage({
       }),
   });
   const { form } = formController;
+  const selectedServerId = useStore(
+    form.store,
+    (state) => state.values.serverId,
+  );
+
+  const { data: runtimeSummary } = useQuery({
+    queryKey: [...HOST_RUNTIME_SUMMARY_QUERY_KEY, selectedServerId],
+    queryFn: () =>
+      getHostRuntimeSummary({ data: { serverId: selectedServerId } }),
+    enabled: Boolean(selectedServerId),
+    staleTime: 15_000,
+  });
 
   // Certificate selection is open to every currently usable/issued certificate
   // — the server no longer has to pre-authorize bindings. Selecting one is the
@@ -212,7 +237,7 @@ export function NodeFormPage({
             variant="ghost"
             size="icon"
             aria-label={m.admin_proxies_nodes_form_back()}
-            render={<a href={returnHref} />}
+            render={renderReturnLink()}
           >
             <ArrowLeftIcon />
           </Button>
@@ -254,7 +279,7 @@ export function NodeFormPage({
             variant="ghost"
             size="icon"
             aria-label={m.admin_proxies_nodes_form_back()}
-            render={<a href={returnHref} />}
+            render={renderReturnLink()}
           >
             <ArrowLeftIcon />
           </Button>
@@ -265,7 +290,7 @@ export function NodeFormPage({
           </PageHeaderTitle>
         </div>
         <PageHeaderActions>
-          <Button variant="ghost" render={<a href={returnHref} />}>
+          <Button variant="ghost" render={renderReturnLink()}>
             {m.admin_proxies_nodes_form_cancel()}
           </Button>
           <form.Subscribe
@@ -462,29 +487,64 @@ export function NodeFormPage({
                           </form.Field>
 
                           <form.Field name="listenPort">
-                            {(field) => (
-                              <Field>
-                                <FieldLabel>
-                                  {m.admin_proxies_nodes_field_port()}
-                                </FieldLabel>
-                                <NumberField
-                                  min={1}
-                                  max={65535}
-                                  value={field.state.value || null}
-                                  onValueChange={(v) =>
-                                    field.handleChange(v ?? 0)
-                                  }
-                                >
-                                  <NumberFieldGroup>
-                                    <NumberFieldDecrement />
-                                    <NumberFieldInput
-                                      onBlur={field.handleBlur}
-                                    />
-                                    <NumberFieldIncrement />
-                                  </NumberFieldGroup>
-                                </NumberField>
-                              </Field>
-                            )}
+                            {(field) => {
+                              const portNumber = Number(field.state.value);
+                              const conflict =
+                                portNumber > 0
+                                  ? runtimeSummary?.portAllocations.find(
+                                      (claim) =>
+                                        claim.port === portNumber &&
+                                        !(
+                                          isEdit &&
+                                          node &&
+                                          claim.source ===
+                                            "subscriber_inbound" &&
+                                          claim.ownerId === node.id
+                                        ),
+                                    )
+                                  : undefined;
+                              return (
+                                <Field>
+                                  <FieldLabel>
+                                    {m.admin_proxies_nodes_field_port()}
+                                  </FieldLabel>
+                                  <NumberField
+                                    min={1}
+                                    max={65535}
+                                    value={field.state.value || null}
+                                    onValueChange={(v) =>
+                                      field.handleChange(v ?? 0)
+                                    }
+                                  >
+                                    <NumberFieldGroup>
+                                      <NumberFieldDecrement />
+                                      <NumberFieldInput
+                                        onBlur={field.handleBlur}
+                                      />
+                                      <NumberFieldIncrement />
+                                    </NumberFieldGroup>
+                                  </NumberField>
+                                  {conflict ? (
+                                    <p
+                                      role="alert"
+                                      data-slot="node-port-conflict-warning"
+                                      className="flex items-start gap-1.5 text-xs text-warning-foreground"
+                                    >
+                                      <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
+                                      <span>
+                                        {m.admin_port_conflict_inline({
+                                          port: String(conflict.port),
+                                          owner: conflict.ownerName,
+                                          kind: portAllocationSourceLabel(
+                                            conflict.source,
+                                          ),
+                                        })}
+                                      </span>
+                                    </p>
+                                  ) : null}
+                                </Field>
+                              );
+                            }}
                           </form.Field>
                         </div>
 
@@ -550,6 +610,62 @@ export function NodeFormPage({
                             </Field>
                           )}
                         </form.Field>
+
+                        {protocol === "vless" ? (
+                          <form.Field
+                            name={`settings.${BLOSSOM_VLESS_FLOW_SETTING_KEY}`}
+                          >
+                            {(field) => {
+                              const currentFlow =
+                                typeof field.state.value === "string"
+                                  ? field.state.value
+                                  : "";
+                              const flowItems = [
+                                {
+                                  label: m.admin_node_vless_flow_none(),
+                                  value: "",
+                                },
+                                {
+                                  label: m.admin_node_vless_flow_vision(),
+                                  value: "xtls-rprx-vision",
+                                },
+                              ];
+                              return (
+                                <Field>
+                                  <FieldLabel>
+                                    {m.admin_node_vless_flow_label()}
+                                  </FieldLabel>
+                                  <Select
+                                    items={flowItems}
+                                    value={currentFlow}
+                                    onValueChange={(v) =>
+                                      field.handleChange(
+                                        v ? "xtls-rprx-vision" : undefined,
+                                      )
+                                    }
+                                  >
+                                    <SelectTrigger>
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectPopup>
+                                      {flowItems.map((item) => (
+                                        <SelectItem
+                                          key={item.value || "none"}
+                                          value={item.value}
+                                        >
+                                          {item.label}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectPopup>
+                                  </Select>
+                                  <FieldDescription>
+                                    {m.admin_node_vless_flow_hint()}
+                                  </FieldDescription>
+                                </Field>
+                              );
+                            }}
+                          </form.Field>
+                        ) : null}
 
                         <form.Field name="enabled">
                           {(field) => (

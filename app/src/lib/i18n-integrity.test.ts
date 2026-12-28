@@ -125,6 +125,7 @@ describe("route and component i18n guardrails", () => {
       "../routes/(admin)/_modules/admin-workspaces.ts",
       "../routes/(admin)/_modules/admin-workspace-sections.ts",
       "../routes/(admin)/admin/automation/route.tsx",
+      "../routes/(admin)/admin/servers/_modules/server-tab-bar.tsx",
     ];
     const offenders: string[] = [];
 
@@ -148,6 +149,13 @@ describe("route and component i18n guardrails", () => {
       "../routes/(admin)/admin/servers/import.tsx",
       "../routes/(admin)/admin/servers/ssh-ca.tsx",
       "../routes/(admin)/admin/servers/_modules/host-rebuild-card.tsx",
+      "../routes/(admin)/admin/servers/$serverId/workloads.tsx",
+      "../routes/(admin)/admin/networking/route.tsx",
+      "../routes/(admin)/admin/networking/tunnels.tsx",
+      "../routes/(admin)/admin/networking/_modules/gost-tunnel-dialog.tsx",
+      "../routes/(admin)/admin/networking/_modules/gost-tunnel-inspector.tsx",
+      "../routes/(admin)/admin/access/route.tsx",
+      "../routes/(admin)/admin/operations/route.tsx",
       "../routes/(auth)/auth/mcp-consent.tsx",
     ];
     const offenders: string[] = [];

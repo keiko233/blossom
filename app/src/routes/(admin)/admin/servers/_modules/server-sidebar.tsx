@@ -1,10 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { PlusIcon, ServerIcon } from "lucide-react";
+import {
+  FolderTreeIcon,
+  PlusIcon,
+  ServerIcon,
+  ShieldCheckIcon,
+  UploadIcon,
+} from "lucide-react";
 import type React from "react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { SidebarListSkeleton } from "@/components/app-shell/skeletons";
 import { WorkspaceSidebar } from "@/components/app-shell/workspace";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -26,6 +33,7 @@ import { StatusDot } from "@/components/ui/status-dot";
 import {
   searchToServerListFilter,
   type ServerListSearch,
+  type ServerRoleFilter,
 } from "@/lib/server-list-search";
 import {
   serverTrafficStateContent,
@@ -46,6 +54,7 @@ import type {
 } from "@/lib/server-traffic-schema";
 import {
   filterServersByQuery,
+  matchesServerRole,
   nextServerListIndex,
   serverWorkspaceStatus,
 } from "@/lib/server-workspace";
@@ -113,6 +122,14 @@ function ServerRowTraffic({
   );
 }
 
+function roleOptions(): { label: string; value: ServerRoleFilter }[] {
+  return [
+    { label: m.admin_servers_filter_role_all(), value: "all" },
+    { label: m.admin_servers_filter_role_proxy(), value: "proxy" },
+    { label: m.admin_servers_filter_role_ssh_only(), value: "ssh_only" },
+  ];
+}
+
 function filterOptions(): { label: string; value: ServerTrafficFilter }[] {
   return [
     { label: m.admin_servers_list_traffic_filter_all(), value: "all" },
@@ -165,15 +182,24 @@ export function ServerSidebar({
   isPending,
   isError,
 }: ServerSidebarProps): React.ReactElement {
-  const [query, setQuery] = useState("");
-  const navRef = useRef<HTMLElement>(null);
   const filter = searchToServerListFilter(search);
+  const [queryInput, setQueryInput] = useState(filter.q);
+  const navRef = useRef<HTMLElement>(null);
+  const roleItems = roleOptions();
   const filterItems = filterOptions();
   const sortItems = sortOptions();
   const summaryById = trafficByServerId(traffic ?? []);
   const trafficReady = traffic !== undefined && !trafficIsError;
+
+  useEffect(() => {
+    if (queryInput.trim() !== filter.q) {
+      setQueryInput(filter.q);
+    }
+  }, [filter.q]);
+
   const visible = servers
-    ? filterServersByQuery(servers, query)
+    ? filterServersByQuery(servers, queryInput)
+        .filter((server) => matchesServerRole(server, filter.role))
         .filter(
           (server) =>
             !trafficReady ||
@@ -192,6 +218,8 @@ export function ServerSidebar({
   const noServers =
     !isPending && !isError && (!servers || servers.length === 0);
   const noMatches = visible.length === 0 && !noServers;
+  const hasFilters =
+    filter.q.length > 0 || filter.role !== "all" || filter.traffic !== "all";
 
   const rowLinks = () =>
     Array.from(
@@ -246,20 +274,76 @@ export function ServerSidebar({
         )}
       </div>
 
+      <div
+        data-slot="server-sidebar-hub-links"
+        className="flex flex-wrap items-center gap-1 border-b pb-2.5"
+      >
+        <Button
+          size="xs"
+          variant="ghost"
+          render={<Link to="/admin/servers/groups" />}
+        >
+          <FolderTreeIcon />
+          {m.admin_servers_hub_groups()}
+        </Button>
+        <Button
+          size="xs"
+          variant="ghost"
+          render={<Link to="/admin/servers/import" />}
+        >
+          <UploadIcon />
+          {m.admin_servers_hub_import()}
+        </Button>
+        <Button
+          size="xs"
+          variant="ghost"
+          render={<Link to="/admin/servers/ssh-ca" />}
+        >
+          <ShieldCheckIcon />
+          {m.admin_servers_hub_ssh_ca()}
+        </Button>
+      </div>
+
       {noServers ? null : (
         <Input
           type="search"
           size="sm"
           aria-label={m.admin_proxies_servers_sidebar_search_label()}
           placeholder={m.admin_proxies_servers_sidebar_search_placeholder()}
-          value={query}
-          onValueChange={(value) => setQuery(value)}
+          value={queryInput}
+          onValueChange={(value) => {
+            setQueryInput(value);
+            onSearchChange({ q: value.trim() ? value : undefined });
+          }}
           onKeyDown={handleSearchKeyDown}
         />
       )}
 
       {noServers ? null : (
         <div data-slot="server-list-traffic-controls" className="grid gap-2">
+          <Select
+            aria-label={m.admin_servers_filter_role_all()}
+            items={roleItems}
+            value={filter.role}
+            onValueChange={(value: ServerRoleFilter | null) => {
+              const role: ServerRoleFilter = value ?? "all";
+              onSearchChange({ role: role === "all" ? undefined : role });
+            }}
+          >
+            <SelectTrigger
+              aria-label={m.admin_servers_filter_role_all()}
+              size="sm"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectPopup>
+              {roleItems.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
           <Select
             aria-label={m.admin_servers_list_traffic_filter()}
             disabled={trafficIsError}
@@ -348,27 +432,33 @@ export function ServerSidebar({
         </Empty>
       ) : noMatches ? (
         <div className="flex flex-col gap-1 text-sm text-muted-foreground">
-          {query.trim() ? (
+          {queryInput.trim() ? (
             <p>
               {m.admin_proxies_servers_sidebar_no_matches({
-                query: query.trim(),
+                query: queryInput.trim(),
               })}
             </p>
           ) : (
             <p>{m.admin_servers_list_traffic_no_matches()}</p>
           )}
-          {filter.traffic === "all" ? null : (
+          {hasFilters ? (
             <Button
               className="self-start"
-              onClick={() =>
-                onSearchChange({ traffic: undefined, sort: undefined })
-              }
+              onClick={() => {
+                setQueryInput("");
+                onSearchChange({
+                  q: undefined,
+                  role: undefined,
+                  traffic: undefined,
+                  sort: undefined,
+                });
+              }}
               size="xs"
               variant="ghost"
             >
               {m.admin_servers_list_traffic_filter_clear()}
             </Button>
-          )}
+          ) : null}
         </div>
       ) : (
         <nav
@@ -399,8 +489,15 @@ export function ServerSidebar({
                     )}
                   >
                     <span className="flex min-w-0 items-center justify-between gap-2">
-                      <span className="min-w-0 truncate text-sm font-medium">
-                        {server.name}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="min-w-0 truncate text-sm font-medium">
+                          {server.name}
+                        </span>
+                        {server.proxyEnabled === false ? (
+                          <Badge size="sm" variant="secondary">
+                            {m.admin_servers_badge_ssh_only()}
+                          </Badge>
+                        ) : null}
                       </span>
                       <ServerRowStatus
                         server={server}

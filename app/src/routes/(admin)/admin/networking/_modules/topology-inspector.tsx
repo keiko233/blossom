@@ -135,7 +135,12 @@ export function TopologyInspector({
           <Button
             size="sm"
             variant="outline"
-            render={<Link to="/admin/networking/routing" />}
+            render={
+              <Link
+                to="/admin/networking/routing"
+                search={{ server: server.id }}
+              />
+            }
           >
             {m.admin_networking_action_view_routing()}
           </Button>

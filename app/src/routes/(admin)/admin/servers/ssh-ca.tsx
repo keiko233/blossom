@@ -387,7 +387,7 @@ function SshKeysHubPage(): React.ReactElement {
                         >
                           {ca.status === "active"
                             ? m.admin_proxies_servers_ssh_ca_status_active()
-                            : ca.status === "retired"
+                            : ca.status === "previous"
                               ? m.admin_proxies_servers_ssh_ca_status_retired()
                               : m.admin_proxies_servers_ssh_ca_status_revoked()}
                         </Badge>
