@@ -18,5 +18,9 @@ todos.json
 target
 server-agent/target
 
+# Python bytecode caches
+__pycache__/
+*.py[cod]
+
 # Intermediate OpenAPI 3.1 spec; only the down-converted 3.0 spec.json is committed
 server-agent/openapi/spec-3.1.json
