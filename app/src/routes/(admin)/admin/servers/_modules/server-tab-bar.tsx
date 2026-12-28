@@ -35,8 +35,10 @@ export interface ServerTabBarProps {
 interface TabDefinition {
   key: string;
   label: () => string;
+  proxyOnly?: boolean;
   to:
     | "/admin/servers/$serverId/overview"
+    | "/admin/servers/$serverId/workloads"
     | "/admin/servers/$serverId/live"
     | "/admin/servers/$serverId/inbounds"
     | "/admin/servers/$serverId/outbounds"
@@ -56,9 +58,15 @@ const TAB_GROUPS: readonly (readonly TabDefinition[])[] = [
       to: "/admin/servers/$serverId/overview",
     },
     {
+      key: "workloads",
+      label: m.admin_servers_tab_workloads,
+      to: "/admin/servers/$serverId/workloads",
+    },
+    {
       key: "live",
       label: m.admin_server_ws_tab_live,
       to: "/admin/servers/$serverId/live",
+      proxyOnly: true,
     },
   ],
   [
@@ -66,11 +74,13 @@ const TAB_GROUPS: readonly (readonly TabDefinition[])[] = [
       key: "inbounds",
       label: m.admin_proxies_servers_workspace_tab_inbounds,
       to: "/admin/servers/$serverId/inbounds",
+      proxyOnly: true,
     },
     {
       key: "outbounds",
       label: m.admin_proxies_servers_workspace_tab_outbounds,
       to: "/admin/servers/$serverId/outbounds",
+      proxyOnly: true,
     },
   ],
   [
@@ -131,9 +141,13 @@ export function ServerTabBar({
   });
   const sshTabsAvailable =
     server.enabled && sshProfileQuery.data?.sshEnabled === true;
-  const groups: readonly (readonly TabDefinition[])[] = sshTabsAvailable
+  const isProxyEnabled = server.proxyEnabled !== false;
+  const rawGroups: readonly (readonly TabDefinition[])[] = sshTabsAvailable
     ? [TAB_GROUPS[0]!, TAB_GROUPS[1]!, SSH_TABS, TAB_GROUPS[2]!, TAB_GROUPS[3]!]
     : TAB_GROUPS;
+  const groups = rawGroups
+    .map((group) => group.filter((tab) => !tab.proxyOnly || isProxyEnabled))
+    .filter((group) => group.length > 0);
 
   const tabLinks = () =>
     Array.from(

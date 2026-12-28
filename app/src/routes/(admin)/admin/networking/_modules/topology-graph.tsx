@@ -38,6 +38,11 @@ const EDGE_TONES = ["success", "info", "warning", "danger", "muted"] as const;
  * reference them by id string; the library then emits `url('#id')` without
  * defining its own marker (it only generates one for object markers).
  */
+const EXTRA_MARKERS = [
+  { id: "gost", color: "var(--topology-edge-gost)" },
+  { id: "forward", color: "var(--topology-edge-forward)" },
+] as const;
+
 function EdgeMarkers(): React.ReactElement {
   return (
     <svg aria-hidden className="pointer-events-none absolute size-0">
@@ -65,6 +70,29 @@ function EdgeMarkers(): React.ReactElement {
             />
           </marker>
         ))}
+        {EXTRA_MARKERS.map((entry) => (
+          <marker
+            id={`blossom-arrow-${entry.id}`}
+            key={entry.id}
+            markerHeight="12.5"
+            markerUnits="strokeWidth"
+            markerWidth="12.5"
+            orient="auto-start-reverse"
+            refX="0"
+            refY="0"
+            viewBox="-10 -10 20 20"
+          >
+            <polyline
+              points="-5,-4 0,0 -5,4 -5,-4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{
+                stroke: entry.color,
+                fill: entry.color,
+              }}
+            />
+          </marker>
+        ))}
       </defs>
     </svg>
   );
@@ -78,6 +106,7 @@ export interface TopologyGraphApi {
 
 export interface TopologyGraphProps {
   graph: TopologyGraph;
+  overlayEdges?: readonly Edge[];
   positions: ReadonlyMap<string, TopologyPosition>;
   /** Bumped when Auto-layout discards drags, so live drags reset with it. */
   layoutEpoch: number;
@@ -142,6 +171,7 @@ function buildEdges(graph: TopologyGraph): Edge[] {
 
 function TopologyFlow({
   graph,
+  overlayEdges,
   positions,
   layoutEpoch,
   onSelectionChange,
@@ -157,7 +187,7 @@ function TopologyFlow({
   const [nodes, setNodes] = useState<Node[]>(() =>
     buildNodes(graph, positions),
   );
-  const edges = buildEdges(graph);
+  const edges = [...buildEdges(graph), ...(overlayEdges ?? [])];
   const showMiniMap = graph.nodes.length > 12;
 
   // Layout effect so a pending `fitViewSoon` (scheduled after this commit's
@@ -206,7 +236,9 @@ function TopologyFlow({
         nodesConnectable={false}
         nodesDraggable
         nodesFocusable
-        onEdgeClick={(_event, edge) => selectLink(edge.id)}
+        onEdgeClick={(_event, edge) => {
+          if (edge.type === "link") selectLink(edge.id);
+        }}
         onNodesChange={(changes) => {
           setNodes((current) => changes.applyTo(current));
           const [selected] = changes.getByType("select");

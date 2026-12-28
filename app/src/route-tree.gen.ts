@@ -56,6 +56,7 @@ import { Route as adminAdminNetworkingLinksRouteImport } from './routes/(admin)/
 import { Route as adminAdminNetworkingRoutingRouteImport } from './routes/(admin)/admin/networking/routing'
 import { Route as adminAdminNetworkingRuleSetsRouteImport } from './routes/(admin)/admin/networking/rule-sets'
 import { Route as adminAdminNetworkingTopologyRouteImport } from './routes/(admin)/admin/networking/topology'
+import { Route as adminAdminNetworkingTunnelsRouteImport } from './routes/(admin)/admin/networking/tunnels'
 import { Route as adminAdminOperationsIndexRouteImport } from './routes/(admin)/admin/operations/index'
 import { Route as adminAdminOperationsAuditRouteRouteImport } from './routes/(admin)/admin/operations/audit/route'
 import { Route as adminAdminOperationsMcpRouteRouteImport } from './routes/(admin)/admin/operations/mcp/route'
@@ -104,6 +105,7 @@ import { Route as adminAdminServersServerIdOutboundsRouteImport } from './routes
 import { Route as adminAdminServersServerIdOverviewRouteImport } from './routes/(admin)/admin/servers/$serverId/overview'
 import { Route as adminAdminServersServerIdSettingsRouteImport } from './routes/(admin)/admin/servers/$serverId/settings'
 import { Route as adminAdminServersServerIdTerminalRouteImport } from './routes/(admin)/admin/servers/$serverId/terminal'
+import { Route as adminAdminServersServerIdWorkloadsRouteImport } from './routes/(admin)/admin/servers/$serverId/workloads'
 import { Route as ApiAdminServersIdStreamRouteImport } from './routes/api/admin/servers/$id/stream'
 import { Route as ApiAutomationJobsJobIdEventsRouteImport } from './routes/api/automation/jobs/$jobId/events'
 import { Route as ApiSshOnboardingInstallTokenRouteImport } from './routes/api/ssh/onboarding/install/$token'
@@ -385,6 +387,12 @@ const adminAdminNetworkingTopologyRoute =
     path: '/topology',
     getParentRoute: () => adminAdminNetworkingRouteRoute,
   } as any)
+const adminAdminNetworkingTunnelsRoute =
+  adminAdminNetworkingTunnelsRouteImport.update({
+    id: '/tunnels',
+    path: '/tunnels',
+    getParentRoute: () => adminAdminNetworkingRouteRoute,
+  } as any)
 const adminAdminOperationsIndexRoute =
   adminAdminOperationsIndexRouteImport.update({
     id: '/',
@@ -664,6 +672,12 @@ const adminAdminServersServerIdTerminalRoute =
     path: '/terminal',
     getParentRoute: () => adminAdminServersServerIdRouteRoute,
   } as any)
+const adminAdminServersServerIdWorkloadsRoute =
+  adminAdminServersServerIdWorkloadsRouteImport.update({
+    id: '/workloads',
+    path: '/workloads',
+    getParentRoute: () => adminAdminServersServerIdRouteRoute,
+  } as any)
 const ApiAdminServersIdStreamRoute = ApiAdminServersIdStreamRouteImport.update({
   id: '/api/admin/servers/$id/stream',
   path: '/api/admin/servers/$id/stream',
@@ -806,6 +820,7 @@ export interface FileRoutesByFullPath {
   '/admin/networking/routing': typeof adminAdminNetworkingRoutingRoute
   '/admin/networking/rule-sets': typeof adminAdminNetworkingRuleSetsRoute
   '/admin/networking/topology': typeof adminAdminNetworkingTopologyRoute
+  '/admin/networking/tunnels': typeof adminAdminNetworkingTunnelsRoute
   '/admin/servers/groups': typeof adminAdminServersGroupsRoute
   '/admin/servers/import': typeof adminAdminServersImportRoute
   '/admin/servers/new': typeof adminAdminServersNewRoute
@@ -840,6 +855,7 @@ export interface FileRoutesByFullPath {
   '/admin/servers/$serverId/overview': typeof adminAdminServersServerIdOverviewRoute
   '/admin/servers/$serverId/settings': typeof adminAdminServersServerIdSettingsRoute
   '/admin/servers/$serverId/terminal': typeof adminAdminServersServerIdTerminalRoute
+  '/admin/servers/$serverId/workloads': typeof adminAdminServersServerIdWorkloadsRoute
   '/api/admin/servers/$id/stream': typeof ApiAdminServersIdStreamRoute
   '/api/automation/jobs/$jobId/events': typeof ApiAutomationJobsJobIdEventsRoute
   '/api/ssh/onboarding/install/$token': typeof ApiSshOnboardingInstallTokenRoute
@@ -901,6 +917,7 @@ export interface FileRoutesByTo {
   '/admin/networking/routing': typeof adminAdminNetworkingRoutingRoute
   '/admin/networking/rule-sets': typeof adminAdminNetworkingRuleSetsRoute
   '/admin/networking/topology': typeof adminAdminNetworkingTopologyRoute
+  '/admin/networking/tunnels': typeof adminAdminNetworkingTunnelsRoute
   '/admin/servers/groups': typeof adminAdminServersGroupsRoute
   '/admin/servers/import': typeof adminAdminServersImportRoute
   '/admin/servers/new': typeof adminAdminServersNewRoute
@@ -935,6 +952,7 @@ export interface FileRoutesByTo {
   '/admin/servers/$serverId/overview': typeof adminAdminServersServerIdOverviewRoute
   '/admin/servers/$serverId/settings': typeof adminAdminServersServerIdSettingsRoute
   '/admin/servers/$serverId/terminal': typeof adminAdminServersServerIdTerminalRoute
+  '/admin/servers/$serverId/workloads': typeof adminAdminServersServerIdWorkloadsRoute
   '/api/admin/servers/$id/stream': typeof ApiAdminServersIdStreamRoute
   '/api/automation/jobs/$jobId/events': typeof ApiAutomationJobsJobIdEventsRoute
   '/api/ssh/onboarding/install/$token': typeof ApiSshOnboardingInstallTokenRoute
@@ -1017,6 +1035,7 @@ export interface FileRoutesById {
   '/(admin)/admin/networking/routing': typeof adminAdminNetworkingRoutingRoute
   '/(admin)/admin/networking/rule-sets': typeof adminAdminNetworkingRuleSetsRoute
   '/(admin)/admin/networking/topology': typeof adminAdminNetworkingTopologyRoute
+  '/(admin)/admin/networking/tunnels': typeof adminAdminNetworkingTunnelsRoute
   '/(admin)/admin/servers/groups': typeof adminAdminServersGroupsRoute
   '/(admin)/admin/servers/import': typeof adminAdminServersImportRoute
   '/(admin)/admin/servers/new': typeof adminAdminServersNewRoute
@@ -1051,6 +1070,7 @@ export interface FileRoutesById {
   '/(admin)/admin/servers/$serverId/overview': typeof adminAdminServersServerIdOverviewRoute
   '/(admin)/admin/servers/$serverId/settings': typeof adminAdminServersServerIdSettingsRoute
   '/(admin)/admin/servers/$serverId/terminal': typeof adminAdminServersServerIdTerminalRoute
+  '/(admin)/admin/servers/$serverId/workloads': typeof adminAdminServersServerIdWorkloadsRoute
   '/api/admin/servers/$id/stream': typeof ApiAdminServersIdStreamRoute
   '/api/automation/jobs/$jobId/events': typeof ApiAutomationJobsJobIdEventsRoute
   '/api/ssh/onboarding/install/$token': typeof ApiSshOnboardingInstallTokenRoute
@@ -1131,6 +1151,7 @@ export interface FileRouteTypes {
     | '/admin/networking/routing'
     | '/admin/networking/rule-sets'
     | '/admin/networking/topology'
+    | '/admin/networking/tunnels'
     | '/admin/servers/groups'
     | '/admin/servers/import'
     | '/admin/servers/new'
@@ -1165,6 +1186,7 @@ export interface FileRouteTypes {
     | '/admin/servers/$serverId/overview'
     | '/admin/servers/$serverId/settings'
     | '/admin/servers/$serverId/terminal'
+    | '/admin/servers/$serverId/workloads'
     | '/api/admin/servers/$id/stream'
     | '/api/automation/jobs/$jobId/events'
     | '/api/ssh/onboarding/install/$token'
@@ -1226,6 +1248,7 @@ export interface FileRouteTypes {
     | '/admin/networking/routing'
     | '/admin/networking/rule-sets'
     | '/admin/networking/topology'
+    | '/admin/networking/tunnels'
     | '/admin/servers/groups'
     | '/admin/servers/import'
     | '/admin/servers/new'
@@ -1260,6 +1283,7 @@ export interface FileRouteTypes {
     | '/admin/servers/$serverId/overview'
     | '/admin/servers/$serverId/settings'
     | '/admin/servers/$serverId/terminal'
+    | '/admin/servers/$serverId/workloads'
     | '/api/admin/servers/$id/stream'
     | '/api/automation/jobs/$jobId/events'
     | '/api/ssh/onboarding/install/$token'
@@ -1341,6 +1365,7 @@ export interface FileRouteTypes {
     | '/(admin)/admin/networking/routing'
     | '/(admin)/admin/networking/rule-sets'
     | '/(admin)/admin/networking/topology'
+    | '/(admin)/admin/networking/tunnels'
     | '/(admin)/admin/servers/groups'
     | '/(admin)/admin/servers/import'
     | '/(admin)/admin/servers/new'
@@ -1375,6 +1400,7 @@ export interface FileRouteTypes {
     | '/(admin)/admin/servers/$serverId/overview'
     | '/(admin)/admin/servers/$serverId/settings'
     | '/(admin)/admin/servers/$serverId/terminal'
+    | '/(admin)/admin/servers/$serverId/workloads'
     | '/api/admin/servers/$id/stream'
     | '/api/automation/jobs/$jobId/events'
     | '/api/ssh/onboarding/install/$token'
@@ -1792,6 +1818,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof adminAdminNetworkingTopologyRouteImport
       parentRoute: typeof adminAdminNetworkingRouteRoute
     }
+    '/(admin)/admin/networking/tunnels': {
+      id: '/(admin)/admin/networking/tunnels'
+      path: '/tunnels'
+      fullPath: '/admin/networking/tunnels'
+      preLoaderRoute: typeof adminAdminNetworkingTunnelsRouteImport
+      parentRoute: typeof adminAdminNetworkingRouteRoute
+    }
     '/(admin)/admin/operations/': {
       id: '/(admin)/admin/operations/'
       path: '/'
@@ -2128,6 +2161,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof adminAdminServersServerIdTerminalRouteImport
       parentRoute: typeof adminAdminServersServerIdRouteRoute
     }
+    '/(admin)/admin/servers/$serverId/workloads': {
+      id: '/(admin)/admin/servers/$serverId/workloads'
+      path: '/workloads'
+      fullPath: '/admin/servers/$serverId/workloads'
+      preLoaderRoute: typeof adminAdminServersServerIdWorkloadsRouteImport
+      parentRoute: typeof adminAdminServersServerIdRouteRoute
+    }
     '/api/admin/servers/$id/stream': {
       id: '/api/admin/servers/$id/stream'
       path: '/api/admin/servers/$id/stream'
@@ -2393,6 +2433,7 @@ interface adminAdminNetworkingRouteRouteChildren {
   adminAdminNetworkingRoutingRoute: typeof adminAdminNetworkingRoutingRoute
   adminAdminNetworkingRuleSetsRoute: typeof adminAdminNetworkingRuleSetsRoute
   adminAdminNetworkingTopologyRoute: typeof adminAdminNetworkingTopologyRoute
+  adminAdminNetworkingTunnelsRoute: typeof adminAdminNetworkingTunnelsRoute
   adminAdminNetworkingIndexRoute: typeof adminAdminNetworkingIndexRoute
 }
 
@@ -2404,6 +2445,7 @@ const adminAdminNetworkingRouteRouteChildren: adminAdminNetworkingRouteRouteChil
     adminAdminNetworkingRoutingRoute: adminAdminNetworkingRoutingRoute,
     adminAdminNetworkingRuleSetsRoute: adminAdminNetworkingRuleSetsRoute,
     adminAdminNetworkingTopologyRoute: adminAdminNetworkingTopologyRoute,
+    adminAdminNetworkingTunnelsRoute: adminAdminNetworkingTunnelsRoute,
     adminAdminNetworkingIndexRoute: adminAdminNetworkingIndexRoute,
   }
 
@@ -2494,6 +2536,7 @@ interface adminAdminServersServerIdRouteRouteChildren {
   adminAdminServersServerIdOverviewRoute: typeof adminAdminServersServerIdOverviewRoute
   adminAdminServersServerIdSettingsRoute: typeof adminAdminServersServerIdSettingsRoute
   adminAdminServersServerIdTerminalRoute: typeof adminAdminServersServerIdTerminalRoute
+  adminAdminServersServerIdWorkloadsRoute: typeof adminAdminServersServerIdWorkloadsRoute
   adminAdminServersServerIdIndexRoute: typeof adminAdminServersServerIdIndexRoute
   adminAdminServersServerIdInboundsNodeIdRoute: typeof adminAdminServersServerIdInboundsNodeIdRoute
   adminAdminServersServerIdInboundsNewRoute: typeof adminAdminServersServerIdInboundsNewRoute
@@ -2517,6 +2560,8 @@ const adminAdminServersServerIdRouteRouteChildren: adminAdminServersServerIdRout
       adminAdminServersServerIdSettingsRoute,
     adminAdminServersServerIdTerminalRoute:
       adminAdminServersServerIdTerminalRoute,
+    adminAdminServersServerIdWorkloadsRoute:
+      adminAdminServersServerIdWorkloadsRoute,
     adminAdminServersServerIdIndexRoute: adminAdminServersServerIdIndexRoute,
     adminAdminServersServerIdInboundsNodeIdRoute:
       adminAdminServersServerIdInboundsNodeIdRoute,

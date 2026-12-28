@@ -1,10 +1,14 @@
 import {
+  CheckIcon,
   ChevronDownIcon,
+  CopyIcon,
+  KeyRoundIcon,
   PlusIcon,
   RefreshCwIcon,
   Trash2Icon,
 } from "lucide-react";
 import type React from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -31,7 +35,14 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { randomHex, randomPassword, randomUuid } from "@/lib/random";
+import { toastManager } from "@/components/ui/toast";
+import { randomUuid } from "@/lib/random";
+import {
+  deriveRealityPublicKey,
+  generateRealityKeyPair,
+  generateRealityShortId,
+  generateShadowsocksKey,
+} from "@/lib/singbox-crypto-helpers";
 import { m } from "@/paraglide/messages";
 
 import {
@@ -102,24 +113,6 @@ const CURATED_OPTIONS: Record<string, string[]> = {
 };
 
 /**
- * Key length required by shadowsocks 2022 methods (in bytes). The generated password
- * must be exact-length random bytes, base64-encoded. Legacy methods accept any string.
- *
- * @see https://sing-box.sagernet.org/configuration/inbound/shadowsocks/
- */
-function ss2022KeyBytes(method?: string): number {
-  switch (method) {
-    case "2022-blake3-aes-128-gcm":
-      return 16;
-    case "2022-blake3-aes-256-gcm":
-    case "2022-blake3-chacha20-poly1305":
-      return 32;
-    default:
-      return 24; // sensible length for legacy-method passwords
-  }
-}
-
-/**
  * One-click value generators keyed by field name. When the field has a sibling
  * `method` field (as in shadowsocks inbounds), the generator reads it at click
  * time so the generated key matches the selected encryption method's requirements.
@@ -133,9 +126,6 @@ function generatorFor(
     case "password":
     case "psk":
       return () => {
-        // Resolve the sibling "method" field to pick the right key size for
-        // shadowsocks 2022 methods. Falls back to 24 bytes when there is no
-        // method field or the method isn't a recognised 2022 variant.
         const parentPath = name.includes(".")
           ? name.substring(0, name.lastIndexOf("."))
           : "";
@@ -148,15 +138,135 @@ function generatorFor(
         } catch {
           // field may not exist (e.g. psk in protocols without a method select)
         }
-        return randomPassword(ss2022KeyBytes(method));
+        return generateShadowsocksKey(method);
       };
     case "uuid":
       return randomUuid;
     case "short_id":
-      return () => randomHex(8);
+      return () => generateRealityShortId(8);
     default:
       return null;
   }
+}
+
+function isRealityPrivateKeyField(name: string, labelKey: string): boolean {
+  return (
+    labelKey === "private_key" && /(?:^|\.)reality\.private_key$/.test(name)
+  );
+}
+
+function RealityPrivateKeyField({
+  form,
+  name,
+  label,
+  help,
+}: {
+  form: SchemaFormApi;
+  name: string;
+  label: string;
+  help?: string;
+}): React.ReactElement {
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <form.Field name={name}>
+      {(field: AnyFieldApi) => {
+        const privateKey = String(field.state.value ?? "");
+        const publicKey = privateKey
+          ? deriveRealityPublicKey(privateKey)
+          : null;
+
+        const handleGenerate = () => {
+          const pair = generateRealityKeyPair();
+          field.handleChange(pair.privateKey);
+          setCopied(false);
+        };
+
+        const handleCopy = async () => {
+          if (!publicKey) return;
+          try {
+            await navigator.clipboard.writeText(publicKey);
+            setCopied(true);
+            toastManager.add({
+              type: "success",
+              title: m.admin_schema_reality_copied_public_key(),
+            });
+          } catch {
+            // Clipboard may be unavailable in insecure contexts.
+          }
+        };
+
+        return (
+          <div
+            className="flex flex-col gap-3"
+            data-slot="reality-private-key-field"
+          >
+            <Field>
+              <FieldLabel>{label}</FieldLabel>
+              <div className="flex w-full flex-wrap gap-2 sm:flex-nowrap">
+                <Input
+                  className="min-w-0 flex-1 font-mono text-xs"
+                  value={privateKey}
+                  onValueChange={(v) => {
+                    field.handleChange(v);
+                    setCopied(false);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={handleGenerate}
+                >
+                  <KeyRoundIcon />
+                  {m.admin_schema_reality_generate()}
+                </Button>
+              </div>
+              {help ? <FieldDescription>{help}</FieldDescription> : null}
+            </Field>
+
+            <div
+              className="flex flex-col gap-1.5 border-t pt-3"
+              data-slot="reality-public-key-derived"
+            >
+              <Label className="text-xs text-muted-foreground">
+                {m.admin_schema_reality_public_key_label()}
+              </Label>
+              {publicKey ? (
+                <>
+                  <div className="flex w-full items-center gap-2">
+                    <Input
+                      readOnly
+                      className="min-w-0 flex-1 bg-muted/40 font-mono text-xs"
+                      value={publicKey}
+                      aria-label={m.admin_schema_reality_public_key_label()}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label={m.admin_schema_reality_copy_public_key()}
+                      onClick={() => void handleCopy()}
+                    >
+                      {copied ? <CheckIcon /> : <CopyIcon />}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {m.admin_schema_reality_public_key_hint()}
+                  </p>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {m.admin_schema_reality_public_key_invalid()}
+                </p>
+              )}
+            </div>
+          </div>
+        );
+      }}
+    </form.Field>
+  );
 }
 
 export function SchemaField({
@@ -352,6 +462,17 @@ export function SchemaField({
     return <JsonField form={form} name={name} label={label} help={meta.help} />;
   }
 
+  if (isRealityPrivateKeyField(name, labelKey)) {
+    return (
+      <RealityPrivateKeyField
+        form={form}
+        name={name}
+        label={label}
+        help={meta.help}
+      />
+    );
+  }
+
   // String (and scalar-union fallback treated as string).
   const generate = generatorFor(labelKey, form, name);
   return (
@@ -411,17 +532,18 @@ function GroupShell({
     );
   }
 
-  // Card variant: a self-contained collapsible card (nested groups).
+  // Nested group: flat border-top subsection to avoid card-inside-card chrome.
   return (
     <Collapsible
       defaultOpen={defaultOpen}
-      className="rounded-xl border bg-card shadow-xs"
+      data-slot="schema-group"
+      className="border-t pt-4 first:border-t-0 first:pt-0"
     >
       <CollapsibleTrigger
         render={
           <button
             type="button"
-            className="group/grp flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-medium"
+            className="group/grp flex w-full items-center justify-between gap-2 py-1 text-left text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/24"
           />
         }
       >
@@ -429,7 +551,7 @@ function GroupShell({
         <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-[panel-open]/grp:rotate-180" />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="flex flex-col gap-4 border-t px-4 py-4">
+        <div className="flex flex-col gap-4 pt-3">
           {help ? (
             <p className="text-xs text-muted-foreground">{help}</p>
           ) : null}

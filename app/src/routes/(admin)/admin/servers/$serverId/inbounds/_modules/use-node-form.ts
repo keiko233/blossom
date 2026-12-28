@@ -6,6 +6,11 @@ import {
   pruneSettings,
 } from "@/components/schema-form/schema-defaults";
 import { toastManager } from "@/components/ui/toast";
+import {
+  BLOSSOM_VLESS_FLOW_SETTING_KEY,
+  extractVlessUserFlow,
+  stripBlossomNodeMetaSettings,
+} from "@/lib/singbox-crypto-helpers";
 import type { JsonValue } from "@/orpc/proxy/schema";
 import {
   isNodeRealityEnabled,
@@ -75,10 +80,16 @@ function toPayload(v: NodeFormValues) {
   // X.509 material and the raw `server_name` are never node-owned: strip them
   // from the fragment regardless of whether a certificate is selected, so
   // manual/historical material can never survive a save.
+  // Blossom-only VLESS per-user flow metadata is not part of the sing-box
+  // inbound schema, so preserve it across `pruneSettings`.
+  const vlessFlow = extractVlessUserFlow(v.protocol, v.settings);
   const pruned = pruneSettings(
-    withoutNodeTlsMaterial(v.settings),
+    stripBlossomNodeMetaSettings(withoutNodeTlsMaterial(v.settings)),
     settingsSchemaFor(v.protocol),
   ) as Record<string, JsonValue> | undefined;
+  const settings: Record<string, JsonValue> = vlessFlow
+    ? { ...pruned, [BLOSSOM_VLESS_FLOW_SETTING_KEY]: vlessFlow }
+    : (pruned ?? {});
   return {
     name: v.name,
     remark: v.remark || undefined,
@@ -96,7 +107,7 @@ function toPayload(v: NodeFormValues) {
     address: v.address.trim() === "" ? null : v.address.trim(),
     listenPort: v.listenPort,
     protocol: v.protocol,
-    settings: pruned ?? {},
+    settings,
   };
 }
 

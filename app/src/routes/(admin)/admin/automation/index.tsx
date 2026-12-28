@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { PlayIcon, WorkflowIcon } from "lucide-react";
+import { PlayIcon, RotateCcwIcon, WorkflowIcon } from "lucide-react";
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,12 +13,25 @@ import {
   CardPanel,
   CardTitle,
 } from "@/components/ui/card";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import type { BuiltinPlaybookVarSpec } from "@/lib/automation-builtin-playbooks";
+import {
   automationPlaybookDisplay,
+  automationPlaybookVarDisplay,
   automationSourceLabel,
   automationStatusLabel,
 } from "@/lib/automation-display";
+import type { JsonValue } from "@/orpc/proxy/schema";
 import { m } from "@/paraglide/messages";
 import {
   AUTOMATION_JOBS_QUERY_KEY,
@@ -46,12 +59,23 @@ function statusBadgeVariant(
   return "secondary";
 }
 
+function defaultVarsFor(
+  vars: readonly BuiltinPlaybookVarSpec[],
+): Record<string, JsonValue> {
+  const defaults: Record<string, JsonValue> = {};
+  for (const spec of vars) {
+    defaults[spec.name] = spec.defaultValue;
+  }
+  return defaults;
+}
+
 function AutomationHubPage(): React.ReactElement {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [selectedPlaybook, setSelectedPlaybook] = useState("onboard-ssh");
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [selectedServerIds, setSelectedServerIds] = useState<string[]>([]);
+  const [extraVars, setExtraVars] = useState<Record<string, JsonValue>>({});
   const [checkMode, setCheckMode] = useState(true);
   const [runError, setRunError] = useState<string | null>(null);
 
@@ -72,6 +96,16 @@ function AutomationHubPage(): React.ReactElement {
     queryFn: () => listServers(),
   });
 
+  const activeBuiltin = (playbooks?.builtin ?? []).find(
+    (p) => p.slug === selectedPlaybook,
+  );
+  const activeVarSpecs: readonly BuiltinPlaybookVarSpec[] =
+    activeBuiltin?.vars ?? [];
+
+  useEffect(() => {
+    setExtraVars(defaultVarsFor(activeVarSpecs));
+  }, [selectedPlaybook, playbooks?.builtin]);
+
   const runJobMutation = useMutation({
     mutationFn: () =>
       createAutomationJob({
@@ -79,7 +113,7 @@ function AutomationHubPage(): React.ReactElement {
           playbookSlug: selectedPlaybook,
           targetGroupIds: selectedGroupIds,
           targetServerIds: selectedServerIds,
-          extraVarsJson: {},
+          extraVarsJson: activeVarSpecs.length > 0 ? extraVars : {},
           checkMode,
         },
       }),
@@ -250,6 +284,129 @@ function AutomationHubPage(): React.ReactElement {
                 )}
               </div>
             </div>
+          </div>
+
+          <div className="flex flex-col gap-3 border-t pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium">
+                {m.admin_automation_vars_title()}
+              </span>
+              {activeVarSpecs.length > 0 ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => setExtraVars(defaultVarsFor(activeVarSpecs))}
+                >
+                  <RotateCcwIcon />
+                  {m.admin_automation_var_reset()}
+                </Button>
+              ) : null}
+            </div>
+            {activeVarSpecs.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                {m.admin_automation_vars_empty()}
+              </p>
+            ) : (
+              <div className="flex flex-col divide-y">
+                {activeVarSpecs.map((spec) => {
+                  const rawValue = extraVars[spec.name] ?? spec.defaultValue;
+                  const { label, description } =
+                    automationPlaybookVarDisplay(spec);
+                  if (spec.type === "boolean") {
+                    return (
+                      <div
+                        key={spec.name}
+                        className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                      >
+                        <div className="flex flex-col gap-0.5">
+                          <Label htmlFor={`playbook-var-${spec.name}`}>
+                            {label}
+                          </Label>
+                          <span className="text-xs text-muted-foreground">
+                            {description}
+                          </span>
+                        </div>
+                        <Switch
+                          id={`playbook-var-${spec.name}`}
+                          checked={Boolean(rawValue)}
+                          onCheckedChange={(checked) =>
+                            setExtraVars((prev) => ({
+                              ...prev,
+                              [spec.name]: checked,
+                            }))
+                          }
+                        />
+                      </div>
+                    );
+                  }
+                  if (spec.type === "select" && spec.options?.length) {
+                    const current = String(rawValue);
+                    return (
+                      <div
+                        key={spec.name}
+                        className="py-3 first:pt-0 last:pb-0"
+                      >
+                        <Field>
+                          <FieldLabel>{label}</FieldLabel>
+                          <Select
+                            items={spec.options.map((opt) => ({
+                              label: opt,
+                              value: opt,
+                            }))}
+                            value={current}
+                            onValueChange={(value) => {
+                              if (value) {
+                                setExtraVars((prev) => ({
+                                  ...prev,
+                                  [spec.name]: value,
+                                }));
+                              }
+                            }}
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectPopup>
+                              {spec.options.map((opt) => (
+                                <SelectItem key={opt} value={opt}>
+                                  {opt}
+                                </SelectItem>
+                              ))}
+                            </SelectPopup>
+                          </Select>
+                          <FieldDescription>{description}</FieldDescription>
+                        </Field>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={spec.name} className="py-3 first:pt-0 last:pb-0">
+                      <Field>
+                        <FieldLabel htmlFor={`playbook-var-${spec.name}`}>
+                          {label}
+                        </FieldLabel>
+                        <Input
+                          id={`playbook-var-${spec.name}`}
+                          type={spec.type === "number" ? "number" : "text"}
+                          value={String(rawValue)}
+                          onValueChange={(value) =>
+                            setExtraVars((prev) => ({
+                              ...prev,
+                              [spec.name]:
+                                spec.type === "number"
+                                  ? Number(value) || 0
+                                  : value,
+                            }))
+                          }
+                        />
+                        <FieldDescription>{description}</FieldDescription>
+                      </Field>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">

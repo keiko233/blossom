@@ -22,8 +22,18 @@ import { m } from "@/paraglide/messages";
 
 import { HEALTH_LABEL, PHASE_LABEL } from "./topology-labels";
 
+export interface TopologyOverlayRow {
+  id: string;
+  layer: "gost" | "forwards";
+  sourceLabel: string;
+  targetLabel: string;
+  detail: string;
+  statusLabel: string;
+}
+
 export interface TopologyListProps {
   list: TopologyListModel;
+  overlayRows?: readonly TopologyOverlayRow[];
   /** Whether a search is active, to tell an empty topology from no matches. */
   filtered: boolean;
   selection: TopologySelection | null;
@@ -67,6 +77,7 @@ function summarize<T extends string>(
  */
 export function TopologyList({
   list,
+  overlayRows = [],
   filtered,
   selection,
   onSelectionChange,
@@ -274,6 +285,47 @@ export function TopologyList({
           ))}
         </TableBody>
       </Table>
+
+      {overlayRows.length > 0 ? (
+        <div className="border-t" data-slot="topology-list-overlay-layers">
+          <Table variant="pane">
+            <TableBody>
+              {overlayRows.map((row) => (
+                <TableRow key={`${row.layer}:${row.id}`}>
+                  <TableCell className="max-w-64 font-medium">
+                    <span className="inline-flex items-center gap-2">
+                      <span
+                        aria-hidden
+                        className="size-2 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor:
+                            row.layer === "gost"
+                              ? "var(--topology-edge-gost)"
+                              : "var(--topology-edge-forward)",
+                        }}
+                      />
+                      <span className="truncate">
+                        {row.layer === "gost"
+                          ? m.admin_topology_layer_gost()
+                          : m.admin_topology_layer_forwards()}
+                      </span>
+                    </span>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {row.sourceLabel} → {row.targetLabel}
+                  </TableCell>
+                  <TableCell className="hidden font-mono text-xs text-muted-foreground md:table-cell">
+                    {row.detail}
+                  </TableCell>
+                  <TableCell className="text-end text-xs">
+                    {row.statusLabel}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : null}
     </div>
   );
 }

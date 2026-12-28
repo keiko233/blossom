@@ -57,21 +57,38 @@ export function serverWorkspaceStatus(
 }
 
 /**
- * Case-insensitive substring match on name, address and remark. A blank query
- * keeps every server in its original order.
+ * Case-insensitive substring match on name, address, remark and tags. A blank
+ * query keeps every server in its original order.
  */
 export function filterServersByQuery<
-  T extends { name: string; address: string; remark?: string | null },
+  T extends {
+    name: string;
+    address: string;
+    remark?: string | null;
+    tags?: readonly string[] | null;
+  },
 >(servers: readonly T[], query: string): T[] {
   const needle = query.trim().toLowerCase();
   if (!needle) {
     return [...servers];
   }
   return servers.filter((server) =>
-    [server.name, server.address, server.remark ?? ""].some((field) =>
-      field.toLowerCase().includes(needle),
-    ),
+    [
+      server.name,
+      server.address,
+      server.remark ?? "",
+      ...(server.tags ?? []),
+    ].some((field) => field.toLowerCase().includes(needle)),
   );
+}
+
+export function matchesServerRole(
+  server: { proxyEnabled?: boolean | null },
+  role: "all" | "proxy" | "ssh_only",
+): boolean {
+  if (role === "all") return true;
+  const isProxy = server.proxyEnabled !== false;
+  return role === "proxy" ? isProxy : !isProxy;
 }
 
 /**

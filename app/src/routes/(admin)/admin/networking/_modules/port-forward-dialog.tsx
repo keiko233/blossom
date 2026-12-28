@@ -401,11 +401,48 @@ export function PortForwardDialog({
               <FieldLabel>
                 {m.admin_networking_port_forward_outbound_tag()}
               </FieldLabel>
-              <Input
-                value={outboundTag}
-                onValueChange={setOutboundTag}
-                maxLength={128}
-              />
+              {(() => {
+                const serverOutbounds = workspace.outbounds.filter(
+                  (row) => row.serverId === serverId,
+                );
+                const options: { label: string; value: string }[] = [
+                  { label: "direct", value: "" },
+                ];
+                const seen = new Set<string>(["direct", ""]);
+                for (const outbound of serverOutbounds) {
+                  if (!seen.has(outbound.runtimeTag)) {
+                    seen.add(outbound.runtimeTag);
+                    options.push({
+                      label: `${outbound.name} (${outbound.runtimeTag})`,
+                      value: outbound.runtimeTag,
+                    });
+                  }
+                }
+                if (outboundTag && !seen.has(outboundTag)) {
+                  options.push({ label: outboundTag, value: outboundTag });
+                }
+                return (
+                  <Select
+                    items={options}
+                    value={outboundTag}
+                    onValueChange={(value) => setOutboundTag(value ?? "")}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectPopup>
+                      {options.map((option) => (
+                        <SelectItem
+                          key={option.value || "direct"}
+                          value={option.value}
+                        >
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                );
+              })()}
               <FieldDescription>
                 {m.admin_networking_port_forward_outbound_tag_hint()}
               </FieldDescription>

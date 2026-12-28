@@ -1,4 +1,7 @@
+import type { GostTunnelDTO } from "@blossom/contracts/gost";
+import { useQuery } from "@tanstack/react-query";
 import { ClientOnly, Link } from "@tanstack/react-router";
+import type { Edge } from "@xyflow/react";
 import { PlusIcon, ServerOffIcon } from "lucide-react";
 import type React from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -51,14 +54,20 @@ import {
 } from "@/lib/topology-positions";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages";
+import { GOST_TUNNELS_QUERY_KEY, listGostTunnels } from "@/query/gost-tunnels";
 import type { NetworkingWorkspaceData } from "@/query/networking-read";
+import {
+  listPortForwards,
+  PORT_FORWARDS_QUERY_KEY,
+} from "@/query/port-forwards";
 
 import type { TopologyGraphApi } from "./topology-graph";
-import { TopologyList } from "./topology-list";
+import { TopologyList, type TopologyOverlayRow } from "./topology-list";
 import { TopologyRailContent, type TopologyRailTab } from "./topology-rail";
 import {
   TopologyToolbar,
   useTopologyShortcuts,
+  type TopologyLayer,
   type TopologyView,
 } from "./topology-toolbar";
 
@@ -149,6 +158,66 @@ export interface TopologyWorkbenchProps {
  * position/rail preferences. The React Flow canvas is a lazy client-only
  * chunk, so the route never ships or server-renders it.
  */
+function buildGostOverlayEdges(
+  tunnels: readonly GostTunnelDTO[],
+  serverIds: ReadonlySet<string>,
+): Edge[] {
+  const edges: Edge[] = [];
+  for (const tunnel of tunnels) {
+    if (!tunnel.enabled) continue;
+    let prevServerIds: string[] = serverIds.has(tunnel.entryServerId)
+      ? [tunnel.entryServerId]
+      : [];
+    for (const hop of tunnel.hops) {
+      const nextServerIds = new Set<string>();
+      for (const ep of hop.endpoints) {
+        if (!ep.serverId || !serverIds.has(ep.serverId)) continue;
+        nextServerIds.add(ep.serverId);
+        for (const prevServerId of prevServerIds) {
+          if (prevServerId === ep.serverId) continue;
+          edges.push({
+            id: `gost:${tunnel.id}:${hop.id}:${prevServerId}:${ep.id}`,
+            source: prevServerId,
+            target: ep.serverId,
+            label: `${tunnel.name} (${ep.dialerType})`,
+            markerEnd: "blossom-arrow-gost",
+            style: {
+              stroke: "var(--topology-edge-gost)",
+              strokeDasharray: "6 3",
+              strokeWidth: 2,
+            },
+            labelStyle: { fill: "var(--card-foreground)", fontSize: 11 },
+            labelBgStyle: { fill: "var(--card)" },
+          });
+        }
+      }
+      if (nextServerIds.size > 0) {
+        prevServerIds = [...nextServerIds];
+      }
+    }
+    if (tunnel.targetNodeServerId && serverIds.has(tunnel.targetNodeServerId)) {
+      for (const prevServerId of prevServerIds) {
+        if (prevServerId === tunnel.targetNodeServerId) continue;
+        edges.push({
+          id: `gost:${tunnel.id}:exit:${prevServerId}`,
+          source: prevServerId,
+          target: tunnel.targetNodeServerId,
+          label: tunnel.name,
+          markerEnd: "blossom-arrow-gost",
+          style: {
+            stroke: "var(--topology-edge-gost)",
+            strokeDasharray: "6 3",
+            strokeWidth: 2,
+          },
+          labelStyle: { fill: "var(--card-foreground)", fontSize: 11 },
+          labelBgStyle: { fill: "var(--card)" },
+        });
+      }
+    }
+  }
+  return edges;
+}
+
 export function TopologyWorkbench({
   data,
 }: TopologyWorkbenchProps): React.ReactElement {
@@ -161,6 +230,11 @@ export function TopologyWorkbench({
 
   const [query, setQuery] = useState("");
   const [viewState, setViewState] = useState<TopologyView | null>(null);
+  const [layers, setLayers] = useState<TopologyLayer[]>([
+    "peers",
+    "forwards",
+    "gost",
+  ]);
   const [selection, setSelection] = useState<TopologySelection | null>(null);
   const [railTab, setRailTab] = useState<TopologyRailTab>("inspector");
   const [railState, setRailState] = useState<TopologyRailState>("open");
@@ -169,6 +243,17 @@ export function TopologyWorkbench({
   const [persisted, setPersisted] = useState<TopologyPositions>({});
   const persistedRef = useRef<TopologyPositions>({});
   const serverIds = data.servers.map((row) => row.id).join("\u0000");
+
+  const gostTunnelsQuery = useQuery({
+    queryKey: GOST_TUNNELS_QUERY_KEY,
+    queryFn: () => listGostTunnels(),
+    staleTime: 30_000,
+  });
+  const portForwardsQuery = useQuery({
+    queryKey: PORT_FORWARDS_QUERY_KEY,
+    queryFn: () => listPortForwards(),
+    staleTime: 30_000,
+  });
 
   // Preferences live in `localStorage`, so read them after hydration only:
   // reading during the first render would mismatch the server markup.
@@ -185,7 +270,14 @@ export function TopologyWorkbench({
     // Only re-read when the set of servers changes, not on every refetch.
   }, [serverIds]);
 
-  const input = toTopologyInput(data);
+  const showPeers = layers.includes("peers");
+  const showForwards = layers.includes("forwards");
+  const showGost = layers.includes("gost");
+
+  const baseInput = toTopologyInput(data);
+  const input: TopologyInput = showPeers
+    ? baseInput
+    : { ...baseInput, links: [] };
   const fullList = buildTopologyList(input);
   const list = query.trim() ? buildTopologyList(input, query) : fullList;
   const matched = matchedServerIds(fullList, query);
@@ -202,6 +294,131 @@ export function TopologyWorkbench({
     matched,
     runtime,
   );
+  const serverIdSet = new Set(data.servers.map((row) => row.id));
+  const serverNameById = new Map(data.servers.map((row) => [row.id, row.name]));
+  const nodeById = new Map(data.nodes.map((row) => [row.id, row]));
+  const gostTunnels = gostTunnelsQuery.data ?? [];
+  const portForwards = portForwardsQuery.data ?? [];
+
+  const overlayEdges: Edge[] = [
+    ...(showGost ? buildGostOverlayEdges(gostTunnels, serverIdSet) : []),
+    ...(showForwards
+      ? portForwards.flatMap((fw): Edge[] => {
+          if (!fw.enabled || !fw.targetNodeId) return [];
+          const targetNode = nodeById.get(fw.targetNodeId);
+          if (
+            !targetNode ||
+            !serverIdSet.has(targetNode.serverId) ||
+            targetNode.serverId === fw.serverId
+          ) {
+            return [];
+          }
+          return [
+            {
+              id: `forward:${fw.id}`,
+              source: fw.serverId,
+              target: targetNode.serverId,
+              label: `${fw.name} (:${fw.listenPort})`,
+              markerEnd: "blossom-arrow-forward",
+              style: {
+                stroke: "var(--topology-edge-forward)",
+                strokeDasharray: "3 3",
+                strokeWidth: 1.5,
+              },
+              labelStyle: { fill: "var(--card-foreground)", fontSize: 11 },
+              labelBgStyle: { fill: "var(--card)" },
+            },
+          ];
+        })
+      : []),
+  ];
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const overlayRows: TopologyOverlayRow[] = [
+    ...(showGost
+      ? gostTunnels
+          .filter((tunnel) => {
+            if (!normalizedQuery) return true;
+            const haystacks = [
+              tunnel.name,
+              tunnel.entryServerName,
+              tunnel.targetNodeServerName,
+              tunnel.targetNodeName,
+              tunnel.targetAddress,
+              tunnel.network,
+              tunnel.handlerType,
+              tunnel.listenerType,
+              ...tunnel.hops.flatMap((hop) =>
+                hop.endpoints.flatMap((ep) => [
+                  ep.name,
+                  ep.serverName,
+                  ep.connectorType,
+                  ep.dialerType,
+                ]),
+              ),
+            ];
+            return haystacks.some((value) =>
+              value?.toLowerCase().includes(normalizedQuery),
+            );
+          })
+          .map((tunnel): TopologyOverlayRow => ({
+            id: tunnel.id,
+            layer: "gost",
+            sourceLabel: `${tunnel.entryServerName}:${tunnel.listenPort}`,
+            targetLabel: tunnel.targetNodeServerName
+              ? `${tunnel.targetNodeServerName} · ${tunnel.targetNodeName ?? ""}`
+              : tunnel.targetAddress && tunnel.targetPort
+                ? `${tunnel.targetAddress}:${tunnel.targetPort}`
+                : "—",
+            detail: tunnel.name,
+            statusLabel: !tunnel.enabled
+              ? m.admin_tunnels_status_disabled()
+              : tunnel.converged
+                ? m.admin_tunnels_status_converged()
+                : m.admin_tunnels_status_pending(),
+          }))
+      : []),
+    ...(showForwards
+      ? portForwards
+          .filter((fw) => {
+            if (!normalizedQuery) return true;
+            const targetNode = fw.targetNodeId
+              ? nodeById.get(fw.targetNodeId)
+              : undefined;
+            const haystacks = [
+              fw.name,
+              fw.network,
+              fw.runtimeTag,
+              serverNameById.get(fw.serverId),
+              targetNode ? serverNameById.get(targetNode.serverId) : undefined,
+              targetNode?.name,
+              fw.targetAddress,
+            ];
+            return haystacks.some((value) =>
+              value?.toLowerCase().includes(normalizedQuery),
+            );
+          })
+          .map((fw): TopologyOverlayRow => {
+            const targetNode = fw.targetNodeId
+              ? nodeById.get(fw.targetNodeId)
+              : undefined;
+            return {
+              id: fw.id,
+              layer: "forwards",
+              sourceLabel: `${serverNameById.get(fw.serverId) ?? fw.serverId}:${fw.listenPort}`,
+              targetLabel: targetNode
+                ? `${serverNameById.get(targetNode.serverId) ?? targetNode.serverId} · ${targetNode.name}`
+                : fw.targetAddress && fw.targetPort
+                  ? `${fw.targetAddress}:${fw.targetPort}`
+                  : "—",
+              detail: `${fw.name} · ${fw.network}`,
+              statusLabel: fw.enabled
+                ? m.admin_networking_topology_enabled()
+                : m.admin_networking_topology_server_disabled(),
+            };
+          })
+      : []),
+  ];
   const layout = layoutLayered(
     graph.nodes.map((node) => ({ id: node.id, name: node.data.name })),
     graph.edges.map((edge) => ({
@@ -302,9 +519,11 @@ export function TopologyWorkbench({
     >
       <TopologyToolbar
         disabled={isEmpty}
+        layers={layers}
         linkCount={counts.links}
         onAutoLayout={autoLayout}
         onFit={fit}
+        onLayersChange={setLayers}
         onQueryChange={setQuery}
         onToggleRail={toggleRail}
         onViewChange={setView}
@@ -358,6 +577,7 @@ export function TopologyWorkbench({
                   layoutEpoch={layoutEpoch}
                   onPositionsChange={handlePositionsChange}
                   onSelectionChange={select}
+                  overlayEdges={overlayEdges}
                   positions={positions}
                 />
               </Suspense>
@@ -367,6 +587,7 @@ export function TopologyWorkbench({
               filtered={query.trim().length > 0}
               list={list}
               onSelectionChange={select}
+              overlayRows={overlayRows}
               selection={visibleSelection(list.servers, selection)}
             />
           )}

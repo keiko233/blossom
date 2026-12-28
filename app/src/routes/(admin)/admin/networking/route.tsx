@@ -7,6 +7,9 @@ import { AdminWorkspaceFrame } from "../../_modules/admin-workspace-frame";
 import { networkingSections } from "../../_modules/admin-workspace-sections";
 
 export const Route = createFileRoute("/(admin)/admin/networking")({
+  staticData: {
+    crumb: () => m.admin_workspace_networking(),
+  },
   component: RouteComponent,
 });
 
