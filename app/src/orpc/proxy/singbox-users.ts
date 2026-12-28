@@ -1,5 +1,6 @@
 import type { Subscription } from "@/db/plan-schema";
 import type { Node } from "@/db/proxy-schema";
+import { extractVlessUserFlow } from "@/lib/singbox-crypto-helpers";
 
 import { INBOUND_BY_TYPE } from "./sing-box-registry";
 import type { SingboxUser } from "./singbox";
@@ -107,6 +108,12 @@ export function buildInboundUser(
   }
   if ("auth_str" in shape) {
     user.auth_str = sub.credentialPassword;
+  }
+  if ("flow" in shape) {
+    const flow = extractVlessUserFlow(node.protocol, node.settings);
+    if (flow) {
+      user.flow = flow;
+    }
   }
   return user;
 }

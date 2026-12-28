@@ -1,13 +1,16 @@
+import { getWorkloadEngineDescriptor } from "@blossom/domain/host-workloads";
 import { createServerFn } from "@tanstack/react-start";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { db, type Database } from "@/db";
 import { hostGroup, hostGroupMember } from "@/db/host-group-schema";
 import { server } from "@/db/proxy-schema";
+import { hostWorkload } from "@/db/workload-schema";
 import { fromInput, fromResult } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
+import { notifyAgentConfigChanged } from "@/lib/agent-notifications";
 import { ensureAdmin } from "@/lib/ensure-admin";
 import {
   HOST_GROUP_SLUG_REGEX,
@@ -15,9 +18,11 @@ import {
 } from "@/lib/host-csv-import";
 import { isUniqueViolation } from "@/lib/pg-error";
 import type { JsonValue } from "@/orpc/proxy/schema";
+import { recordConfigChange } from "@/query/config-change";
 
 export const HOST_GROUPS_QUERY_KEY = ["admin", "host-groups"] as const;
 
+// oxlint-disable-next-line no-control-regex
 const NO_CONTROL_CHARS = /^[^\x00-\x1f\x7f]*$/;
 const ANSIBLE_VAR_KEY_REGEX = /^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/;
 const SAFE_COLOR_REGEX = /^(#[0-9a-fA-F]{3,8}|[a-z][a-z0-9-]{0,24})$/;
@@ -409,18 +414,87 @@ export const updateHostMetadata = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await ensureAdmin();
     const { serverId, ...patch } = data;
-    const [updated] = await db
-      .update(server)
-      .set(patch)
-      .where(eq(server.id, serverId))
-      .returning({
-        id: server.id,
-        proxyEnabled: server.proxyEnabled,
-        tags: server.tags,
-        remark: server.remark,
-      });
-    if (!updated) {
-      throw new Error("Server not found");
+    let changedServerIds: string[] = [];
+
+    const updated = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(server)
+        .where(eq(server.id, serverId))
+        .limit(1);
+      if (!existing) {
+        throw new Error("Server not found");
+      }
+
+      const [row] = await tx
+        .update(server)
+        .set(patch)
+        .where(eq(server.id, serverId))
+        .returning({
+          id: server.id,
+          proxyEnabled: server.proxyEnabled,
+          tags: server.tags,
+          remark: server.remark,
+        });
+      if (!row) {
+        throw new Error("Server not found");
+      }
+
+      if (data.proxyEnabled !== undefined) {
+        const desc = getWorkloadEngineDescriptor("sing-box");
+        const [existingWorkload] = await tx
+          .select()
+          .from(hostWorkload)
+          .where(
+            and(
+              eq(hostWorkload.serverId, serverId),
+              eq(hostWorkload.engine, "sing-box"),
+              eq(hostWorkload.instanceKey, "default"),
+            ),
+          )
+          .limit(1);
+        if (existingWorkload) {
+          await tx
+            .update(hostWorkload)
+            .set({ enabled: data.proxyEnabled })
+            .where(eq(hostWorkload.id, existingWorkload.id));
+        } else {
+          await tx.insert(hostWorkload).values({
+            id: randomUUID(),
+            serverId,
+            engine: "sing-box",
+            instanceKey: "default",
+            reconciler: desc.defaultReconciler,
+            enabled: data.proxyEnabled,
+            desiredVersion: existing.desiredSingBoxVersion,
+            runtimeState: existing.runtimeState,
+            reconcileState: data.proxyEnabled ? "pending" : "synced",
+            systemdUnit: desc.defaultSystemdUnit,
+            configPath: desc.defaultConfigPath,
+          });
+        }
+
+        if (existing.proxyEnabled !== data.proxyEnabled) {
+          const prevEffectiveServable =
+            existing.enabled && existing.proxyEnabled;
+          const change = await recordConfigChange(tx, {
+            kind: "server",
+            subjectId: serverId,
+            prevRow: { enabled: prevEffectiveServable },
+            serverIds: [serverId],
+          });
+          changedServerIds = change.serverIds;
+        }
+      }
+
+      return row;
+    });
+
+    if (changedServerIds.length > 0) {
+      await notifyAgentConfigChanged(
+        changedServerIds,
+        "server proxyEnabled changed",
+      );
     }
     return updated;
   });

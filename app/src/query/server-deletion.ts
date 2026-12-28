@@ -2,6 +2,13 @@ import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { type Database, db } from "@/db";
 import { agentIdentity } from "@/db/agent-identity-schema";
+import { gostHopEndpoint, gostTunnel } from "@/db/gost-schema";
+import {
+  managedOutbound,
+  peerInbound,
+  peerLink,
+  portForward,
+} from "@/db/managed-network-schema";
 import {
   oauthAccessToken,
   oauthClient,
@@ -50,6 +57,72 @@ export async function deleteServerRecord(
   if ((jumpCount?.count ?? 0) > 0) {
     throw new Error(
       "Server is still an SSH jump host; reassign or remove the SSH profiles that route through it before removing it.",
+    );
+  }
+
+  // Managed networking and GOST tunnel foreign keys are RESTRICT; report clear
+  // actionable errors before hitting raw PostgreSQL constraint violations.
+  const [
+    [peerInboundCount],
+    [peerLinkCount],
+    [managedOutboundCount],
+    [portForwardCount],
+    [gostTunnelCount],
+    [gostHopEndpointCount],
+  ] = await Promise.all([
+    database
+      .select({ count: count() })
+      .from(peerInbound)
+      .where(eq(peerInbound.serverId, serverId)),
+    database
+      .select({ count: count() })
+      .from(peerLink)
+      .where(eq(peerLink.sourceServerId, serverId)),
+    database
+      .select({ count: count() })
+      .from(managedOutbound)
+      .where(eq(managedOutbound.serverId, serverId)),
+    database
+      .select({ count: count() })
+      .from(portForward)
+      .where(eq(portForward.serverId, serverId)),
+    database
+      .select({ count: count() })
+      .from(gostTunnel)
+      .where(eq(gostTunnel.entryServerId, serverId)),
+    database
+      .select({ count: count() })
+      .from(gostHopEndpoint)
+      .where(eq(gostHopEndpoint.serverId, serverId)),
+  ]);
+  if ((peerInboundCount?.count ?? 0) > 0) {
+    throw new Error(
+      "Server still has peer inbounds; remove them in Networking before deleting this host.",
+    );
+  }
+  if ((peerLinkCount?.count ?? 0) > 0) {
+    throw new Error(
+      "Server still has outgoing peer links; remove them in Networking before deleting this host.",
+    );
+  }
+  if ((managedOutboundCount?.count ?? 0) > 0) {
+    throw new Error(
+      "Server still has managed outbounds; remove them in Networking before deleting this host.",
+    );
+  }
+  if ((portForwardCount?.count ?? 0) > 0) {
+    throw new Error(
+      "Server still has port forwards; remove them in Networking before deleting this host.",
+    );
+  }
+  if ((gostTunnelCount?.count ?? 0) > 0) {
+    throw new Error(
+      "Server is still the entry host for one or more GOST tunnels; remove or reassign those tunnels before deleting this host.",
+    );
+  }
+  if ((gostHopEndpointCount?.count ?? 0) > 0) {
+    throw new Error(
+      "Server is still a managed relay hop for one or more GOST tunnels; remove or update those tunnels before deleting this host.",
     );
   }
 

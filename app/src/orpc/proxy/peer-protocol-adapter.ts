@@ -4,8 +4,10 @@ import {
   peerProtocolCapability,
   type PeerNetwork,
 } from "@blossom/domain/managed-networking";
-import { createHash, createPrivateKey, createPublicKey } from "node:crypto";
+import { createHash } from "node:crypto";
 import { isIP } from "node:net";
+
+import { deriveRealityPublicKey } from "@/lib/singbox-crypto-helpers";
 
 import {
   INBOUND_BY_TYPE,
@@ -178,7 +180,7 @@ function realityBlock(
     typeof reality.public_key === "string"
       ? reality.public_key
       : typeof reality.private_key === "string"
-        ? realityPublicKey(reality.private_key)
+        ? deriveRealityPublicKey(reality.private_key)
         : null;
   if (!publicKey) {
     return null;
@@ -195,27 +197,6 @@ function realityBlock(
     public_key: publicKey,
     ...(shortId.length > 0 ? { short_id: shortId } : {}),
   };
-}
-
-const PKCS8_X25519_PREFIX = Buffer.from(
-  "302e020100300506032b656e04220420",
-  "hex",
-);
-
-function realityPublicKey(privateKeyB64url: string): string | null {
-  const raw = Buffer.from(privateKeyB64url, "base64url");
-  if (raw.length !== 32) return null;
-  try {
-    const priv = createPrivateKey({
-      key: Buffer.concat([PKCS8_X25519_PREFIX, raw]),
-      format: "der",
-      type: "pkcs8",
-    });
-    const spki = createPublicKey(priv).export({ type: "spki", format: "der" });
-    return Buffer.from(spki.subarray(-32)).toString("base64url");
-  } catch {
-    return null;
-  }
 }
 
 function sanitizedTls(tls: Json | undefined): Json {

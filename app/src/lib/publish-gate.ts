@@ -293,8 +293,38 @@ export function applyPublishGate(input: GateInput): GateResult {
       }
     }
 
+    // GOST v3 tunnel projections depend on:
+    //  1. Entry host, every managed hop host, and the exit host all enabled,
+    //  2. Every participating GOST host workload converged (`isHostWorkloadConverged`),
+    //  3. Zero pending non-certificate sing-box changes on the exit server.
+    if (resolved.gostTunnel) {
+      const relay = resolved.gostTunnel;
+      if (
+        !relay.entryServerEnabled ||
+        !relay.exitServerEnabled ||
+        !relay.allHopsEnabled ||
+        !relay.workloadsConverged
+      ) {
+        continue;
+      }
+      const exitServerId = resolved.node.serverId;
+      const exitPending = pending.some(
+        (change) =>
+          change.kind !== "certificate" && change.serverId === exitServerId,
+      );
+      if (exitPending) {
+        continue;
+      }
+    }
+
+    // For GOST-projected entrances, sing-box state lives on the exit server
+    // (`resolved.node.serverId`), not the GOST entry host.
+    const singboxServerId = resolved.gostTunnel
+      ? resolved.node.serverId
+      : serverId;
+
     // Server freshly (re)enabled: the applied agent state still has it off.
-    const serverChange = find("server", serverId, serverId);
+    const serverChange = find("server", singboxServerId, singboxServerId);
     if (
       serverChange?.prevRow &&
       (serverChange.prevRow as ServerChangePrevRow).enabled === false
@@ -309,7 +339,7 @@ export function applyPublishGate(input: GateInput): GateResult {
 
     // Node-level replay to the applied snapshot.
     let emitted = resolved;
-    const nodeChange = find("node", resolved.node.id, serverId);
+    const nodeChange = find("node", resolved.node.id, singboxServerId);
     if (nodeChange) {
       if (!nodeChange.prevRow) {
         continue; // creation pending: no such node in the applied state
@@ -328,7 +358,7 @@ export function applyPublishGate(input: GateInput): GateResult {
 
     // Credential replay: creation pending means the user is absent from the
     // applied agent config on this server — the node is unusable either way.
-    const credChange = find("credential", subscription.id, serverId);
+    const credChange = find("credential", subscription.id, singboxServerId);
     if (credChange) {
       if (!credChange.prevRow) {
         continue;

@@ -380,6 +380,25 @@ describe("buildClashConfig", () => {
     });
   });
 
+  it("emits flow: xtls-rprx-vision for VLESS nodes with blossom_user_flow", () => {
+    const node = makeResolved("vless", {
+      blossom_user_flow: "xtls-rprx-vision",
+      tls: {
+        enabled: true,
+        server_name: "example.com",
+      },
+    });
+    const { config } = buildClashConfig([node], { credentials });
+    expect(config).toMatchObject({
+      proxies: [
+        expect.objectContaining({
+          type: "vless",
+          flow: "xtls-rprx-vision",
+        }),
+      ],
+    });
+  });
+
   it("emits the explicit SNI for Reality nodes whose settings carry no server_name", () => {
     const resolved = makeResolved("vless", {
       tls: {

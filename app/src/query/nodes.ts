@@ -7,6 +7,7 @@ import { and, desc, eq, ne } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 
 import type { Database } from "@/db";
+import { gostTunnel } from "@/db/gost-schema";
 import {
   certificateMaterial,
   certificateServer,
@@ -815,6 +816,17 @@ export const deleteNode = createServerFn({ method: "POST" })
     const databaseDriver = getDatabaseDriver();
     let changedServerIds: string[] = [];
     const run = async (tx: DbHandle) => {
+      const [referencingTunnel] = await tx
+        .select({ id: gostTunnel.id })
+        .from(gostTunnel)
+        .where(eq(gostTunnel.targetNodeId, data.id))
+        .limit(1);
+      if (referencingTunnel) {
+        throw new Error(
+          "Node is targeted by one or more GOST tunnels; retarget or delete those tunnels first.",
+        );
+      }
+
       // Delete the node and compact every affected group's membership in one
       // topologically fenced statement. The removed node's identity rides on
       // the publish-gate record below; subscriptions omit it immediately.

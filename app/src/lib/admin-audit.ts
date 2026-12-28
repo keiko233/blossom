@@ -69,6 +69,11 @@ export const ADMIN_AUDIT_ACTIONS = [
   "networking.rollout_apply",
   "networking.port_forward_save",
   "networking.port_forward_delete",
+  "networking.gost_tunnel_save",
+  "networking.gost_tunnel_delete",
+  "networking.gost_tunnel_deploy",
+  "workload.toggle",
+  "workload.sync_gost",
   "node.create",
   "node.update",
   "node.delete",
@@ -192,6 +197,7 @@ export const ADMIN_AUDIT_ACTION_FAMILIES = [
   "hostgroup",
   "ssh",
   "automation",
+  "workload",
 ] as const;
 
 export type AdminAuditActionFamily =
@@ -226,6 +232,8 @@ export const ADMIN_AUDIT_TARGET_TYPES = [
   "automation_playbook",
   "automation_job",
   "automation_schedule",
+  "host_workload",
+  "gost_tunnel",
 ] as const;
 
 export type AdminAuditTargetType = (typeof ADMIN_AUDIT_TARGET_TYPES)[number];

@@ -1,0 +1,263 @@
+---
+- name: Deploy & Reconcile Blossom GOST v3 Tunnel Runtime
+  hosts: all
+  become: true
+  gather_facts: true
+  serial: 1
+  max_fail_percentage: 0
+  any_errors_fatal: true
+  vars:
+    gost_version: "3.0.0"
+
+  tasks:
+    - name: Assert gost_version is strict semver
+      ansible.builtin.assert:
+        that:
+          - gost_version is string
+          - gost_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+        fail_msg: "Invalid GOST semver version: {{ gost_version }}"
+
+    - name: Verify compiled GOST config file was provided by control plane
+      ansible.builtin.assert:
+        that:
+          - blossom_gost_config_src is defined
+          - blossom_gost_config_src | length > 0
+        fail_msg: "Missing blossom_gost_config_src from Blossom control plane"
+
+    - name: Map host CPU architecture to GOST release architecture
+      ansible.builtin.set_fact:
+        gost_arch: >-
+          {{
+            'amd64' if ansible_architecture in ['x86_64', 'amd64']
+            else ('arm64' if ansible_architecture in ['aarch64', 'arm64'] else 'unsupported')
+          }}
+
+    - name: Assert supported CPU architecture (amd64 or arm64)
+      ansible.builtin.assert:
+        that:
+          - gost_arch in ['amd64', 'arm64']
+        fail_msg: "Unsupported architecture {{ ansible_architecture }} for GOST v3"
+
+    - name: Check whether GOST binary is already installed
+      ansible.builtin.stat:
+        path: /usr/local/bin/gost
+      register: gost_bin_stat
+
+    - name: Install GOST v3 static binary from official release
+      when: not gost_bin_stat.stat.exists and not ansible_check_mode
+      block:
+        - name: Create temporary download directory
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: blossom-gost-
+          register: gost_tmp_dir
+
+        - name: Download GOST v3 release archive
+          ansible.builtin.get_url:
+            url: "https://github.com/go-gost/gost/releases/download/v{{ gost_version }}/gost_{{ gost_version }}_linux_{{ gost_arch }}.tar.gz"
+            dest: "{{ gost_tmp_dir.path }}/gost_{{ gost_version }}_linux_{{ gost_arch }}.tar.gz"
+            mode: "0600"
+
+        - name: Download GOST v3 release checksums.txt
+          ansible.builtin.get_url:
+            url: "https://github.com/go-gost/gost/releases/download/v{{ gost_version }}/checksums.txt"
+            dest: "{{ gost_tmp_dir.path }}/checksums.txt"
+            mode: "0600"
+
+        - name: Verify GOST v3 release archive SHA-256 checksum
+          ansible.builtin.shell: |
+            set -eu
+            ARCHIVE="gost_{{ gost_version }}_linux_{{ gost_arch }}.tar.gz"
+            EXPECTED_SUM="$(awk -v f="$ARCHIVE" '$2 == f { print $1 }' "{{ gost_tmp_dir.path }}/checksums.txt" | head -n 1)"
+            if [ -z "$EXPECTED_SUM" ]; then
+              echo "checksum_missing" >&2
+              exit 1
+            fi
+            printf '%s  %s\n' "$EXPECTED_SUM" "{{ gost_tmp_dir.path }}/$ARCHIVE" | sha256sum -c -
+          args:
+            executable: /bin/sh
+          changed_when: false
+
+        - name: Extract GOST v3 archive
+          ansible.builtin.unarchive:
+            src: "{{ gost_tmp_dir.path }}/gost_{{ gost_version }}_linux_{{ gost_arch }}.tar.gz"
+            dest: "{{ gost_tmp_dir.path }}"
+            remote_src: true
+
+        - name: Install GOST v3 binary to /usr/local/bin/gost
+          ansible.builtin.copy:
+            src: "{{ gost_tmp_dir.path }}/gost"
+            dest: /usr/local/bin/gost
+            remote_src: true
+            owner: root
+            group: root
+            mode: "0755"
+      always:
+        - name: Clean up temporary download directory
+          ansible.builtin.file:
+            path: "{{ gost_tmp_dir.path }}"
+            state: absent
+          when: gost_tmp_dir is defined and gost_tmp_dir.path is defined
+
+    - name: Ensure Blossom GOST configuration directory exists (0700)
+      ansible.builtin.file:
+        path: /etc/blossom/gost
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Ensure Blossom GOST TLS certificates directory exists (0700)
+      ansible.builtin.file:
+        path: /etc/blossom/gost/certs
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Validate staged GOST TLS certificate identifiers
+      ansible.builtin.assert:
+        that:
+          - item.id is string
+          - item.id is match('^[A-Za-z0-9_-]+$')
+        fail_msg: "Invalid GOST TLS certificate identifier"
+      loop: "{{ blossom_gost_tls_certs | default([]) }}"
+      no_log: true
+
+    - name: Install managed TLS certificate fullchains for GOST relay hops (0644)
+      ansible.builtin.copy:
+        src: "{{ item.crt_src }}"
+        dest: "/etc/blossom/gost/certs/{{ item.id }}.crt"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ blossom_gost_tls_certs | default([]) }}"
+      no_log: true
+
+    - name: Install managed TLS private keys for GOST relay hops (0600)
+      ansible.builtin.copy:
+        src: "{{ item.key_src }}"
+        dest: "/etc/blossom/gost/certs/{{ item.id }}.key"
+        owner: root
+        group: root
+        mode: "0600"
+      loop: "{{ blossom_gost_tls_certs | default([]) }}"
+      no_log: true
+
+    - name: Check if an existing GOST config is present for LKG backup
+      ansible.builtin.stat:
+        path: /etc/blossom/gost/config.json
+      register: gost_existing_cfg
+
+    - name: Save last-known-good GOST config snapshot (0600)
+      ansible.builtin.copy:
+        src: /etc/blossom/gost/config.json
+        dest: /etc/blossom/gost/last-known-good.json
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      when: gost_existing_cfg.stat.exists and not ansible_check_mode
+
+    - name: Install compiled per-host GOST v3 config.json (0600)
+      ansible.builtin.copy:
+        src: "{{ blossom_gost_config_src }}"
+        dest: /etc/blossom/gost/config.json
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Install blossom-gost.service systemd unit
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/blossom-gost.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Blossom Managed GOST v3 Tunnel Runtime
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/local/bin/gost -C /etc/blossom/gost/config.json
+          Restart=on-failure
+          RestartSec=3s
+          LimitNOFILE=1048576
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Reload systemd daemon
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: not ansible_check_mode
+
+    - name: Start or restart blossom-gost.service with LKG rollback guard
+      when: >-
+        not ansible_check_mode
+        and (blossom_gost_workload_enabled | default(true) | bool)
+        and (blossom_gost_service_count | default(1) | int) > 0
+      block:
+        - name: Enable and restart blossom-gost.service
+          ansible.builtin.systemd:
+            name: blossom-gost.service
+            enabled: true
+            state: restarted
+
+        - name: Wait briefly for GOST v3 startup stability
+          ansible.builtin.pause:
+            seconds: 2
+
+        - name: Verify blossom-gost.service is active
+          ansible.builtin.command:
+            argv:
+              - systemctl
+              - is-active
+              - blossom-gost.service
+          register: gost_active
+          changed_when: false
+
+        - name: Assert blossom-gost.service remained active
+          ansible.builtin.assert:
+            that:
+              - (gost_active.stdout | trim) == "active"
+            fail_msg: "blossom-gost.service failed to stay active"
+      rescue:
+        - name: Restore last-known-good GOST config on failure
+          ansible.builtin.copy:
+            src: /etc/blossom/gost/last-known-good.json
+            dest: /etc/blossom/gost/config.json
+            remote_src: true
+            owner: root
+            group: root
+            mode: "0600"
+          no_log: true
+          when: gost_existing_cfg.stat.exists
+
+        - name: Restart blossom-gost.service with last-known-good config
+          ansible.builtin.systemd:
+            name: blossom-gost.service
+            state: restarted
+          failed_when: false
+          when: gost_existing_cfg.stat.exists
+
+        - name: Fail play after rollback
+          ansible.builtin.fail:
+            msg: "blossom-gost.service failed health verification and was rolled back to last-known-good config"
+
+    - name: Stop and disable blossom-gost.service when disabled or zero services are configured
+      ansible.builtin.systemd:
+        name: blossom-gost.service
+        enabled: false
+        state: stopped
+      failed_when: false
+      when: >-
+        not ansible_check_mode
+        and (
+          (not (blossom_gost_workload_enabled | default(true) | bool))
+          or (blossom_gost_service_count | default(1) | int) == 0
+        )

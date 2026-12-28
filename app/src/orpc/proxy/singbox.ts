@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 
 import type { Node } from "@/db/proxy-schema";
 import type { SingboxRouteRule } from "@/lib/routing-rules";
+import { stripBlossomNodeMetaSettings } from "@/lib/singbox-crypto-helpers";
 import {
   isNodeRealityEnabled,
   isNodeTlsEnabled,
@@ -143,7 +144,9 @@ function buildInbound(node: Node, users: SingboxUser[]): Json {
   // values that sing-box gives precedence over paths, even though current
   // create/update handlers strip those fields on write. The explicit SNI
   // column (`node.tlsServerName`) is the only source for `server_name`.
-  const settings = withoutNodeTlsMaterial(node.settings) as Json;
+  const settings = stripBlossomNodeMetaSettings(
+    withoutNodeTlsMaterial(node.settings) as Json,
+  ) as Json;
   // V3: the base config never carries certificate material or its on-disk
   // location. The agent installs material from the V3 `certificateArtifacts`
   // itself and wires it into sing-box locally; the control plane only

@@ -1,0 +1,1920 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "17a216d8-258a-4bce-89a8-9413f48b5c0c",
+  "prevIds": ["707de487-4354-42de-b856-42743e7796bd"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "host_workload"],
+      "writes": [
+        "s|tbl|public.host_workload",
+        "n|tbl|public.host_workload",
+        "e|tbl|public.host_workload",
+        "n|rel|public.host_workload",
+        "n|type|public.host_workload",
+        "n|rel|public.host_workload_pkey",
+        "n|rel|public.host_workload_server_engine_instance_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "gost_hop_endpoint"],
+      "writes": [
+        "s|tbl|public.gost_hop_endpoint",
+        "n|tbl|public.gost_hop_endpoint",
+        "e|tbl|public.gost_hop_endpoint",
+        "n|rel|public.gost_hop_endpoint",
+        "n|type|public.gost_hop_endpoint",
+        "n|rel|public.gost_hop_endpoint_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "gost_tunnel"],
+      "writes": [
+        "s|tbl|public.gost_tunnel",
+        "n|tbl|public.gost_tunnel",
+        "e|tbl|public.gost_tunnel",
+        "n|rel|public.gost_tunnel",
+        "n|type|public.gost_tunnel",
+        "n|rel|public.gost_tunnel_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "gost_tunnel_hop"],
+      "writes": [
+        "s|tbl|public.gost_tunnel_hop",
+        "n|tbl|public.gost_tunnel_hop",
+        "e|tbl|public.gost_tunnel_hop",
+        "n|rel|public.gost_tunnel_hop",
+        "n|type|public.gost_tunnel_hop",
+        "n|rel|public.gost_tunnel_hop_pkey",
+        "n|rel|public.gost_tunnel_hop_index_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "host_workload",
+        "host_workload_server_idx"
+      ],
+      "writes": [
+        "s|idx|public.host_workload_server_idx",
+        "n|idx|public.host_workload_server_idx",
+        "e|idx|public.host_workload_server_idx",
+        "n|rel|public.host_workload_server_idx"
+      ],
+      "reads": [
+        "n|tbl|public.host_workload",
+        "n|sch|public",
+        "n|col|public.host_workload.server_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "host_workload",
+        "host_workload_engine_idx"
+      ],
+      "writes": [
+        "s|idx|public.host_workload_engine_idx",
+        "n|idx|public.host_workload_engine_idx",
+        "e|idx|public.host_workload_engine_idx",
+        "n|rel|public.host_workload_engine_idx"
+      ],
+      "reads": [
+        "n|tbl|public.host_workload",
+        "n|sch|public",
+        "n|col|public.host_workload.engine"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "gost_hop_endpoint",
+        "gost_hop_endpoint_hop_idx"
+      ],
+      "writes": [
+        "s|idx|public.gost_hop_endpoint_hop_idx",
+        "n|idx|public.gost_hop_endpoint_hop_idx",
+        "e|idx|public.gost_hop_endpoint_hop_idx",
+        "n|rel|public.gost_hop_endpoint_hop_idx"
+      ],
+      "reads": [
+        "n|tbl|public.gost_hop_endpoint",
+        "n|sch|public",
+        "n|col|public.gost_hop_endpoint.hop_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "gost_hop_endpoint",
+        "gost_hop_endpoint_server_idx"
+      ],
+      "writes": [
+        "s|idx|public.gost_hop_endpoint_server_idx",
+        "n|idx|public.gost_hop_endpoint_server_idx",
+        "e|idx|public.gost_hop_endpoint_server_idx",
+        "n|rel|public.gost_hop_endpoint_server_idx"
+      ],
+      "reads": [
+        "n|tbl|public.gost_hop_endpoint",
+        "n|sch|public",
+        "n|col|public.gost_hop_endpoint.server_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "gost_tunnel",
+        "gost_tunnel_entry_server_idx"
+      ],
+      "writes": [
+        "s|idx|public.gost_tunnel_entry_server_idx",
+        "n|idx|public.gost_tunnel_entry_server_idx",
+        "e|idx|public.gost_tunnel_entry_server_idx",
+        "n|rel|public.gost_tunnel_entry_server_idx"
+      ],
+      "reads": [
+        "n|tbl|public.gost_tunnel",
+        "n|sch|public",
+        "n|col|public.gost_tunnel.entry_server_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "gost_tunnel",
+        "gost_tunnel_target_node_idx"
+      ],
+      "writes": [
+        "s|idx|public.gost_tunnel_target_node_idx",
+        "n|idx|public.gost_tunnel_target_node_idx",
+        "e|idx|public.gost_tunnel_target_node_idx",
+        "n|rel|public.gost_tunnel_target_node_idx"
+      ],
+      "reads": [
+        "n|tbl|public.gost_tunnel",
+        "n|sch|public",
+        "n|col|public.gost_tunnel.target_node_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "gost_tunnel_hop",
+        "gost_tunnel_hop_tunnel_idx"
+      ],
+      "writes": [
+        "s|idx|public.gost_tunnel_hop_tunnel_idx",
+        "n|idx|public.gost_tunnel_hop_tunnel_idx",
+        "e|idx|public.gost_tunnel_hop_tunnel_idx",
+        "n|rel|public.gost_tunnel_hop_tunnel_idx"
+      ],
+      "reads": [
+        "n|tbl|public.gost_tunnel_hop",
+        "n|sch|public",
+        "n|col|public.gost_tunnel_hop.tunnel_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "host_workload"],
+      "writes": [
+        "s|fk|public.host_workload.host_workload_server_id_server_id_fkey",
+        "n|fk|public.host_workload.host_workload_server_id_server_id_fkey",
+        "e|fk|public.host_workload.host_workload_server_id_server_id_fkey",
+        "n|con|public.host_workload.host_workload_server_id_server_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.host_workload",
+        "n|sch|public",
+        "n|tbl|public.server",
+        "n|sch|public",
+        "n|col|public.host_workload.server_id",
+        "n|col|public.server.id",
+        "e|uniqueness|public.server.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "host_workload"],
+      "writes": [
+        "s|fk|public.host_workload.host_workload_last_job_id_automation_job_id_fkey",
+        "n|fk|public.host_workload.host_workload_last_job_id_automation_job_id_fkey",
+        "e|fk|public.host_workload.host_workload_last_job_id_automation_job_id_fkey",
+        "n|con|public.host_workload.host_workload_last_job_id_automation_job_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.host_workload",
+        "n|sch|public",
+        "n|tbl|public.automation_job",
+        "n|sch|public",
+        "n|col|public.host_workload.last_job_id",
+        "n|col|public.automation_job.id",
+        "e|uniqueness|public.automation_job.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "gost_hop_endpoint"],
+      "writes": [
+        "s|fk|public.gost_hop_endpoint.gost_hop_endpoint_hop_id_gost_tunnel_hop_id_fkey",
+        "n|fk|public.gost_hop_endpoint.gost_hop_endpoint_hop_id_gost_tunnel_hop_id_fkey",
+        "e|fk|public.gost_hop_endpoint.gost_hop_endpoint_hop_id_gost_tunnel_hop_id_fkey",
+        "n|con|public.gost_hop_endpoint.gost_hop_endpoint_hop_id_gost_tunnel_hop_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.gost_hop_endpoint",
+        "n|sch|public",
+        "n|tbl|public.gost_tunnel_hop",
+        "n|sch|public",
+        "n|col|public.gost_hop_endpoint.hop_id",
+        "n|col|public.gost_tunnel_hop.id",
+        "e|uniqueness|public.gost_tunnel_hop.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "gost_hop_endpoint"],
+      "writes": [
+        "s|fk|public.gost_hop_endpoint.gost_hop_endpoint_server_id_server_id_fkey",
+        "n|fk|public.gost_hop_endpoint.gost_hop_endpoint_server_id_server_id_fkey",
+        "e|fk|public.gost_hop_endpoint.gost_hop_endpoint_server_id_server_id_fkey",
+        "n|con|public.gost_hop_endpoint.gost_hop_endpoint_server_id_server_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.gost_hop_endpoint",
+        "n|sch|public",
+        "n|tbl|public.server",
+        "n|sch|public",
+        "n|col|public.gost_hop_endpoint.server_id",
+        "n|col|public.server.id",
+        "e|uniqueness|public.server.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "gost_hop_endpoint"],
+      "writes": [
+        "s|fk|public.gost_hop_endpoint.gost_hop_endpoint_certificate_id_managed_certificate_id_fkey",
+        "n|fk|public.gost_hop_endpoint.gost_hop_endpoint_certificate_id_managed_certificate_id_fkey",
+        "e|fk|public.gost_hop_endpoint.gost_hop_endpoint_certificate_id_managed_certificate_id_fkey",
+        "n|con|public.gost_hop_endpoint.gost_hop_endpoint_certificate_id_managed_certificate_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.gost_hop_endpoint",
+        "n|sch|public",
+        "n|tbl|public.managed_certificate",
+        "n|sch|public",
+        "n|col|public.gost_hop_endpoint.certificate_id",
+        "n|col|public.managed_certificate.id",
+        "e|uniqueness|public.managed_certificate.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "gost_tunnel"],
+      "writes": [
+        "s|fk|public.gost_tunnel.gost_tunnel_entry_server_id_server_id_fkey",
+        "n|fk|public.gost_tunnel.gost_tunnel_entry_server_id_server_id_fkey",
+        "e|fk|public.gost_tunnel.gost_tunnel_entry_server_id_server_id_fkey",
+        "n|con|public.gost_tunnel.gost_tunnel_entry_server_id_server_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.gost_tunnel",
+        "n|sch|public",
+        "n|tbl|public.server",
+        "n|sch|public",
+        "n|col|public.gost_tunnel.entry_server_id",
+        "n|col|public.server.id",
+        "e|uniqueness|public.server.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "gost_tunnel"],
+      "writes": [
+        "s|fk|public.gost_tunnel.gost_tunnel_target_node_id_node_id_fkey",
+        "n|fk|public.gost_tunnel.gost_tunnel_target_node_id_node_id_fkey",
+        "e|fk|public.gost_tunnel.gost_tunnel_target_node_id_node_id_fkey",
+        "n|con|public.gost_tunnel.gost_tunnel_target_node_id_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.gost_tunnel",
+        "n|sch|public",
+        "n|tbl|public.node",
+        "n|sch|public",
+        "n|col|public.gost_tunnel.target_node_id",
+        "n|col|public.node.id",
+        "e|uniqueness|public.node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "gost_tunnel_hop"],
+      "writes": [
+        "s|fk|public.gost_tunnel_hop.gost_tunnel_hop_tunnel_id_gost_tunnel_id_fkey",
+        "n|fk|public.gost_tunnel_hop.gost_tunnel_hop_tunnel_id_gost_tunnel_id_fkey",
+        "e|fk|public.gost_tunnel_hop.gost_tunnel_hop_tunnel_id_gost_tunnel_id_fkey",
+        "n|con|public.gost_tunnel_hop.gost_tunnel_hop_tunnel_id_gost_tunnel_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.gost_tunnel_hop",
+        "n|sch|public",
+        "n|tbl|public.gost_tunnel",
+        "n|sch|public",
+        "n|col|public.gost_tunnel_hop.tunnel_id",
+        "n|col|public.gost_tunnel.id",
+        "e|uniqueness|public.gost_tunnel.id"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": ["table", "public", "listener_claim"],
+      "writes": ["s|ck|public.listener_claim.listener_claim_owner_kind"],
+      "reads": [
+        "n|tbl|public.listener_claim",
+        "n|sch|public",
+        "n|col|public.listener_claim.owner_kind",
+        "e|col|public.listener_claim.owner_kind"
+      ],
+      "sqlHash": "15ef4ee7ebb10506"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "host_workload",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "gost_hop_endpoint",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "gost_tunnel",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "gost_tunnel_hop",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "server_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "engine",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "instance_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'default'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "reconciler",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "desired_version",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "installed_version",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "desired_config_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "applied_config_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "runtime_state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'unknown'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "reconcile_state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "systemd_unit",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "config_path",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "last_reconciled_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "last_job_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "last_error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "metadata_json",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "hop_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "server_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "dial_address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "dial_port",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "listen_address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'::'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "listen_port",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "connector_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'relay'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "dialer_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'mwss'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "tls_server_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "certificate_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "tls_secure",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "transport_options_json",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "auth_username",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "auth_secret_ciphertext",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "remark",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "mode",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'port_relay'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "entry_server_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "listen_address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'::'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "listen_port",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "network",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'both'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "handler_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'tcp'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "listener_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'tcp'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "entry_auth_username",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "entry_auth_secret_ciphertext",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "target_node_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "target_address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "target_port",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "expose_in_subscription",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "subscription_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "tunnel_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "hop_index",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "selector_strategy",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'round'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "max_fails",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "2",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "fail_timeout_seconds",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "30",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "host_workload_server_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "server_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "host_workload_engine_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "engine",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "gost_hop_endpoint_hop_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "hop_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "gost_hop_endpoint_server_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "server_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "gost_tunnel_entry_server_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "entry_server_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "gost_tunnel_target_node_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "target_node_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "gost_tunnel_hop_tunnel_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "tunnel_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "host_workload_server_id_server_id_fkey",
+        "nameExplicit": false,
+        "columns": ["server_id"],
+        "schemaTo": "public",
+        "tableTo": "server",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "host_workload_last_job_id_automation_job_id_fkey",
+        "nameExplicit": false,
+        "columns": ["last_job_id"],
+        "schemaTo": "public",
+        "tableTo": "automation_job",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "gost_hop_endpoint_hop_id_gost_tunnel_hop_id_fkey",
+        "nameExplicit": false,
+        "columns": ["hop_id"],
+        "schemaTo": "public",
+        "tableTo": "gost_tunnel_hop",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "gost_hop_endpoint_server_id_server_id_fkey",
+        "nameExplicit": false,
+        "columns": ["server_id"],
+        "schemaTo": "public",
+        "tableTo": "server",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "gost_hop_endpoint_certificate_id_managed_certificate_id_fkey",
+        "nameExplicit": false,
+        "columns": ["certificate_id"],
+        "schemaTo": "public",
+        "tableTo": "managed_certificate",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "gost_tunnel_entry_server_id_server_id_fkey",
+        "nameExplicit": false,
+        "columns": ["entry_server_id"],
+        "schemaTo": "public",
+        "tableTo": "server",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "gost_tunnel_target_node_id_node_id_fkey",
+        "nameExplicit": false,
+        "columns": ["target_node_id"],
+        "schemaTo": "public",
+        "tableTo": "node",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "gost_tunnel_hop_tunnel_id_gost_tunnel_id_fkey",
+        "nameExplicit": false,
+        "columns": ["tunnel_id"],
+        "schemaTo": "public",
+        "tableTo": "gost_tunnel",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "host_workload_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "gost_hop_endpoint_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "gost_tunnel_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "gost_tunnel_hop_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "host_workload_server_engine_instance_unique",
+        "nameExplicit": true,
+        "columns": ["server_id", "engine", "instance_key"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "gost_tunnel_hop_index_unique",
+        "nameExplicit": true,
+        "columns": ["tunnel_id", "hop_index"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "host_workload_reconciler",
+        "value": "\"reconciler\" IN ('server-agent', 'ansible-systemd', 'ssh-systemd')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "host_workload_runtime_state",
+        "value": "\"runtime_state\" IN ('unknown', 'installing', 'starting', 'running', 'stopped', 'degraded', 'failed', 'crash_loop')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "host_workload",
+        "name": "host_workload_reconcile_state",
+        "value": "\"reconcile_state\" IN ('synced', 'pending', 'applying', 'failed')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "gost_hop_endpoint_dial_port_range",
+        "value": "\"dial_port\" BETWEEN 1 AND 65535",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_hop_endpoint",
+        "name": "gost_hop_endpoint_listen_port_managed",
+        "value": "(\"server_id\" IS NULL AND (\"listen_port\" IS NULL OR \"listen_port\" BETWEEN 1 AND 65535))\n        OR (\"server_id\" IS NOT NULL AND \"listen_port\" BETWEEN 1 AND 65535)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "gost_tunnel_listen_port_range",
+        "value": "\"listen_port\" BETWEEN 1 AND 65535",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "gost_tunnel_mode",
+        "value": "\"mode\" IN ('port_relay', 'standalone_service')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "gost_tunnel_network",
+        "value": "\"network\" IN ('tcp', 'udp', 'both')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "gost_tunnel_target",
+        "value": "(\"mode\" = 'standalone_service' AND \"target_node_id\" IS NULL AND \"target_address\" IS NULL AND \"target_port\" IS NULL)\n        OR (\"mode\" = 'port_relay' AND (\n          (\"target_node_id\" IS NOT NULL AND \"target_address\" IS NULL AND \"target_port\" IS NULL)\n          OR (\"target_node_id\" IS NULL AND \"target_address\" IS NOT NULL AND \"target_port\" BETWEEN 1 AND 65535)\n        ))",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel",
+        "name": "gost_tunnel_subscription_expose",
+        "value": "NOT \"expose_in_subscription\" OR \"target_node_id\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "gost_tunnel_hop_index_positive",
+        "value": "\"hop_index\" >= 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "gost_tunnel_hop",
+        "name": "gost_tunnel_hop_selector",
+        "value": "\"selector_strategy\" IN ('round', 'rand', 'fifo')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"listener_claim\",\"listener_claim_owner_kind\"]",
+      "set": {
+        "value": "\"owner_kind\" IN ('subscriber_inbound', 'peer_inbound', 'port_forward', 'gost_service', 'workload_service')"
+      }
+    }
+  ]
+}

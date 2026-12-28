@@ -55,6 +55,11 @@ import {
   CERTIFICATE_CHALLENGE_TYPES,
   managedCertificateInsertSchema,
 } from "@/db/proxy-schema";
+import {
+  BLOSSOM_VLESS_FLOW_SETTING_KEY,
+  extractVlessUserFlow,
+  stripBlossomNodeMetaSettings,
+} from "@/lib/singbox-crypto-helpers";
 
 import {
   isNodeProtocol,
@@ -184,10 +189,23 @@ export function parseNodeSettings(
   if (!isNodeProtocol(protocol)) {
     throw new Error(`Unsupported protocol: ${protocol}`);
   }
-  return settingsSchemaFor(protocol).parse(settings) as Record<
-    string,
-    JsonValue
-  >;
+  const rawSettings =
+    typeof settings === "object" &&
+    settings !== null &&
+    !Array.isArray(settings)
+      ? (settings as Record<string, unknown>)
+      : undefined;
+  const flow = extractVlessUserFlow(protocol, rawSettings);
+  const parsed = settingsSchemaFor(protocol).parse(
+    rawSettings ? stripBlossomNodeMetaSettings(rawSettings) : settings,
+  ) as Record<string, JsonValue>;
+  if (flow !== undefined) {
+    return {
+      ...parsed,
+      [BLOSSOM_VLESS_FLOW_SETTING_KEY]: flow,
+    };
+  }
+  return parsed;
 }
 
 export const nodeIdSchema = z.object({ id: z.string().min(1) });

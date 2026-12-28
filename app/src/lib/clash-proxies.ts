@@ -1,5 +1,7 @@
-import { createPrivateKey, createPublicKey } from "node:crypto";
-
+import {
+  deriveRealityPublicKey,
+  extractVlessUserFlow,
+} from "@/lib/singbox-crypto-helpers";
 import type { JsonValue } from "@/orpc/proxy/schema";
 import {
   isNodeRealityEnabled,
@@ -69,27 +71,6 @@ function parseTls(settings: Record<string, JsonValue>): ParsedTls | null {
   return result;
 }
 
-const PKCS8_X25519_PREFIX = Buffer.from(
-  "302e020100300506032b656e04220420",
-  "hex",
-);
-
-function realityPublicKey(privateKeyB64url: string): string | null {
-  const raw = Buffer.from(privateKeyB64url, "base64url");
-  if (raw.length !== 32) return null;
-  try {
-    const priv = createPrivateKey({
-      key: Buffer.concat([PKCS8_X25519_PREFIX, raw]),
-      format: "der",
-      type: "pkcs8",
-    });
-    const spki = createPublicKey(priv).export({ type: "spki", format: "der" });
-    return Buffer.from(spki.subarray(-32)).toString("base64url");
-  } catch {
-    return null;
-  }
-}
-
 function parseRealityOpts(
   tlsObj: Record<string, JsonValue>,
 ): Record<string, JsonValue> | null {
@@ -105,7 +86,7 @@ function parseRealityOpts(
   const privateKey =
     typeof realityObj.private_key === "string" ? realityObj.private_key : null;
   if (!privateKey) return null;
-  const publicKey = realityPublicKey(privateKey);
+  const publicKey = deriveRealityPublicKey(privateKey);
   if (publicKey === null) return null;
 
   const shortIdList = realityObj.short_id;
@@ -333,6 +314,11 @@ const BUILDERS: Record<string, ProxyBuilder> = {
       type: "vless",
       uuid: credentials.uuid,
     };
+
+    const flow = extractVlessUserFlow(node.protocol, node.settings);
+    if (flow) {
+      proxy.flow = flow;
+    }
 
     let tlsEnabled = false;
     if (hasReality && tlsObj) {

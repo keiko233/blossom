@@ -6,7 +6,8 @@
   vars:
     agent_image: ghcr.io/keiko233/blossom/server-agent
     agent_image_tag: latest
-    agent_container_name: blossom-server-agent
+    agent_container_name: blossom-agent
+    agent_legacy_container_name: blossom-server-agent
     agent_data_dir: /var/lib/blossom-agent
 
   tasks:
@@ -111,13 +112,16 @@
             path: "{{ agent_data_dir }}/.enrollment-grant"
             state: absent
 
-    - name: Remove existing server-agent container before recreate
+    - name: Remove existing or legacy server-agent containers before recreate
       ansible.builtin.command:
         argv:
           - docker
           - rm
           - -f
-          - "{{ agent_container_name }}"
+          - "{{ item }}"
+      loop:
+        - "{{ agent_container_name }}"
+        - "{{ agent_legacy_container_name }}"
       register: rm_agent
       failed_when: false
       changed_when: rm_agent.rc == 0
@@ -168,5 +172,5 @@
       ansible.builtin.assert:
         that:
           - (agent_running.stdout | trim) == "true"
-        fail_msg: "blossom-server-agent container failed to stay running after enrollment"
+        fail_msg: "blossom-agent container failed to stay running after enrollment"
       when: not ansible_check_mode

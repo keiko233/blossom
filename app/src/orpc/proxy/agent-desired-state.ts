@@ -1,3 +1,4 @@
+import { Configuration } from "@black-duty/sing-box-schema";
 import type {
   AgentConfigV3Output,
   ManagedSnapshotExtension,
@@ -13,6 +14,7 @@ import { toSingboxRouteRules } from "@/lib/routing-rules";
 import { listEnabledServerNodes } from "@/query/agent";
 import { getCertificateAgentContext } from "@/query/certificate-agent";
 import { loadManagedCompileState } from "@/query/managed-compile-state";
+import { loadServerPortForwards } from "@/query/port-forward-store";
 import { listEnabledRules } from "@/query/rule-access";
 import {
   isServerTrafficSuspended,
@@ -143,7 +145,9 @@ export interface AgentDesiredStateOptions {
 }
 
 export async function buildAgentDesiredState(
-  server: Pick<Server, "id" | "enabled" | "desiredRevisionSeq">,
+  server: Pick<Server, "id" | "enabled" | "desiredRevisionSeq"> & {
+    proxyEnabled?: boolean;
+  },
   options: AgentDesiredStateOptions = {},
 ): Promise<AgentDesiredState> {
   const checkedAt = Date.now();
@@ -155,6 +159,8 @@ export async function buildAgentDesiredState(
     server.id,
     options.database,
   );
+  const proxyEnabled = server.proxyEnabled ?? true;
+  const subscriberServing = server.enabled && proxyEnabled && !trafficSuspended;
   const [
     {
       config,
@@ -166,11 +172,7 @@ export async function buildAgentDesiredState(
     certificateContext,
     managedState,
   ] = await Promise.all([
-    compileAgentServerConfig(
-      server.id,
-      server.enabled && !trafficSuspended,
-      options.database,
-    ),
+    compileAgentServerConfig(server.id, subscriberServing, options.database),
     getCertificateAgentContext(server.id, {
       database: options.database,
       advanceIssuance: options.advanceCertificates ?? true,
@@ -198,8 +200,66 @@ export async function buildAgentDesiredState(
   );
 
   if (!managedState) {
+    let effectiveConfig = config;
+    if (subscriberServing) {
+      const standaloneForwards = await loadServerPortForwards(
+        server.id,
+        options.database,
+      );
+      if (standaloneForwards.length > 0) {
+        const draft = structuredClone(config) as Record<string, unknown>;
+        const existingInbounds = Array.isArray(draft.inbounds)
+          ? (draft.inbounds as Record<string, unknown>[])
+          : [];
+        const existingOutbounds = Array.isArray(draft.outbounds)
+          ? (draft.outbounds as Array<{ tag?: unknown }>)
+          : [];
+        const existingOutboundTags = new Set(
+          existingOutbounds
+            .map((ob) => (typeof ob.tag === "string" ? ob.tag : null))
+            .filter((tag): tag is string => tag !== null),
+        );
+        const forwardInbounds = standaloneForwards.map((pf) => ({
+          type: "direct",
+          tag: pf.runtimeTag,
+          listen: pf.listenAddress,
+          listen_port: pf.listenPort,
+          override_address: pf.overrideAddress,
+          override_port: pf.overridePort,
+          ...(pf.network === "both" ? {} : { network: pf.network }),
+        }));
+        draft.inbounds = [...existingInbounds, ...forwardInbounds];
+
+        const forwardRouteRules = standaloneForwards
+          .filter((pf) => pf.outboundTag !== null)
+          .map((pf) => ({
+            inbound: [pf.runtimeTag],
+            action: "route",
+            outbound:
+              pf.outboundTag && existingOutboundTags.has(pf.outboundTag)
+                ? pf.outboundTag
+                : "direct",
+          }));
+        if (forwardRouteRules.length > 0) {
+          const existingRoute =
+            typeof draft.route === "object" &&
+            draft.route !== null &&
+            !Array.isArray(draft.route)
+              ? (draft.route as Record<string, unknown>)
+              : {};
+          const existingRules = Array.isArray(existingRoute.rules)
+            ? (existingRoute.rules as Record<string, unknown>[])
+            : [];
+          draft.route = {
+            ...existingRoute,
+            rules: [...existingRules, ...forwardRouteRules],
+          };
+        }
+        effectiveConfig = Configuration.parse(draft);
+      }
+    }
     return {
-      config,
+      config: effectiveConfig,
       materializedNodeIds,
       managedTlsBindings,
       certificateArtifacts: baseCertificateArtifacts,
@@ -208,7 +268,7 @@ export async function buildAgentDesiredState(
       desiredRevision: formatDesiredRevision(
         server.desiredRevisionSeq,
         computeDesiredRevision(
-          config,
+          effectiveConfig,
           managedTlsBindings,
           baseCertificateArtifacts,
           materializedNodeIds,
@@ -239,13 +299,14 @@ export async function buildAgentDesiredState(
     );
   }
 
-  // A suspended server serves no subscriber-facing listeners. Peer inbounds
-  // and outbounds stay so it remains a reachable link hop; subscriber ingress
-  // and port forwards are removed so no client-facing tunnel starts. This
-  // transformed intent is also what validation uses.
-  const effectiveIntent = trafficSuspended
-    ? stripSubscriberIntent(managedState.intent)
-    : managedState.intent;
+  // A suspended or proxy-disabled server serves no subscriber-facing listeners.
+  // Peer inbounds and outbounds stay so it remains a reachable link hop;
+  // subscriber ingress and port forwards are removed so no client-facing tunnel
+  // starts. This transformed intent is also what validation uses.
+  const effectiveIntent =
+    trafficSuspended || !proxyEnabled
+      ? stripSubscriberIntent(managedState.intent)
+      : managedState.intent;
   let compiled: ReturnType<typeof compileManagedServerConfig>;
   try {
     compiled = compileManagedServerConfig({

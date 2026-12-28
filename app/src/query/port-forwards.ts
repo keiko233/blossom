@@ -23,6 +23,7 @@ import {
 } from "@/db/proxy-schema";
 import { fromInput, fromResult } from "@/lib/admin-audit";
 import { adminAudit } from "@/lib/admin-audit-middleware";
+import { notifyAgentConfigChanged } from "@/lib/agent-notifications";
 import { ensureAdmin } from "@/lib/ensure-admin";
 import {
   deletePortForwardSchema,
@@ -275,7 +276,7 @@ async function diagnoseSaveFailure(
 async function savePortForwardDraft(
   input: SavePortForwardInput,
   database: Database = db,
-): Promise<PortForwardWriteResult> {
+): Promise<PortForwardWriteResult & { affectedServerIds?: string[] }> {
   const id = input.id ?? randomUUID();
   const runtimeTag = managedRuntimeTag("port_forward", id);
   const targetNodeId = input.targetNodeId ?? null;
@@ -411,7 +412,8 @@ async function savePortForwardDraft(
              topology_cas.generation AS generation,
              change.id AS change_id,
              (SELECT count(*) FROM change_link) AS change_links,
-             (SELECT count(*) FROM claim_upsert) AS claims
+             (SELECT count(*) FROM claim_upsert) AS claims,
+             ARRAY(SELECT id FROM server_bumped) AS affected_server_ids
       FROM mutated
       CROSS JOIN topology_cas
       CROSS JOIN change
@@ -419,11 +421,16 @@ async function savePortForwardDraft(
   );
 
   if (rows[0]) {
+    const rawIds = rows[0].affected_server_ids;
+    const affectedServerIds = Array.isArray(rawIds)
+      ? rawIds.map(String)
+      : [input.serverId];
     return {
       ok: true,
       generation: numeric(rows[0].generation),
       forwardId: String(rows[0].id),
       runtimeTag: String(rows[0].runtime_tag),
+      affectedServerIds,
     };
   }
   return diagnoseSaveFailure(database, input, id);
@@ -433,7 +440,8 @@ async function deletePortForwardDraft(
   id: string,
   expectedTopologyGeneration: number,
   database: Database = db,
-): Promise<PortForwardWriteResult> {
+): Promise<PortForwardWriteResult & { affectedServerIds?: string[] }> {
+  const changeId = randomUUID();
   const rows = await executeRows(
     database,
     sql`
@@ -463,22 +471,43 @@ async function deletePortForwardDraft(
         WHERE id IN (SELECT server_id FROM existing)
           AND EXISTS (SELECT 1 FROM removed)
         RETURNING id, desired_revision_seq AS seq
+      ),
+      change AS (
+        INSERT INTO ${configChange} (id, kind, subject_id, prev_row)
+        SELECT ${changeId}::text,
+               'port_forward',
+               ${id}::text,
+               (SELECT to_jsonb(existing_row) FROM existing existing_row LIMIT 1)
+        FROM removed
+        RETURNING id
+      ),
+      change_link AS (
+        INSERT INTO ${configChangeServer} (change_id, server_id, revision_seq)
+        SELECT change.id, bumped.id, bumped.seq
+        FROM change
+        CROSS JOIN server_bumped bumped
+        RETURNING 1
       )
       SELECT removed.id AS id,
              removed.runtime_tag AS runtime_tag,
              topology_cas.generation AS generation,
              (SELECT count(*) FROM claim_delete) AS claims,
-             (SELECT count(*) FROM server_bumped) AS servers
+             (SELECT count(*) FROM server_bumped) AS servers,
+             (SELECT count(*) FROM change_link) AS change_links,
+             ARRAY(SELECT id FROM server_bumped) AS affected_server_ids
       FROM removed
       CROSS JOIN topology_cas
     `,
   );
   if (rows[0]) {
+    const rawIds = rows[0].affected_server_ids;
+    const affectedServerIds = Array.isArray(rawIds) ? rawIds.map(String) : [];
     return {
       ok: true,
       generation: numeric(rows[0].generation),
       forwardId: String(rows[0].id),
       runtimeTag: String(rows[0].runtime_tag),
+      affectedServerIds,
     };
   }
   if ((await readGeneration(database)) !== expectedTopologyGeneration) {
@@ -517,9 +546,20 @@ export const savePortForward = createServerFn({ method: "POST" })
     }),
   ])
   .validator(savePortForwardSchema)
-  .handler(async ({ data }) => {
+  .handler(async ({ data }): Promise<PortForwardWriteResult> => {
     await ensureAdmin();
-    return savePortForwardDraft(data, db);
+    const result = await savePortForwardDraft(data, db);
+    if (result.ok) {
+      const serverIds = result.affectedServerIds ?? [data.serverId];
+      await notifyAgentConfigChanged(serverIds, "port forward saved");
+      return {
+        ok: true,
+        generation: result.generation,
+        forwardId: result.forwardId,
+        runtimeTag: result.runtimeTag,
+      };
+    }
+    return result;
   });
 
 export const deletePortForward = createServerFn({ method: "POST" })
@@ -530,9 +570,28 @@ export const deletePortForward = createServerFn({ method: "POST" })
     }),
   ])
   .validator(deletePortForwardSchema)
-  .handler(async ({ data }) => {
+  .handler(async ({ data }): Promise<PortForwardWriteResult> => {
     await ensureAdmin();
-    return deletePortForwardDraft(data.id, data.expectedTopologyGeneration, db);
+    const result = await deletePortForwardDraft(
+      data.id,
+      data.expectedTopologyGeneration,
+      db,
+    );
+    if (result.ok) {
+      if (result.affectedServerIds && result.affectedServerIds.length > 0) {
+        await notifyAgentConfigChanged(
+          result.affectedServerIds,
+          "port forward deleted",
+        );
+      }
+      return {
+        ok: true,
+        generation: result.generation,
+        forwardId: result.forwardId,
+        runtimeTag: result.runtimeTag,
+      };
+    }
+    return result;
   });
 
 export type { SubscriptionPortForward } from "@/query/port-forward-store";

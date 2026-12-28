@@ -82,7 +82,7 @@ export const listenerClaim = pgTable(
     check("listener_claim_port_range", sql`${table.port} BETWEEN 1 AND 65535`),
     check(
       "listener_claim_owner_kind",
-      sql`${table.ownerKind} IN ('subscriber_inbound', 'peer_inbound', 'port_forward')`,
+      sql`${table.ownerKind} IN ('subscriber_inbound', 'peer_inbound', 'port_forward', 'gost_service', 'workload_service')`,
     ),
   ],
 );

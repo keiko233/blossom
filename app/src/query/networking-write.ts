@@ -247,6 +247,15 @@ export async function savePeerInboundDraft(
               WHERE s.id = ${input.serverId}::text
                 AND n.listen_port = ${input.listenPort}::integer
             )
+            AND NOT EXISTS (
+              SELECT 1 FROM ${listenerClaim} lc
+              WHERE lc.server_id = ${input.serverId}::text
+                AND lc.port = ${input.listenPort}::integer
+                AND NOT (
+                  lc.owner_kind = 'peer_inbound'
+                  AND lc.owner_id = ${input.id}::text
+                )
+            )
         ),
         updated AS (
           UPDATE ${peerInbound}
@@ -309,6 +318,31 @@ export async function savePeerInboundDraft(
         ok: false,
         reason: "peer_port_conflict",
         message: `Port ${input.listenPort} is already used by a subscriber inbound`,
+      };
+    }
+    const [claimConflict] = await database
+      .select({
+        ownerKind: listenerClaim.ownerKind,
+        ownerId: listenerClaim.ownerId,
+      })
+      .from(listenerClaim)
+      .where(
+        and(
+          eq(listenerClaim.serverId, input.serverId),
+          eq(listenerClaim.port, input.listenPort),
+        ),
+      );
+    if (
+      claimConflict &&
+      !(
+        claimConflict.ownerKind === "peer_inbound" &&
+        claimConflict.ownerId === input.id
+      )
+    ) {
+      return {
+        ok: false,
+        reason: "peer_port_conflict",
+        message: `Port ${input.listenPort} is already reserved by ${claimConflict.ownerKind}`,
       };
     }
     return conflictReason(database);
@@ -385,6 +419,22 @@ export async function savePeerInboundDraft(
       ok: false,
       reason: "peer_port_conflict",
       message: `Port ${input.listenPort} is already used by another peer listener`,
+    };
+  }
+  const [claimConflict] = await database
+    .select({ ownerKind: listenerClaim.ownerKind })
+    .from(listenerClaim)
+    .where(
+      and(
+        eq(listenerClaim.serverId, input.serverId),
+        eq(listenerClaim.port, input.listenPort),
+      ),
+    );
+  if (claimConflict) {
+    return {
+      ok: false,
+      reason: "peer_port_conflict",
+      message: `Port ${input.listenPort} is already reserved by ${claimConflict.ownerKind}`,
     };
   }
   return conflictReason(database);

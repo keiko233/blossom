@@ -28,6 +28,28 @@ export interface PortForwardRelay {
   exitServerEnabled: boolean;
 }
 
+/** Identity of the GOST v3 tunnel that produced a client-facing entrance. */
+export interface GostTunnelRelay {
+  tunnelId: string;
+  targetNodeId: string;
+  entryServerId: string;
+  entryServerEnabled: boolean;
+  exitServerEnabled: boolean;
+  allHopsEnabled: boolean;
+  workloadsConverged: boolean;
+  participatingServerIds: string[];
+}
+
+export interface GostTunnelRelayInput {
+  id: string;
+  name: string;
+  subscriptionName: string | null;
+  listenPort: number;
+  targetNodeId: string | null;
+  enabled?: boolean;
+  exposeInSubscription?: boolean;
+}
+
 /**
  * Returns `resolvedNode` unchanged unless the forward is enabled and targets
  * exactly this exit node. The caller decides whether the transit server is
@@ -66,6 +88,57 @@ export function applyPortForwardOverlay(
       transitServerId: transitServer.id,
       transitServerEnabled: transitServer.enabled !== false,
       exitServerEnabled: resolvedNode.server.enabled !== false,
+    },
+  };
+}
+
+/**
+ * Projects a GOST v3 tunnel fronting a Blossom sing-box exit node onto a
+ * client-facing entrance (`<entryServer.address>:<tunnel.listenPort>`) while
+ * preserving the exit node's protocol, TLS/Reality settings, and subscriber
+ * credentials so metering happens once at the exit node.
+ */
+export function applyGostTunnelOverlay(
+  resolvedNode: ResolvedNode,
+  tunnel: GostTunnelRelayInput,
+  entryServer: ServerSummary,
+  options: {
+    allHopsEnabled: boolean;
+    workloadsConverged: boolean;
+    participatingServerIds: string[];
+  },
+): ResolvedNode {
+  if (tunnel.enabled === false || tunnel.exposeInSubscription === false) {
+    return resolvedNode;
+  }
+  if (
+    tunnel.targetNodeId === null ||
+    tunnel.targetNodeId !== resolvedNode.node.id
+  ) {
+    return resolvedNode;
+  }
+
+  const displayName = tunnel.subscriptionName ?? tunnel.name;
+  return {
+    ...resolvedNode,
+    node: {
+      ...resolvedNode.node,
+      name: displayName,
+      listenPort: tunnel.listenPort,
+    },
+    server: entryServer,
+    address: entryServer.address,
+    portOverride: tunnel.listenPort,
+    nameOverride: displayName,
+    gostTunnel: {
+      tunnelId: tunnel.id,
+      targetNodeId: tunnel.targetNodeId,
+      entryServerId: entryServer.id,
+      entryServerEnabled: entryServer.enabled !== false,
+      exitServerEnabled: resolvedNode.server.enabled !== false,
+      allHopsEnabled: options.allHopsEnabled,
+      workloadsConverged: options.workloadsConverged,
+      participatingServerIds: options.participatingServerIds,
     },
   };
 }
