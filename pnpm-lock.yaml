@@ -328,7 +328,7 @@ importers:
         version: 0.8.3(drizzle-orm@1.0.0-rc.5-ab785fc(@electric-sql/pglite@0.3.16)(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7))(zod@4.6.7)
       filesize:
         specifier: ^11.0.29
-        version: 11.0.44
+        version: 11.0.46
       ioredis:
         specifier: ^6.0.0
         version: 6.1.1(supports-color@10.2.2)
@@ -3990,8 +3990,8 @@ packages:
   fflate@0.8.3:
     resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
-  filesize@11.0.44:
-    resolution: {integrity: sha512-duVD0tMZDkz9jOJFuE/BrfPbCxnCRmK/TBLwh1SkPz4IymroyH1ZMq6pAJ/PxSV8keeYfbCTVV9FvcBBfoKAdA==}
+  filesize@11.0.46:
+    resolution: {integrity: sha512-ETwZeHVzaz0ZiB3SsMycJy2tOQb3OVb7fN8lDKkUBi/ZZNeoe6rTa7xSb9PWXen6NmKftyZb8SNFdH7381mEMw==}
     engines: {node: '>= 10.8.0'}
 
   finalhandler@2.1.1:
@@ -8539,7 +8539,7 @@ snapshots:
 
   fflate@0.8.3: {}
 
-  filesize@11.0.44: {}
+  filesize@11.0.46: {}
 
   finalhandler@2.1.1(supports-color@10.2.2):
     dependencies:
